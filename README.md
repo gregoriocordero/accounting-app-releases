@@ -18,6 +18,6 @@ Each release also has `rules-example.csv`, an example of the optional rules file
 
 ## Example workbook
 
-Every release from 1.2.6 on has `workbook-example.xlsx` under **Assets**. It is a small made-up workbook in the format that Import reads: the year sheets **2025** and **2026** (the columns Conto Corrente, Contanti and Libretto Postale, each with its Causale column; the opening balances in row 2, marked "saldo iniziale"; a Totali row at the end) and the sheet **Titoli** (purchases and sales of investments). Open it to see the layout your own workbook needs.
+Every release from 1.2.6 on has `workbook-example.xlsx` under **Assets**. It is a small made-up workbook in the format that Import reads: the year sheets **2025** and **2026** (the columns Conto Corrente, Contanti and Libretto Postale, each with its Causale column; the opening balances in row 2, marked "saldo iniziale"; a Totali row at the end), the sheet **Titoli** (purchases and sales of investments) and, from 1.3.0, the sheet **Kraken** (crypto: the columns Data, Movimento, Importo and Corrispettivo; deposits and purchases and sales of made-up coins). Open it to see the layout your own workbook needs.
 
 To try the app, copy it to the phone and import it in Import from Excel (the gear on Home, then Import from Excel) together with `rules-example.csv`. A later import of your own workbook replaces the rows it brought in.
