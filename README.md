@@ -15,3 +15,9 @@ The app checks this repository once a day and offers new versions itself (the ge
 ## Example rules file
 
 Each release also has `rules-example.csv`, an example of the optional rules file used by Import. It lists every category key and some example rules, with notes on the format. Download it, change the rules to the words of your own workbook, and choose it at Import (the gear on Home, then Import from Excel). It contains no personal data.
+
+## Example workbook
+
+Every release from 1.2.6 on has `workbook-example.xlsx` under **Assets**. It is a small made-up workbook in the format that Import reads: the year sheets **2025** and **2026** (the columns Conto Corrente, Contanti and Libretto Postale, each with its Causale column; the opening balances in row 2, marked "saldo iniziale"; a Totali row at the end) and the sheet **Titoli** (purchases and sales of investments). Open it to see the layout your own workbook needs.
+
+To try the app, copy it to the phone and import it in Import from Excel (the gear on Home, then Import from Excel) together with `rules-example.csv`. A later import of your own workbook replaces the rows it brought in.
