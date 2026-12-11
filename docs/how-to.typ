@@ -17,7 +17,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.5 for Android]
+  #text(size: 12pt)[Version 2.2.6 for Android]
   #v(1.2cm)
 ]
 

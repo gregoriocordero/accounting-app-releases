@@ -324,6 +324,8 @@ private fun AppContent(
     // Prices are fetched once per entry to the Investments tab: entries counts the entries, fetchedEntry the last one fetched.
     var investmentsEntries by rememberSaveable { mutableStateOf(0) }
     var investmentsFetchedEntry by rememberSaveable { mutableStateOf(0) }
+    // The market prices status line: kept here, so it survives opening a stock page.
+    val priceStatus = remember { mutableStateOf<PriceStatus?>(null) }
     val onMarketPrices = { on: Boolean ->
         marketPricesOn = on
         MarketPricesSetting.set(context, on)
@@ -520,6 +522,7 @@ private fun AppContent(
                     search = search,
                     fetchPrices = fetchPrices,
                     onBack = close,
+                    priceStatus = priceStatus,
                     // Save or Back in the trade screen returns to this list.
                     onOpenTrade = { id -> openTrade(id, Opened.STOCK_TRADES, stockAsset, "") },
                     onAddTrade = if (stockAsset == AssetClass.CRYPTO) {
@@ -694,6 +697,7 @@ private fun AppContent(
                             onEntryFetch = { investmentsFetchedEntry = investmentsEntries },
                             fetchPrices = fetchPrices,
                             search = search,
+                            priceStatus = priceStatus,
                             // The new trade starts with the asset of the sub-tab: Crypto on the Crypto sub-tab.
                             onAddTrade = {
                                 val asset = if (investmentsSection == InvestmentsSection.CRYPTO) AssetClass.CRYPTO else AssetClass.STOCK

@@ -54,10 +54,12 @@ fun SummaryScreen(
         otherRes = if (earned) R.string.earnings_other else R.string.spending_other,
         emptyRes = if (earned) R.string.earnings_empty else R.string.spending_empty,
         trailing = {
+            // ScreenTitle ends its slot 12 dp from the edge; the chips keep the 24 dp page margin.
             Segmented(
                 options = listOf(stringResource(R.string.spent_label), stringResource(R.string.earned_label)),
                 selected = if (earned) 1 else 0,
                 onSelect = { onEarned(it == 1) },
+                modifier = Modifier.padding(end = 12.dp),
             )
         },
         footer = if (earned) null else { range -> PaymentMethodSection(repository, range, period, onOpenMovements) },

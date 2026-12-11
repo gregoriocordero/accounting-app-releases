@@ -11,10 +11,17 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.mutableStateOf
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -90,6 +97,37 @@ class CryptoSectionTest {
         openInvestments()
         composeRule.onNode(sectionTab(str(R.string.inv_section_crypto))).performClick()
         composeRule.waitForIdle()
+    }
+
+    /** The Stocks | Crypto chips must stay inside the 24 dp page margin on a 360 dp phone, in both states. */
+    @Test
+    fun sectionChipsStayInsideTheMarginOnNarrowPhone() {
+        val marginPx = 24 * composeRule.activity.resources.displayMetrics.density
+        val section = mutableStateOf(InvestmentsSection.STOCKS)
+        composeRule.setContent {
+            AppTheme {
+                Box(Modifier.width(360.dp).fillMaxHeight()) {
+                    InvestmentsScreen(
+                        repo,
+                        onAddTrade = {},
+                        onOpenTrade = {},
+                        onOpenStock = {},
+                        onOpenOther = {},
+                        section = section.value,
+                        onSection = { section.value = it },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        listOf(InvestmentsSection.STOCKS, InvestmentsSection.CRYPTO).forEach { selected ->
+            section.value = selected
+            composeRule.waitForIdle()
+            val rootRight = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.right
+            val cryptoRight = composeRule.onNode(hasText(str(R.string.inv_section_crypto)) and isSelectable())
+                .fetchSemanticsNode().boundsInRoot.right
+            assertTrue("Crypto chip ends at $cryptoRight, page right edge $rootRight, selected $selected", cryptoRight <= rootRight - marginPx)
+        }
     }
 
     private fun transfer(day: Int, description: String, cents: Long) = ExpenseEntity(

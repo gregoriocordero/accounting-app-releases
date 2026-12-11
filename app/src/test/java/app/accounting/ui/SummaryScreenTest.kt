@@ -8,7 +8,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -156,6 +158,19 @@ class SummaryScreenTest {
         composeRule.onAllNodes(hasText(formatCents(77_777), substring = true)).onFirst().assertIsDisplayed()
         composeRule.onAllNodes(hasText(formatCents(200_000), substring = true)).assertCountEquals(0)
         assertEquals(1, composeRule.onAllNodes(hasText(str(R.string.by_payment_method))).fetchSemanticsNodes().size)
+    }
+
+    /** The Spent | Earned chips stay inside the 24 dp page margin, in both states. */
+    @Test
+    fun spentEarnedChipsStayInsideTheMargin() {
+        val marginPx = 24 * composeRule.activity.resources.displayMetrics.density
+        fun chipRight(label: Int): Float = composeRule.onNode(hasText(str(label)) and isSelectable()).fetchSemanticsNode().boundsInRoot.right
+        showScreen(earned = false)
+        val rootRight = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.right
+        assertTrue("Earned chip ends at ${chipRight(R.string.earned_label)}", chipRight(R.string.earned_label) <= rootRight - marginPx)
+        composeRule.onNodeWithText(str(R.string.earned_label)).performClick()
+        composeRule.waitForIdle()
+        assertTrue("Earned chip ends at ${chipRight(R.string.earned_label)} when selected", chipRight(R.string.earned_label) <= rootRight - marginPx)
     }
 
     @Test

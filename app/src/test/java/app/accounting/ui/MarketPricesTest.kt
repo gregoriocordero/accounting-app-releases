@@ -174,7 +174,35 @@ class MarketPricesTest {
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
         composeRule.onNodeWithContentDescription(str(R.string.edit_back)).performClick()
         awaitHoldings()
+        // The status line that was shown before the stock page is still there, and nothing fetched again.
+        composeRule.onNodeWithText(str(R.string.inv_prices_missing, "Alphacoin")).assertIsDisplayed()
         assertEquals(1, fake.calls.size)
+    }
+
+    @Test
+    fun updatedStatusSurvivesOpeningAStockPageAndBack() {
+        seedHoldings()
+        val fake = FakeFetch(mapOf("AAA" to 4_500L, "ALPHACOIN-EUR" to 30_000L))
+        show(fake, on = true)
+        openInvestments()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_updated)), timeoutMillis = 10_000)
+        composeRule.onNode(hasText("AAA") and hasClickAction()).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.onNodeWithContentDescription(str(R.string.edit_back)).performClick()
+        awaitHoldings()
+        composeRule.onNodeWithText(str(R.string.inv_prices_updated)).assertIsDisplayed()
+        assertEquals(1, fake.calls.size)
+    }
+
+    /** A price found for a ticker takes it off the Missing list; the last one left means Updated. */
+    @Test
+    fun withoutTickerDropsOnlyThatTickerAndItsAsset() {
+        val both = PriceStatus.Missing(listOf("AAA" to AssetClass.STOCK, "AAA" to AssetClass.CRYPTO))
+        assertEquals(PriceStatus.Missing(listOf("AAA" to AssetClass.CRYPTO)), both.withoutTicker("AAA", AssetClass.STOCK))
+        assertEquals(PriceStatus.Updated, PriceStatus.Missing(listOf("AAA" to AssetClass.STOCK)).withoutTicker("AAA", AssetClass.STOCK))
+        assertEquals(both, both.withoutTicker("BBB", AssetClass.STOCK))
+        assertEquals(PriceStatus.Updated, PriceStatus.Updated.withoutTicker("AAA", AssetClass.STOCK))
+        assertEquals(null, null.withoutTicker("AAA", AssetClass.STOCK))
     }
 
     @Test

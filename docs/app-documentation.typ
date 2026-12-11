@@ -16,7 +16,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: App documentation]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.5 for Android]
+  #text(size: 12pt)[Version 2.2.6 for Android]
   #v(1.2cm)
 ]
 
@@ -317,7 +317,7 @@ Each kind shows *Paid in* (*Versato*), the money that left the accounts, and *Ta
 The *Market prices* switch in *Settings*, *Investments* (see @settings) is off by default. Its note says "Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent." When it is on:
 
 - The *Investments* tab fetches the prices of your open holdings each time you enter the tab, and when you tap *Refresh prices* (*Aggiorna prezzi*), the refresh icon beside the title. Nothing is fetched in the background.
-- A status line under the title shows *Updating prices…* (*Aggiornamento prezzi…*), then *Prices updated* (*Prezzi aggiornati*), or *No price for:* (*Nessun prezzo per:*) with the tickers that got none. Tap that line to open *Prices not found* (*Prezzi non trovati*), which lists the tickers. Tap a ticker to open the dialog *Choose the Yahoo Finance symbol for [ticker]* (*Scegli il simbolo Yahoo Finance per [ticker]*). Its field starts with the ticker. Type a ticker, a name or an ISIN, then tap *Search* (*Cerca*). Each result shows its symbol, name and exchange. Tap the result you want: it is saved as the *Market symbol* (*Simbolo di mercato*) of the holding, and the prices are fetched again. Nothing is chosen for you.
+- A status line under the title shows *Updating prices…* (*Aggiornamento prezzi…*), then *Prices updated* (*Prezzi aggiornati*), or *No price for:* (*Nessun prezzo per:*) with the tickers that got none. The line stays when you open a stock or coin page and come back. Tap that line to open *Prices not found* (*Prezzi non trovati*), which lists the tickers. Tap a ticker to open the dialog *Choose the Yahoo Finance symbol for [ticker]* (*Scegli il simbolo Yahoo Finance per [ticker]*). Its field starts with the ticker. Type a ticker, a name or an ISIN, then tap *Search* (*Cerca*). Each result shows its symbol, name and exchange. Tap the result you want: it is saved as the *Market symbol* (*Simbolo di mercato*) of the holding, and the prices are fetched again. Nothing is chosen for you.
 - Each price found is saved like a typed one, dated today, and the latest price counts. A typed price still works, and the next fetch replaces it.
 - Prices in other currencies are converted to euro with Yahoo's exchange rates. London prices, quoted in pence, are divided by 100 first.
 - Each stock page and coin page has the row *Market symbol* (*Simbolo di mercato*). Its default is the ticker for a stock and `COIN-EUR` for a coin. Tap the row to type another symbol; an empty field uses the default. The dialog *Market symbol of [ticker]* says "Default: [symbol]. Leave empty to use it." The symbols are stored in the app settings, not in the backup. The *Market symbol* dialog has the button *Search Yahoo Finance* (*Cerca su Yahoo Finance*), with the same search. After you save a symbol there, the page fetches its price at once and shows *No price found for this symbol* (*Nessun prezzo trovato per questo simbolo*) when Yahoo has none.
@@ -395,7 +395,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help* (*Aiuto*) has three rows. *Show the tour* (*Mostra la guida*) replays the first-run tour (see @tour). *User manual* (*Manuale d'uso*) and *App documentation* (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.5*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.6*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>

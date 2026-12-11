@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +81,7 @@ import app.accounting.ui.components.TopBarBack
 import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -194,6 +196,8 @@ fun InvestmentsScreen(
     fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
     // Yahoo symbol search for the tickers without a price (query, crypto) to matches; null when it fails.
     search: suspend (String, Boolean) -> List<SymbolMatch>? = { query, crypto -> searchSymbols(query, crypto) },
+    // Kept by AppShell, so the line survives opening a stock page and Back.
+    priceStatus: MutableState<PriceStatus?> = remember { mutableStateOf(null) },
 ) {
     // Null until loaded: figures and the empty text wait for their flows. The other flows only fill lists.
     val holdingsOrNull by remember(repository) { repository.observeHoldings() }.collectAsState(initial = null)
@@ -237,7 +241,6 @@ fun InvestmentsScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var priceStatus by remember { mutableStateOf<PriceStatus?>(null) }
     var fetching by remember { mutableStateOf(false) }
     var missingOpen by remember { mutableStateOf(false) }
     var searchFor by remember { mutableStateOf<Pair<String, AssetClass>?>(null) }
@@ -245,11 +248,15 @@ fun InvestmentsScreen(
     val refreshPrices = {
         if (!fetching) {
             fetching = true
-            priceStatus = PriceStatus.Updating
+            priceStatus.value = PriceStatus.Updating
             scope.launch {
                 try {
                     val missing = updateMarketPrices(repository, context, fetchPrices)
-                    priceStatus = if (missing.isEmpty()) PriceStatus.Updated else PriceStatus.Missing(missing)
+                    priceStatus.value = if (missing.isEmpty()) PriceStatus.Updated else PriceStatus.Missing(missing)
+                } catch (e: CancellationException) {
+                    // The fetch stops when a page opens over the tab: no line stays on "Updating".
+                    priceStatus.value = null
+                    throw e
                 } finally {
                     fetching = false
                 }
@@ -281,7 +288,8 @@ fun InvestmentsScreen(
             ScreenTitle(
                 stringResource(R.string.inv_title),
                 trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // ScreenTitle ends its slot 12 dp from the edge; the chips keep the 24 dp page margin.
+                    Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (marketPricesOn) {
                             IconButton(onClick = refreshPrices, enabled = !fetching, modifier = Modifier.size(48.dp)) {
                                 Icon(
@@ -299,7 +307,7 @@ fun InvestmentsScreen(
                     }
                 },
             )
-            priceStatus?.takeIf { marketPricesOn }?.let { status ->
+            priceStatus.value?.takeIf { marketPricesOn }?.let { status ->
                 Text(
                     text = when (status) {
                         PriceStatus.Updating -> stringResource(R.string.inv_prices_updating)
@@ -312,7 +320,7 @@ fun InvestmentsScreen(
                         .clickable(enabled = status is PriceStatus.Missing, role = Role.Button) { missingOpen = true },
                 )
             }
-            val missing = (priceStatus as? PriceStatus.Missing)?.items.orEmpty()
+            val missing = (priceStatus.value as? PriceStatus.Missing)?.items.orEmpty()
             if (missingOpen && missing.isNotEmpty()) {
                 MissingPricesDialog(
                     items = missing,
@@ -473,6 +481,7 @@ fun StockTradesScreen(
     marketPricesOn: Boolean = false,
     search: suspend (String, Boolean) -> List<SymbolMatch>? = { query, crypto -> searchSymbols(query, crypto) },
     fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
+    priceStatus: MutableState<PriceStatus?> = remember { mutableStateOf(null) },
 ) {
     val t = appColors()
     val scope = rememberCoroutineScope()
@@ -504,7 +513,9 @@ fun StockTradesScreen(
         symbolNotFound = false
         symbolFetching = true
         symbolJob = scope.launch {
-            symbolNotFound = !refreshOnePrice(repository, ticker, saved, fetchPrices)
+            val found = refreshOnePrice(repository, ticker, saved, fetchPrices)
+            symbolNotFound = !found
+            if (found) priceStatus.value = priceStatus.value.withoutTicker(ticker, asset)
             symbolFetching = false
         }
     }
@@ -783,10 +794,17 @@ private fun realizedSupporting(h: Holding): AnnotatedString {
 }
 
 /** Status line of the market prices fetch. [Missing] carries the (ticker, asset) pairs that got no price. */
-private sealed interface PriceStatus {
+sealed interface PriceStatus {
     data object Updating : PriceStatus
     data object Updated : PriceStatus
     data class Missing(val items: List<Pair<String, AssetClass>>) : PriceStatus
+}
+
+/** The status after [ticker] got a price: it leaves the Missing list, and the list empty means Updated. */
+fun PriceStatus?.withoutTicker(ticker: String, asset: AssetClass): PriceStatus? {
+    val missing = this as? PriceStatus.Missing ?: return this
+    val rest = missing.items.filterNot { (t, a) -> t == ticker && a == asset }
+    return if (rest.isEmpty()) PriceStatus.Updated else PriceStatus.Missing(rest)
 }
 
 /**

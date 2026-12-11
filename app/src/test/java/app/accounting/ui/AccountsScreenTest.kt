@@ -58,9 +58,9 @@ import java.time.LocalDate
  * The Accounts page, Settings' row to it, and the account chips of the forms and of Opening balances.
  * Robolectric. Synthetic data only: account names "Savings" and "Prepaid", amounts in round euros.
  *
- * The add and rename dialogs are not tested here: a dialog with a text field never goes idle under Robolectric
- * (the screen hangs as soon as it opens, with or without typing). Their name rules are tested in
- * [AccountNameRulesTest], and typing in the dialogs is checked on the emulator.
+ * The add and rename dialogs hold a text field. Their tests set a 320 dp wide screen with a method-level `@Config`:
+ * an AlertDialog with a text field never goes idle in a wider window (see [SymbolSearchDialogTest]). Name rules are in
+ * [AccountNameRulesTest].
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
@@ -163,6 +163,33 @@ class AccountsScreenTest {
         composeRule.onNodeWithContentDescription(strf(R.string.acc_reopen_named, "Savings")).assertHeightIsAtLeast(48.dp).performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) { accounts().any { it.store == store && !it.closed } }
         composeRule.onAllNodes(isDialog()).assertCountEquals(0)
+    }
+
+    @Config(qualifiers = "en-rUS-w320dp-h891dp-xxhdpi")
+    @Test
+    fun addDialogAddsAnAccountToTheList() {
+        showPage()
+        composeRule.onNodeWithText(str(R.string.acc_add)).performClick()
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("Savings 2")
+        dialogButton(str(R.string.edit_save)).performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) { accounts().any { it.name == "Savings 2" } }
+        composeRule.onAllNodes(isDialog()).assertCountEquals(0)
+        composeRule.onNodeWithText("Savings 2").assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "en-rUS-w320dp-h891dp-xxhdpi")
+    @Test
+    fun renameDialogChangesTheNameOfAnAccount() {
+        val store = addAccount("Savings")
+        showPage()
+        composeRule.waitUntilAtLeastOneExists(hasText("Savings") and hasClickAction(), timeoutMillis = 10_000)
+        composeRule.onNode(hasText("Savings") and hasClickAction()).performClick()
+        composeRule.onNodeWithText(str(R.string.acc_rename_title)).assertIsDisplayed()
+        assertEquals("Savings", fieldText(0))
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Savings 2")
+        dialogButton(str(R.string.edit_save)).performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) { accounts().any { it.store == store && it.name == "Savings 2" } }
+        composeRule.onNodeWithText("Savings 2").assertIsDisplayed()
     }
 
     @Test
