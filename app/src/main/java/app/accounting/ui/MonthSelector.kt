@@ -1,0 +1,71 @@
+package app.accounting.ui
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.accounting.R
+import app.accounting.ui.components.ChevronLeftIcon
+import app.accounting.ui.components.ChevronRightIcon
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** "November 2026": the month name in the phone language, capitalised. */
+internal fun monthLabel(month: YearMonth): String =
+    month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())).replaceFirstChar { it.uppercaseChar() }
+
+/** "Nov 2026": the short month name in the phone language, capitalised. */
+internal fun monthShortLabel(month: YearMonth, locale: Locale = Locale.getDefault()): String =
+    month.format(DateTimeFormatter.ofPattern("LLL yyyy", locale)).replaceFirstChar { it.uppercaseChar() }
+
+/** Compact period chevron pair: 48 dp touch targets, a disabled chevron at 35% alpha. */
+@Composable
+fun MonthSelector(month: YearMonth, onChange: (YearMonth) -> Unit) {
+    val label = monthShortLabel(month)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { onChange(month.minusMonths(1)) }, modifier = Modifier.size(48.dp)) {
+            Icon(ChevronLeftIcon, contentDescription = stringResource(R.string.month_previous))
+        }
+        Text(
+            label,
+            Modifier.widthIn(min = 84.dp),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        IconButton(onClick = { onChange(month.plusMonths(1)) }, modifier = Modifier.size(48.dp)) {
+            Icon(ChevronRightIcon, contentDescription = stringResource(R.string.month_next))
+        }
+    }
+}
+
+@Composable
+fun YearSelector(year: Int, onChange: (Int) -> Unit, canPrev: Boolean = true, canNext: Boolean = true) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { onChange(year - 1) }, enabled = canPrev, modifier = Modifier.size(48.dp)) {
+            Icon(ChevronLeftIcon, contentDescription = stringResource(R.string.year_previous), tint = chevronTint(canPrev))
+        }
+        Text(
+            year.toString(),
+            Modifier.widthIn(min = 48.dp),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        IconButton(onClick = { onChange(year + 1) }, enabled = canNext, modifier = Modifier.size(48.dp)) {
+            Icon(ChevronRightIcon, contentDescription = stringResource(R.string.year_next), tint = chevronTint(canNext))
+        }
+    }
+}
+
+@Composable
+private fun chevronTint(enabled: Boolean) =
+    if (enabled) appColors().textPrimary else appColors().textPrimary.copy(alpha = 0.35f)

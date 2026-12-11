@@ -1,0 +1,58 @@
+pattern;category
+# Example rules file for the Accounting app. Copy it, change it, then choose it at Import.
+# One rule per line: pattern;category
+# - pattern: text looked for in the description of a workbook row. Upper and lower case do not matter.
+# - category: a key from the lists below, TRANSFER, or the name of your own category (created if missing).
+# - If several patterns match one description, the longest pattern wins.
+# - Negative amounts use spending rules. Positive amounts use earning rules first.
+# - TRANSFER: the row only moves money between your accounts. It is not spending and not earning.
+# - Lines that start with # are notes. The app ignores them, and blank lines too.
+# - Keep the ; separator and the .csv extension. Every rule below is only an example.
+#
+# Spending keys: HOME MORTGAGE CAR CAR_PURCHASE FUEL_TOLLS PUBLIC_TRANSPORT BICYCLE HEALTH SPORT
+#   CLOTHING PERSONAL_CARE ELECTRONICS SUBSCRIPTIONS BOOKS_STUDY EXTRA PETS GROCERIES DINING
+#   NIGHTS_OUT GIFTS TRAVEL DOCUMENTS BANK_FEES OTHER
+# Earning keys: SALARY SIDE_INCOME INVESTMENT_INCOME GRANTS GIFTS_RECEIVED OTHER_INCOME
+
+# Spending
+affitto;HOME
+bolletta luce;HOME
+bolletta gas;HOME
+rata mutuo;MORTGAGE
+assicurazione auto;CAR
+tagliando;CAR
+benzina;FUEL_TOLLS
+autostrada;FUEL_TOLLS
+treno;PUBLIC_TRANSPORT
+abbonamento bus;PUBLIC_TRANSPORT
+bicicletta;BICYCLE
+farmacia;HEALTH
+dentista;HEALTH
+palestra;SPORT
+scarpe;CLOTHING
+parrucchiere;PERSONAL_CARE
+computer;ELECTRONICS
+streaming;SUBSCRIPTIONS
+libri;BOOKS_STUDY
+veterinario;PETS
+supermercato;GROCERIES
+spesa;GROCERIES
+ristorante;DINING
+pizzeria;DINING
+cinema;NIGHTS_OUT
+regalo;GIFTS
+hotel;TRAVEL
+volo;TRAVEL
+passaporto;DOCUMENTS
+canone conto;BANK_FEES
+
+# Earnings
+stipendio;SALARY
+ripetizioni;SIDE_INCOME
+dividendi;INVESTMENT_INCOME
+contributo;GRANTS
+regalo ricevuto;GIFTS_RECEIVED
+
+# Transfers between your own accounts
+giroconto;TRANSFER
+versamento contanti;TRANSFER

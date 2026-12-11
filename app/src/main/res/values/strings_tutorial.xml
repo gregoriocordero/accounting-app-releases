@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tutorial_welcome_title">Welcome</string>
+    <string name="tutorial_welcome_text">See how to add an expense and where it shows up. You will add a practice one, which is deleted at the end.</string>
+    <string name="tutorial_start">Start the tour</string>
+    <string name="tutorial_options_title">Your options</string>
+    <string name="tutorial_options_text">Choose now. You can change these later in Settings.</string>
+    <string name="tutorial_continue">Continue</string>
+    <string name="tutorial_skip">Skip</string>
+    <string name="tutorial_step">Step %1$d of %2$d</string>
+    <string name="tutorial_add_expense">Tap Add expense.</string>
+    <string name="tutorial_fill_form">This is a practice entry: it is deleted when the tour ends. Enter an amount, choose a category and an account, then tap Save.</string>
+    <string name="tutorial_see_home">Your practice expense lowered the balance. Open Summary to see it by category.</string>
+    <string name="tutorial_see_spending">The chart shows this month\'s spending by category. Open Activity to see every entry.</string>
+    <string name="tutorial_see_activity">Tap an entry to edit or delete it. Finish deletes the practice expense. To add accounts or import your Excel file, tap the gear on Home.</string>
+    <string name="tutorial_finish">Finish</string>
+    <string name="tutorial_done">That was the tour. Your practice expense is gone.</string>
+    <string name="settings_tutorial">Show the tour</string>
+</resources>

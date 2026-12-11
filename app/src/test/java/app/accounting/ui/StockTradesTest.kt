@@ -1,0 +1,146 @@
+package app.accounting.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.isSelectable
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.accounting.R
+import app.accounting.data.AccountingRepository
+import app.accounting.data.AppDatabase
+import app.accounting.model.Store
+import app.accounting.model.TradeSide
+import app.accounting.update.UpdateChecker
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * The stock page (tapping a holding or a closed position in Investments) on Robolectric, through the whole AppShell.
+ * Synthetic trades only: AAA (two buys, one sale; one buy typed as "aaa "), BBB (one buy), CCC (bought and sold: closed).
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalTestApi::class)
+class StockTradesTest {
+
+    companion object {
+        // Runs before the activity starts: no update check, and the first-run tour stays out of the way.
+        init {
+            UpdateChecker.autoCheckEnabled = false
+            Tutorial.autoStartEnabled = false
+        }
+    }
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+    private val repo = AccountingRepository(db)
+
+    private fun str(id: Int): String = composeRule.activity.getString(id)
+
+    private fun seedTrades() = runBlocking {
+        repo.addTrade(LocalDate.of(2026, 1, 10), "AAA", TradeSide.BUY, 10.0, 100_000, "", Store.BANK)
+        repo.addTrade(LocalDate.of(2026, 2, 10), "aaa ", TradeSide.BUY, 5.0, 60_000, "", Store.BANK)
+        repo.addTrade(LocalDate.of(2026, 3, 10), "AAA", TradeSide.SELL, 3.0, 45_000, "", Store.BANK)
+        repo.addTrade(LocalDate.of(2026, 1, 15), "BBB", TradeSide.BUY, 2.0, 7_700, "", Store.BANK)
+        repo.addTrade(LocalDate.of(2026, 1, 20), "CCC", TradeSide.BUY, 1.0, 5_000, "", Store.BANK)
+        repo.addTrade(LocalDate.of(2026, 2, 20), "CCC", TradeSide.SELL, 1.0, 6_000, "", Store.BANK)
+    }
+
+    private fun show() {
+        composeRule.setContent { AppTheme { AppShell(repo) } }
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.home_total)), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+    }
+
+    private fun openInvestments() {
+        composeRule.onNode(hasText(str(R.string.inv_title)) and isSelectable()).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_holdings)), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+    }
+
+    /** Holding or closed-position row of one ticker on the Investments tab. */
+    private fun tapTicker(ticker: String) {
+        composeRule.waitUntilAtLeastOneExists(hasText(ticker) and hasClickAction(), timeoutMillis = 10_000)
+        composeRule.onNode(hasText(ticker) and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun back() {
+        composeRule.onNodeWithContentDescription(str(R.string.edit_back)).performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun holdingOpensItsTradesOnly() {
+        seedTrades()
+        show()
+        openInvestments()
+        tapTicker("AAA")
+
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(formatCents(100_000)).assertIsDisplayed()
+        composeRule.onNodeWithText(formatCents(60_000)).assertIsDisplayed()
+        composeRule.onNodeWithText(formatCents(45_000)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.inv_price_label)).assertIsDisplayed()
+        composeRule.onAllNodes(hasText(formatCents(7_700))).assertCountEquals(0)
+
+        back()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_holdings)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(str(R.string.inv_holdings)).assertIsDisplayed()
+    }
+
+    @Test
+    fun tradeOpensEditAndBackReturnsToStock() {
+        seedTrades()
+        show()
+        openInvestments()
+        tapTicker("AAA")
+
+        composeRule.waitUntilAtLeastOneExists(hasText(formatCents(45_000)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(formatCents(45_000)).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_title_edit)), timeoutMillis = 10_000)
+
+        back()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(formatCents(100_000)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.inv_price_label)).assertIsDisplayed()
+    }
+
+    @Test
+    fun closedPositionOpensItsTrades() {
+        seedTrades()
+        show()
+        openInvestments()
+        // Realized 1000 on cost 5000: +20.0%.
+        val closedSupporting = str(R.string.inv_closed_realized) + " · " + formatPercent(20.0)
+        composeRule.waitUntilAtLeastOneExists(hasText(closedSupporting), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(closedSupporting).performScrollTo().assertIsDisplayed()
+        tapTicker("CCC")
+
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_closed_realized)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(formatCents(5_000)).assertIsDisplayed()
+        composeRule.onNodeWithText(formatCents(6_000)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.inv_closed_realized)).assertIsDisplayed()
+        composeRule.onAllNodes(hasText(str(R.string.inv_price_label))).assertCountEquals(0)
+    }
+}

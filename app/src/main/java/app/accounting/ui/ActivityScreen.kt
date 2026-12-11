@@ -1,0 +1,328 @@
+package app.accounting.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import app.accounting.R
+import app.accounting.data.AccountEntity
+import app.accounting.data.AccountingRepository
+import app.accounting.data.ExpenseEntity
+import app.accounting.model.PaymentMethod
+import app.accounting.model.Store
+import app.accounting.model.TxKind
+import app.accounting.ui.components.CloseIcon
+import app.accounting.ui.components.EmptyState
+import app.accounting.ui.components.FormField
+import app.accounting.ui.components.ScreenTitle
+import app.accounting.ui.components.horizontalSwipe
+import app.accounting.ui.components.SearchIcon
+import app.accounting.ui.components.SectionHeader
+import app.accounting.ui.components.Segmented
+import app.accounting.ui.components.ValueRow
+import app.accounting.ui.components.screenPadding
+import kotlinx.coroutines.flow.flowOf
+import java.text.Normalizer
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+
+/** Segments of the Activity screen, in display order. */
+enum class ActivityFilter { ALL, SPENT, EARNED, MOVES }
+
+/** Spent = expenses, Earned = incomes, Moves = transfers and opening balances. */
+internal fun ActivityFilter.matches(kind: TxKind): Boolean = when (this) {
+    ActivityFilter.ALL -> true
+    ActivityFilter.SPENT -> kind == TxKind.EXPENSE
+    ActivityFilter.EARNED -> kind == TxKind.INCOME
+    ActivityFilter.MOVES -> kind == TxKind.TRANSFER || kind == TxKind.OPENING
+}
+
+/** "−" for money out (spending, balance movements below zero), "+" for money in (earnings, refunds, money in). */
+internal fun signedAmountText(e: ExpenseEntity): String {
+    val out = when (e.kind) {
+        TxKind.EXPENSE -> e.amountCents > 0
+        TxKind.INCOME -> false
+        TxKind.TRANSFER, TxKind.OPENING -> e.amountCents < 0
+    }
+    return (if (out) "−" else "+") + formatCents(abs(e.amountCents))
+}
+
+/** Money coming in ("+" amounts) is the accent colour; every other amount is ink. */
+@Composable
+internal fun amountColor(text: String): Color = if (text.startsWith("+")) appColors().accent else Color.Unspecified
+
+/** Month, filter and search of the Activity tab. AppShell keeps it while an entry is open. */
+class ActivityState(
+    month: YearMonth = YearMonth.now(),
+    filterIndex: Int = ActivityFilter.ALL.ordinal,
+    query: String = "",
+    searchOpen: Boolean = false,
+) {
+    var month by mutableStateOf(month)
+    var filterIndex by mutableStateOf(filterIndex)
+    var query by mutableStateOf(query)
+    var searchOpen by mutableStateOf(searchOpen)
+
+    companion object {
+        val Saver = listSaver<ActivityState, Any>(
+            save = { listOf(it.month.toString(), it.filterIndex, it.query, it.searchOpen) },
+            restore = {
+                ActivityState(YearMonth.parse(it[0] as String), it[1] as Int, it[2] as String, it[3] as Boolean)
+            },
+        )
+    }
+}
+
+private val combiningMarks = "\\p{Mn}+".toRegex()
+
+/** Lower case with the accents removed, so "Caffè" and "caffe" compare equal. */
+internal fun foldForSearch(text: String): String =
+    combiningMarks.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
+
+/** The texts of one row that a search query is matched against; [category], [where] and [peer] are the labels the row shows. */
+internal data class SearchFields(
+    val description: String,
+    val category: String?,
+    val where: String?,
+    val peer: String?,
+    val amountCents: Long,
+)
+
+/**
+ * True when the trimmed [query] is inside one of the row's texts (case and accents ignored), or when it parses as an
+ * amount equal to the row's absolute amount. A blank query matches every row.
+ */
+internal fun matchesSearch(query: String, fields: SearchFields): Boolean {
+    val needle = foldForSearch(query.trim())
+    if (needle.isEmpty()) return true
+    val texts = listOfNotNull(fields.description, fields.category, fields.where, fields.peer)
+    if (texts.any { foldForSearch(it).contains(needle) }) return true
+    val amount = parseAmountToCents(query.trim()) ?: return false
+    return abs(fields.amountCents) == amount
+}
+
+@Composable
+fun ActivityScreen(
+    repository: AccountingRepository,
+    onOpen: (Long) -> Unit,
+    state: ActivityState = rememberSaveable(saver = ActivityState.Saver) { ActivityState() },
+) {
+    val t = appColors()
+    val month = state.month
+    val filter = ActivityFilter.entries[state.filterIndex]
+    val query = state.query.trim()
+    val searching = query.isNotEmpty()
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    // Set by the search icon, so the field takes focus when it opens (not when the screen comes back after an entry).
+    var focusOnOpen by remember { mutableStateOf(false) }
+
+    val categories by remember { repository.observeCategories() }.collectAsState(initial = emptyList())
+    // Null until loaded: the empty text waits for the rows, and transfer rows wait for their accounts and other account.
+    val rowsOrNull by remember(month) {
+        repository.observeMonthRows(month.year, month.monthValue)
+    }.collectAsState(initial = null)
+    // Every month's rows, collected only while a query is typed.
+    val allRowsOrNull by remember(searching) {
+        if (searching) repository.observeAllRows() else flowOf<List<ExpenseEntity>?>(null)
+    }.collectAsState(initial = null)
+    val accountsOrNull by remember { repository.observeAccounts() }.collectAsState(initial = null)
+    val peersOrNull by remember { repository.observeTransferPeers() }.collectAsState(initial = null)
+    val loaded = rowsOrNull != null && accountsOrNull != null && peersOrNull != null
+    val rows = if (loaded) rowsOrNull.orEmpty() else emptyList()
+    val accounts = accountsOrNull.orEmpty()
+    val peers = peersOrNull.orEmpty()
+    val categoriesById = remember(categories) { categories.associateBy { it.id } }
+    // groupBy keeps the newest-first order of the query, so days are newest first too.
+    val groups = remember(rows, filter) { rows.filter { filter.matches(it.kind) }.groupBy { it.date } }
+    val searchLoaded = allRowsOrNull != null && accountsOrNull != null && peersOrNull != null
+    // Matched on the labels the rows show, which need the string resources, so this runs in composition.
+    val hits = if (searching && searchLoaded) {
+        allRowsOrNull.orEmpty().filter { e ->
+            filter.matches(e.kind) && matchesSearch(
+                query,
+                SearchFields(
+                    description = e.description,
+                    category = categoriesById[e.categoryId]?.let { categoryLabel(it) },
+                    where = whereLabel(e, accounts),
+                    peer = peers[e.id]?.let { storeLabel(it, accounts, short = true) },
+                    amountCents = e.amountCents,
+                ),
+            )
+        }
+    } else {
+        emptyList()
+    }
+    val dayFormat = remember { DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()) }
+    val searchDayFormat = remember { DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault()) }
+    val filterNames = listOf(
+        stringResource(R.string.activity_filter_all),
+        stringResource(R.string.activity_filter_spent),
+        stringResource(R.string.activity_filter_earned),
+        stringResource(R.string.activity_filter_moves),
+    )
+
+    LaunchedEffect(focusOnOpen) {
+        if (focusOnOpen) {
+            focus.requestFocus()
+            focusOnOpen = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(t.background)) {
+        ScreenTitle(
+            stringResource(R.string.activity_title),
+            // A swipe on the title row steps the month like the chevrons; the search field replaces that row, so no swipe.
+            modifier = if (state.searchOpen) Modifier else Modifier.horizontalSwipe(
+                onSwipeLeft = { state.month = month.plusMonths(1) },
+                onSwipeRight = { state.month = month.minusMonths(1) },
+            ),
+            trailing = {
+                if (!state.searchOpen) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = {
+                                focusOnOpen = true
+                                state.searchOpen = true
+                            },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(SearchIcon, contentDescription = stringResource(R.string.search_open))
+                        }
+                        MonthSelector(month, onChange = { state.month = it })
+                    }
+                }
+            },
+        )
+        if (state.searchOpen) {
+            Row(Modifier.screenPadding(), verticalAlignment = Alignment.CenterVertically) {
+                FormField(
+                    value = state.query,
+                    onValueChange = { state.query = it },
+                    label = stringResource(R.string.search_hint),
+                    modifier = Modifier.weight(1f).focusRequester(focus),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                )
+                IconButton(
+                    onClick = {
+                        state.query = ""
+                        state.searchOpen = false
+                    },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(CloseIcon, contentDescription = stringResource(R.string.search_close))
+                }
+            }
+        }
+        Segmented(
+            options = filterNames,
+            selected = state.filterIndex,
+            onSelect = { state.filterIndex = it },
+            modifier = Modifier.screenPadding(),
+        )
+
+        if (searching) {
+            LazyColumn(Modifier.weight(1f)) {
+                if (searchLoaded && hits.isEmpty()) {
+                    item { EmptyState(stringResource(R.string.search_no_results)) }
+                }
+                hits.groupBy { it.date }.forEach { (day, dayRows) ->
+                    item(key = "hit-day-$day") {
+                        SectionHeader(day.format(searchDayFormat).replaceFirstChar { it.uppercaseChar() }, top = 20.dp)
+                    }
+                    items(dayRows, key = { it.id }) { e ->
+                        ActivityRow(e, categoriesById[e.categoryId]?.let { categoryLabel(it) }, onOpen, accounts, peers[e.id])
+                    }
+                }
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f)) {
+                if (loaded && groups.isEmpty()) {
+                    item { EmptyState(stringResource(R.string.activity_empty)) }
+                }
+                groups.forEach { (day, dayRows) ->
+                    item(key = "day-$day") {
+                        SectionHeader(day.format(dayFormat).replaceFirstChar { it.uppercaseChar() }, top = 20.dp)
+                    }
+                    items(dayRows, key = { it.id }) { e ->
+                        ActivityRow(e, categoriesById[e.categoryId]?.let { categoryLabel(it) }, onOpen, accounts, peers[e.id])
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One movement row. [peer] is the other account of a transfer between accounts (null for any other row): its title
+ * names that account when the description is blank.
+ */
+@Composable
+internal fun ActivityRow(
+    e: ExpenseEntity,
+    categoryName: String?,
+    onOpen: (Long) -> Unit,
+    accounts: List<AccountEntity>,
+    peer: Store? = null,
+) {
+    val label = when {
+        e.description.isNotBlank() -> e.description
+        peer != null && e.amountCents < 0 -> stringResource(R.string.transfer_row_to, storeLabel(peer, accounts, short = true))
+        peer != null -> stringResource(R.string.transfer_row_from, storeLabel(peer, accounts, short = true))
+        e.kind == TxKind.OPENING -> stringResource(R.string.activity_opening_balance)
+        else -> categoryName ?: stringResource(R.string.no_description)
+    }
+    val supporting = listOfNotNull(
+        categoryName.takeIf { e.description.isNotBlank() },
+        whereLabel(e, accounts),
+    ).joinToString(" · ")
+    val value = signedAmountText(e)
+    ValueRow(
+        label = label,
+        value = value,
+        supporting = supporting,
+        supportingMaxLines = 1,
+        valueColor = amountColor(value),
+        onClick = { onOpen(e.id) },
+    )
+}
+
+/** The card an expense was paid with, else the account the money moved through. */
+@Composable
+private fun whereLabel(e: ExpenseEntity, accounts: List<AccountEntity>): String {
+    val card = when {
+        e.kind != TxKind.EXPENSE -> null
+        e.method == PaymentMethod.CREDIT_CARD -> R.string.edit_seg_credit
+        e.method == PaymentMethod.CORPORATE_CARD -> R.string.edit_seg_corporate
+        else -> null
+    }
+    return card?.let { stringResource(it) } ?: storeLabel(e.store, accounts, short = true)
+}

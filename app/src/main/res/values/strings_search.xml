@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_open">Search</string>
+    <string name="search_hint">Search entries</string>
+    <string name="search_no_results">No results</string>
+    <string name="search_close">Close search</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tutorial_welcome_title">Benvenuto</string>
+    <string name="tutorial_welcome_text">Vedi come aggiungere una spesa e dove compare. Ne aggiungerai una di prova, che alla fine viene eliminata.</string>
+    <string name="tutorial_start">Inizia la guida</string>
+    <string name="tutorial_options_title">Le tue opzioni</string>
+    <string name="tutorial_options_text">Scegli ora. Puoi cambiarle più tardi nelle Impostazioni.</string>
+    <string name="tutorial_continue">Continua</string>
+    <string name="tutorial_skip">Salta</string>
+    <string name="tutorial_step">Passo %1$d di %2$d</string>
+    <string name="tutorial_add_expense">Tocca Aggiungi spesa.</string>
+    <string name="tutorial_fill_form">È una spesa di prova: viene eliminata alla fine della guida. Inserisci un importo, scegli una categoria e un conto, poi tocca Salva.</string>
+    <string name="tutorial_see_home">La spesa di prova ha abbassato il saldo. Apri Riepilogo per vederla per categoria.</string>
+    <string name="tutorial_see_spending">Il grafico mostra le spese del mese per categoria. Apri Movimenti per vedere ogni voce.</string>
+    <string name="tutorial_see_activity">Tocca una voce per modificarla o eliminarla. Fine elimina la spesa di prova. Per aggiungere conti o importare il tuo file Excel, tocca l\'ingranaggio in Home.</string>
+    <string name="tutorial_finish">Fine</string>
+    <string name="tutorial_done">La guida è finita. La spesa di prova è stata eliminata.</string>
+    <string name="settings_tutorial">Mostra la guida</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_budgets">Budgets</string>
+    <string name="settings_budgets_supporting">A monthly limit per expense category, shown on the Summary tab.</string>
+    <string name="budgets_title">Monthly budgets</string>
+    <string name="budgets_help">Set a monthly limit for each expense category. The Summary tab shows how much of it is used.</string>
+    <string name="budgets_no_budget">No budget</string>
+    <string name="budgets_dialog_title">Budget for %1$s</string>
+    <string name="budgets_amount_label">Monthly budget (€)</string>
+    <string name="budgets_remove">Remove budget</string>
+    <string name="budgets_section">Budgets</string>
+    <string name="budgets_spent_of">%1$s of %2$s</string>
+    <string name="budgets_left">%1$s left</string>
+    <string name="budgets_over">%1$s over</string>
+</resources>

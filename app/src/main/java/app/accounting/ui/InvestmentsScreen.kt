@@ -1,0 +1,735 @@
+package app.accounting.ui
+
+import app.accounting.ui.components.tapHaptics
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.accounting.R
+import app.accounting.data.AccountingRepository
+import app.accounting.data.isGift
+import app.accounting.market.MarketSymbols
+import app.accounting.market.defaultSymbol
+import app.accounting.market.fetchEurCents
+import app.accounting.market.normalizeMarketSymbol
+import app.accounting.model.AssetClass
+import app.accounting.model.Holding
+import app.accounting.model.OtherInvestmentKind
+import app.accounting.model.TradeSide
+import app.accounting.model.otherInvestmentKind
+import app.accounting.model.normalizeTicker
+import app.accounting.model.otherInvestmentTotals
+import app.accounting.model.portfolioTotals
+import app.accounting.ui.components.EmptyState
+import app.accounting.ui.components.FormField
+import app.accounting.ui.components.HeroAmount
+import app.accounting.ui.components.PillButton
+import app.accounting.ui.components.RefreshIcon
+import app.accounting.ui.components.SectionHeader
+import app.accounting.ui.components.Segmented
+import app.accounting.ui.components.ScreenTitle
+import app.accounting.ui.components.TopBarBack
+import app.accounting.ui.components.ValueRow
+import app.accounting.ui.components.screenPadding
+import android.content.Context
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+/** Which value the hero figure shows. */
+enum class HeroKind { MARKET_VALUE, MARKET_VALUE_PARTIAL, INVESTED }
+
+/** The sub-tabs of the Investments tab: the stocks, or the crypto section. */
+enum class InvestmentsSection { STOCKS, CRYPTO }
+
+/**
+ * Portfolio figures. [unrealizedCents] and [pricedCostCents] cover priced open holdings only;
+ * [openCostCents] covers all open holdings.
+ */
+data class PortfolioSummary(
+    val heroKind: HeroKind,
+    val heroCents: Long,
+    val openCostCents: Long,
+    val pricedCostCents: Long,
+    val unrealizedCents: Long?,
+    val realizedCents: Long,
+)
+
+fun portfolioSummary(holdings: List<Holding>): PortfolioSummary {
+    val totals = portfolioTotals(holdings)
+    val priced = holdings.filter { it.quantity > 0.0 && it.marketValueCents != null }
+    val kind = when {
+        priced.isEmpty() -> HeroKind.INVESTED
+        totals.hasUnpricedOpen -> HeroKind.MARKET_VALUE_PARTIAL
+        else -> HeroKind.MARKET_VALUE
+    }
+    return PortfolioSummary(
+        heroKind = kind,
+        // Same figure as the Home row: unpriced open holdings count at cost.
+        heroCents = totals.marketValueCents + totals.unpricedCostCents,
+        openCostCents = totals.openCostCents,
+        pricedCostCents = priced.sumOf { it.costCents },
+        unrealizedCents = if (priced.isEmpty()) null else priced.sumOf { it.unrealizedGainCents ?: 0L },
+        realizedCents = totals.realizedGainCents,
+    )
+}
+
+/** Gain as percent of cost; null when the cost is not positive. */
+fun gainPercent(gainCents: Long, costCents: Long): Double? =
+    if (costCents <= 0L) null else gainCents * 100.0 / costCents
+
+/** Average price per share in cents, rounded half up; null when the quantity is zero. */
+fun perSharePriceCents(totalCents: Long, quantity: Double): Long? =
+    if (quantity <= 0.0) null
+    else BigDecimal.valueOf(totalCents).divide(BigDecimal.valueOf(quantity), 0, RoundingMode.HALF_UP).longValueExact()
+
+/** Quantity with up to 8 decimals, "." or "," as decimal separator ([parseDecimalInput]); null if not positive. */
+fun parseQuantity(text: String): Double? = parseDecimalInput(text, 8)?.toDouble()
+
+fun formatQuantity(quantity: Double, locale: Locale = Locale.getDefault()): String =
+    NumberFormat.getNumberInstance(locale).apply {
+        maximumFractionDigits = 8
+        isGroupingUsed = false
+    }.format(quantity)
+
+/** Signed percent with one decimal, e.g. "+12.5%". */
+fun formatPercent(percent: Double, locale: Locale = Locale.getDefault()): String =
+    String.format(locale, "%+.1f%%", percent).replace('-', '−')
+
+fun formatSignedCents(cents: Long): String = (if (cents > 0) "+" else "") + formatCents(cents)
+
+@Composable
+fun tradeSideLabel(side: TradeSide, gift: Boolean = false): String = stringResource(
+    when {
+        gift -> R.string.inv_gift
+        side == TradeSide.BUY -> R.string.inv_buy
+        else -> R.string.inv_sell
+    },
+)
+
+@Composable
+fun otherKindName(kind: OtherInvestmentKind): String = stringResource(
+    when (kind) {
+        OtherInvestmentKind.PENSION_FUND -> R.string.inv_other_pension
+        OtherInvestmentKind.CRYPTO -> R.string.inv_other_crypto
+        OtherInvestmentKind.OTHER_SECURITIES -> R.string.inv_other_securities
+    },
+)
+
+@Composable
+fun InvestmentsScreen(
+    repository: AccountingRepository,
+    onAddTrade: () -> Unit,
+    onOpenTrade: (Long) -> Unit,
+    onOpenStock: (String) -> Unit,
+    onOpenOther: (OtherInvestmentKind) -> Unit,
+    section: InvestmentsSection,
+    onSection: (InvestmentsSection) -> Unit,
+    onOpenCoin: (String) -> Unit = {},
+    onOpenCryptoCash: () -> Unit = {},
+    // Market prices setting: when on, the tab fetches prices on entry and on the Refresh button.
+    marketPricesOn: Boolean = false,
+    // True once per entry to the tab (AppShell decides): the tab then fetches, and calls onEntryFetch.
+    fetchOnEntry: Boolean = false,
+    onEntryFetch: () -> Unit = {},
+    fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
+) {
+    // Null until loaded: figures and the empty text wait for their flows. The other flows only fill lists.
+    val holdingsOrNull by remember(repository) { repository.observeHoldings() }.collectAsState(initial = null)
+    val tradesOrNull by remember(repository) { repository.observeTrades() }.collectAsState(initial = null)
+    val otherRows by remember(repository) { repository.observeOtherInvestmentRows() }.collectAsState(initial = emptyList())
+    val cryptoHoldingsOrNull by remember(repository) { repository.observeHoldings(AssetClass.CRYPTO) }.collectAsState(initial = null)
+    val cryptoTrades by remember(repository) { repository.observeTrades(AssetClass.CRYPTO) }.collectAsState(initial = emptyList())
+    val cryptoTransfers by remember(repository) { repository.observeCryptoTransfers() }.collectAsState(initial = emptyList())
+    val cashOrNull by remember(repository) { repository.observeCryptoCash() }.collectAsState(initial = null)
+    val holdings = holdingsOrNull.orEmpty()
+    val trades = tradesOrNull.orEmpty()
+    val cryptoHoldings = cryptoHoldingsOrNull.orEmpty()
+    val stocksLoaded = holdingsOrNull != null && tradesOrNull != null
+    val cryptoLoaded = cryptoHoldingsOrNull != null && cashOrNull != null
+
+    val hasCrypto = cryptoTrades.isNotEmpty() || cryptoTransfers.isNotEmpty()
+    // The bank rows that went to the exchange are the same money as the crypto deposits: hidden while crypto data exists.
+    val otherTotals = otherInvestmentTotals(otherRows.map { it.description to it.amountCents })
+        .filter { it.kind != OtherInvestmentKind.CRYPTO || !hasCrypto }
+    val openCoins = cryptoHoldings.filter { it.quantity > 0.0 }
+    val closedCoins = cryptoHoldings.filter { it.quantity <= 0.0 }
+    // Crypto hero: the coins at the Stocks hero figure, plus the cash on the exchange.
+    val cryptoSummary = portfolioSummary(cryptoHoldings)
+    val cryptoHero = cryptoSummary.heroCents + (cashOrNull?.cashCents ?: 0L)
+    val cryptoUnpriced = openCoins.any { it.marketValueCents == null }
+    val summary = portfolioSummary(holdings)
+    val open = holdings.filter { it.quantity > 0.0 }
+    val closed = holdings.filter { it.quantity <= 0.0 }
+    val heroCaption = stringResource(
+        when (summary.heroKind) {
+            HeroKind.MARKET_VALUE -> R.string.inv_hero_market_value
+            HeroKind.MARKET_VALUE_PARTIAL -> R.string.inv_hero_partial
+            HeroKind.INVESTED -> R.string.inv_hero_invested
+        },
+    )
+
+    val crypto = section == InvestmentsSection.CRYPTO
+    // Each sub-tab starts at its top, whatever the other one scrolled to.
+    val scroll = rememberScrollState()
+    LaunchedEffect(section) { scroll.scrollTo(0) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var priceStatus by remember { mutableStateOf<PriceStatus?>(null) }
+    var fetching by remember { mutableStateOf(false) }
+    // One fetch at a time: the refresh button is disabled while it runs.
+    val refreshPrices = {
+        if (!fetching) {
+            fetching = true
+            priceStatus = PriceStatus.Updating
+            scope.launch {
+                try {
+                    val missing = updateMarketPrices(repository, context, fetchPrices)
+                    priceStatus = if (missing.isEmpty()) PriceStatus.Updated else PriceStatus.Missing(missing.joinToString(", "))
+                } finally {
+                    fetching = false
+                }
+            }
+        }
+    }
+    // Not on every recomposition, nor when a page opened from the tab returns: AppShell sets fetchOnEntry once per entry.
+    LaunchedEffect(fetchOnEntry) {
+        if (fetchOnEntry) {
+            onEntryFetch()
+            refreshPrices()
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(appColors().background)) {
+        // Landscape phones have little height: the Add trade button then scrolls with the content instead of taking a fixed row.
+        val shortScreen = maxHeight < 480.dp
+        val addTrade: @Composable () -> Unit = {
+            Column(Modifier.screenPadding().fillMaxWidth().padding(top = 16.dp, bottom = 24.dp)) {
+                PillButton(
+                    text = stringResource(R.string.inv_add_trade),
+                    onClick = onAddTrade,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Column(Modifier.fillMaxSize()) {
+            // The title and the sub-tab switch stay on top while the section scrolls.
+            ScreenTitle(
+                stringResource(R.string.inv_title),
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (marketPricesOn) {
+                            IconButton(onClick = refreshPrices, enabled = !fetching, modifier = Modifier.size(48.dp)) {
+                                Icon(
+                                    RefreshIcon,
+                                    contentDescription = stringResource(R.string.inv_refresh_prices),
+                                    tint = appColors().textPrimary,
+                                )
+                            }
+                        }
+                        Segmented(
+                            options = listOf(stringResource(R.string.inv_section_stocks), stringResource(R.string.inv_section_crypto)),
+                            selected = section.ordinal,
+                            onSelect = { onSection(InvestmentsSection.entries[it]) },
+                        )
+                    }
+                },
+            )
+            priceStatus?.takeIf { marketPricesOn }?.let { status ->
+                Text(
+                    text = when (status) {
+                        PriceStatus.Updating -> stringResource(R.string.inv_prices_updating)
+                        PriceStatus.Updated -> stringResource(R.string.inv_prices_updated)
+                        is PriceStatus.Missing -> stringResource(R.string.inv_prices_missing, status.tickers)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors().textSecondary,
+                    modifier = Modifier.screenPadding().padding(top = 4.dp),
+                )
+            }
+            Column(Modifier.weight(1f).verticalScroll(scroll)) {
+                Spacer(Modifier.height(16.dp))
+                if (!crypto) {
+                    HeroAmount(caption = heroCaption, amount = if (stocksLoaded) formatCents(summary.heroCents) else "")
+                    if (stocksLoaded) PortfolioStats(summary, showInvested = summary.heroKind != HeroKind.INVESTED)
+
+                    if (stocksLoaded && trades.isEmpty()) {
+                        EmptyState(stringResource(R.string.inv_empty))
+                    } else if (stocksLoaded) {
+                        if (open.isNotEmpty()) {
+                            SectionHeader(stringResource(R.string.inv_holdings))
+                            open.forEach { h ->
+                                ValueRow(
+                                    label = h.ticker,
+                                    supporting = holdingListSupporting(h, R.string.inv_shares_short),
+                                    value = formatCents(h.marketValueCents ?: h.costCents),
+                                    onClick = { onOpenStock(h.ticker) },
+                                )
+                            }
+                        }
+                        if (closed.isNotEmpty()) {
+                            SectionHeader(stringResource(R.string.inv_closed))
+                            closed.forEach { h ->
+                                ValueRow(
+                                    label = h.ticker,
+                                    supporting = realizedSupporting(h),
+                                    value = formatSignedCents(h.realizedGainCents),
+                                    onClick = { onOpenStock(h.ticker) },
+                                )
+                            }
+                        }
+                        SectionHeader(stringResource(R.string.inv_trades))
+                        trades.forEach { t ->
+                            ValueRow(
+                                label = stringResource(R.string.inv_trade_label, tradeSideLabel(t.side, gift = t.isGift), t.ticker),
+                                supporting = stringResource(
+                                    R.string.inv_trade_detail,
+                                    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(t.date),
+                                    formatQuantity(t.quantity),
+                                ),
+                                value = formatCents(t.amountCents),
+                                onClick = { onOpenTrade(t.id) },
+                            )
+                        }
+                    }
+                }
+                if (crypto) {
+                    // Shown with zero figures too when there is no crypto data yet, so the user sees where to start.
+                    HeroAmount(
+                        caption = stringResource(if (cryptoUnpriced) R.string.inv_crypto_hero_partial else R.string.inv_crypto_hero),
+                        amount = if (cryptoLoaded) formatCents(cryptoHero) else "",
+                    )
+                    if (cryptoLoaded) PortfolioStats(cryptoSummary, showInvested = true)
+                    SectionHeader(stringResource(R.string.inv_holdings))
+                    openCoins.forEach { h ->
+                        ValueRow(
+                            label = h.ticker,
+                            supporting = holdingListSupporting(h, R.string.inv_coins_short),
+                            value = formatCents(h.marketValueCents ?: h.costCents),
+                            onClick = { onOpenCoin(h.ticker) },
+                        )
+                    }
+                    ValueRow(
+                        label = stringResource(R.string.inv_crypto_cash),
+                        supporting = cashOrNull?.takeIf { hasCrypto }?.let {
+                            stringResource(R.string.inv_crypto_cash_detail, formatCents(it.depositedCents), formatCents(it.withdrawnCents))
+                        },
+                        value = cashOrNull?.let { formatCents(it.cashCents) }.orEmpty(),
+                        onClick = onOpenCryptoCash,
+                    )
+                    if (closedCoins.isNotEmpty()) {
+                        SectionHeader(stringResource(R.string.inv_closed))
+                        closedCoins.forEach { h ->
+                            ValueRow(
+                                label = h.ticker,
+                                supporting = realizedSupporting(h),
+                                value = formatSignedCents(h.realizedGainCents),
+                                onClick = { onOpenCoin(h.ticker) },
+                            )
+                        }
+                    }
+                    if (cryptoTrades.isNotEmpty()) {
+                        SectionHeader(stringResource(R.string.inv_trades))
+                        cryptoTrades.forEach { t ->
+                            val perCoin = perSharePriceCents(t.amountCents, t.quantity)?.let { formatCents(it) } ?: ""
+                            ValueRow(
+                                label = stringResource(R.string.inv_trade_label, tradeSideLabel(t.side), t.ticker),
+                                supporting = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(t.date) +
+                                    " · " + stringResource(R.string.inv_crypto_trade_detail, formatQuantity(t.quantity), perCoin),
+                                value = formatCents(t.amountCents),
+                                onClick = { onOpenTrade(t.id) },
+                            )
+                        }
+                    }
+                }
+                if (!crypto && otherTotals.isNotEmpty()) {
+                    SectionHeader(stringResource(R.string.inv_other_title))
+                    otherTotals.forEach { total ->
+                        ValueRow(
+                            label = otherKindName(total.kind),
+                            supporting = stringResource(
+                                R.string.inv_other_detail,
+                                formatCents(total.paidInCents),
+                                formatCents(total.takenOutCents),
+                            ),
+                            value = formatSignedCents(total.netCents),
+                            onClick = { onOpenOther(total.kind) },
+                        )
+                    }
+                }
+                if (shortScreen) addTrade()
+            }
+            if (!shortScreen) addTrade()
+        }
+    }
+}
+
+/**
+ * The trades of one stock (purchases and sales), newest first, under its holding figures.
+ * Tapping a trade calls [onOpenTrade] with its id; tapping the price row of an open holding types its price.
+ */
+@Composable
+fun StockTradesScreen(
+    repository: AccountingRepository,
+    ticker: String,
+    asset: AssetClass = AssetClass.STOCK,
+    onBack: () -> Unit,
+    onOpenTrade: (Long) -> Unit,
+    onAddTrade: (() -> Unit)? = null,
+    marketPricesOn: Boolean = false,
+) {
+    val t = appColors()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val crypto = asset == AssetClass.CRYPTO
+    // Null until loaded: the empty text waits for both flows.
+    val holdingsOrNull by remember(repository, asset) { repository.observeHoldings(asset) }.collectAsState(initial = null)
+    val tradesOrNull by remember(repository, asset) { repository.observeTrades(asset) }.collectAsState(initial = null)
+    val loaded = holdingsOrNull != null && tradesOrNull != null
+    val holdings = holdingsOrNull.orEmpty()
+    val trades = tradesOrNull.orEmpty()
+    val priceLabel = stringResource(if (crypto) R.string.inv_crypto_price_label else R.string.inv_price_label)
+    val key = normalizeTicker(ticker)
+    val holding = holdings.firstOrNull { normalizeTicker(it.ticker) == key }
+    // observeTrades is newest first, and groupBy keeps that order.
+    val rows = remember(trades, key) { trades.filter { normalizeTicker(it.ticker) == key } }
+    val groups = remember(rows) { rows.groupBy { it.date } }
+    val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    var priceTarget by remember { mutableStateOf<Holding?>(null) }
+    var symbol by remember(ticker, asset) { mutableStateOf(MarketSymbols.symbolFor(context, ticker, asset)) }
+    var symbolDialog by remember(ticker) { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().background(t.background)) {
+        TopBarBack(title = ticker, onBack = onBack)
+        if (holding != null && holding.quantity > 0.0) {
+            HeroAmount(
+                caption = stringResource(R.string.inv_stock_value),
+                amount = formatCents(holding.marketValueCents ?: holding.costCents),
+                modifier = Modifier.padding(vertical = 8.dp),
+                small = true,
+            )
+            Text(
+                text = if (crypto) cryptoHoldingSupporting(holding) else holdingSupporting(holding),
+                style = MaterialTheme.typography.bodyMedium,
+                color = t.textSecondary,
+                modifier = Modifier.screenPadding(),
+            )
+            ValueRow(
+                label = priceLabel,
+                value = holding.priceCents?.let { formatCents(it) } ?: stringResource(R.string.inv_stock_no_price),
+                onClick = { priceTarget = holding },
+                chevron = true,
+            )
+        }
+        if (marketPricesOn) {
+            ValueRow(label = stringResource(R.string.inv_market_symbol), value = symbol, onClick = { symbolDialog = true }, chevron = true)
+        }
+        if (holding != null && (holding.quantity <= 0.0 || holding.realizedGainCents != 0L)) {
+            ValueRow(
+                label = stringResource(R.string.inv_closed_realized),
+                supporting = gainPercent(holding.realizedGainCents, holding.realizedCostCents)?.let { formatPercent(it) },
+                value = formatSignedCents(holding.realizedGainCents),
+            )
+        }
+        LazyColumn(Modifier.weight(1f)) {
+            if (loaded && groups.isEmpty()) {
+                item { EmptyState(stringResource(R.string.entries_empty)) }
+            }
+            groups.forEach { (day, dayRows) ->
+                item(key = "day-$day") { SectionHeader(day.format(dayFormat)) }
+                items(dayRows, key = { it.id }) { t2 ->
+                    val perUnit = perSharePriceCents(t2.amountCents, t2.quantity)?.let { formatCents(it) } ?: ""
+                    ValueRow(
+                        label = tradeSideLabel(t2.side, gift = t2.isGift),
+                        supporting = if (crypto) {
+                            stringResource(R.string.inv_crypto_trade_detail, formatQuantity(t2.quantity), perUnit)
+                        } else {
+                            stringResource(R.string.inv_stock_trade_detail, formatQuantity(t2.quantity), perUnit)
+                        },
+                        value = formatCents(t2.amountCents),
+                        onClick = { onOpenTrade(t2.id) },
+                    )
+                }
+            }
+        }
+        if (onAddTrade != null) {
+            Column(Modifier.screenPadding().fillMaxWidth().padding(top = 16.dp, bottom = 24.dp)) {
+                PillButton(
+                    text = stringResource(R.string.inv_add_trade),
+                    onClick = onAddTrade,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+
+    if (symbolDialog) {
+        MarketSymbolDialog(
+            ticker = ticker,
+            defaultSymbol = defaultSymbol(ticker, asset),
+            initial = MarketSymbols.userSymbol(context, ticker).orEmpty(),
+            onDismiss = { symbolDialog = false },
+            onSave = { typed ->
+                MarketSymbols.set(context, ticker, normalizeMarketSymbol(typed))
+                symbol = MarketSymbols.symbolFor(context, ticker, asset)
+                symbolDialog = false
+            },
+        )
+    }
+
+    priceTarget?.let { holding ->
+        PriceDialog(
+            holding = holding,
+            label = priceLabel,
+            onDismiss = { priceTarget = null },
+            onSave = { cents ->
+                scope.launch {
+                    repository.setPrice(holding.ticker, cents, LocalDate.now())
+                    priceTarget = null
+                }
+            },
+        )
+    }
+}
+
+/**
+ * The movements of one other-investment kind, newest first, with the net (paid in − taken out).
+ * Tapping one calls [onOpenEntry] with its id, which opens the transaction form as in Activity.
+ */
+@Composable
+fun OtherInvestmentEntriesScreen(
+    repository: AccountingRepository,
+    kind: OtherInvestmentKind,
+    onBack: () -> Unit,
+    onOpenEntry: (Long) -> Unit,
+) {
+    val t = appColors()
+    val accounts = rememberAccounts(repository)
+    // Null until loaded: the total and the empty text wait for the rows.
+    val allRowsOrNull by remember(repository) { repository.observeOtherInvestmentRows() }.collectAsState(initial = null)
+    val loaded = allRowsOrNull != null
+    val rows = remember(allRowsOrNull, kind) { allRowsOrNull.orEmpty().filter { otherInvestmentKind(it.description) == kind } }
+    // Net = paid in − taken out, and money out is negative in the ledger.
+    val net = -rows.sumOf { it.amountCents }
+    // groupBy keeps the newest-first order of the query, so days are newest first too.
+    val groups = remember(rows) { rows.groupBy { it.date } }
+    val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+
+    Column(Modifier.fillMaxSize().background(t.background)) {
+        TopBarBack(title = otherKindName(kind), onBack = onBack)
+        HeroAmount(
+            caption = stringResource(R.string.entries_total),
+            amount = if (loaded) formatSignedCents(net) else "",
+            modifier = Modifier.padding(vertical = 8.dp),
+            small = true,
+        )
+        LazyColumn(Modifier.weight(1f)) {
+            if (loaded && groups.isEmpty()) {
+                item { EmptyState(stringResource(R.string.entries_empty)) }
+            }
+            groups.forEach { (day, dayRows) ->
+                item(key = "day-$day") { SectionHeader(day.format(dayFormat)) }
+                items(dayRows, key = { it.id }) { e -> ActivityRow(e, null, onOpenEntry, accounts) }
+            }
+        }
+    }
+}
+
+/**
+ * Stats under a hero figure, a caption over a value: Invested (only when [showInvested]), Unrealized when known,
+ * Realized when not zero.
+ */
+@Composable
+private fun PortfolioStats(summary: PortfolioSummary, showInvested: Boolean) {
+    val stats = buildList {
+        if (showInvested) add(stringResource(R.string.inv_hero_invested) to formatCents(summary.openCostCents))
+        summary.unrealizedCents?.let { gain ->
+            val gainText = listOfNotNull(
+                formatSignedCents(gain),
+                gainPercent(gain, summary.pricedCostCents)?.let { formatPercent(it) },
+            ).joinToString(" · ")
+            add(stringResource(R.string.inv_unrealized) to gainText)
+        }
+        if (summary.realizedCents != 0L) {
+            add(stringResource(R.string.inv_realized_label) to formatSignedCents(summary.realizedCents))
+        }
+    }
+    if (stats.isEmpty()) return
+    val t = appColors()
+    FlowRow(
+        Modifier.screenPadding().padding(top = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(32.dp),
+    ) {
+        stats.forEach { (caption, value) ->
+            Column {
+                Text(caption, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                Text(
+                    value,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                    color = t.textPrimary,
+                )
+            }
+        }
+    }
+}
+
+/** Quantity of the holding, then its gain percent when known: the short line of the Investments lists. */
+@Composable
+private fun holdingListSupporting(h: Holding, base: Int): String {
+    val parts = mutableListOf(stringResource(base, formatQuantity(h.quantity)))
+    h.unrealizedGainCents?.let { gain ->
+        gainPercent(gain, h.costCents)?.let { parts += formatPercent(it) }
+    }
+    return parts.joinToString(" · ")
+}
+
+@Composable
+private fun holdingSupporting(h: Holding, base: Int = R.string.inv_holding_base): String {
+    val avg = perSharePriceCents(h.costCents, h.quantity)?.let { formatCents(it) } ?: ""
+    val parts = mutableListOf(stringResource(base, formatQuantity(h.quantity), avg))
+    h.unrealizedGainCents?.let { gain ->
+        gainPercent(gain, h.costCents)?.let { parts += formatPercent(it) }
+    }
+    return parts.joinToString(" · ")
+}
+
+/** Holding figures of a coin: quantity and average price per coin, then the gain percent when known. */
+@Composable
+private fun cryptoHoldingSupporting(h: Holding): String = holdingSupporting(h, R.string.inv_crypto_holding_base)
+
+/** "Realized gain", followed by its percent of the cost of the shares sold when that cost is positive. */
+@Composable
+private fun realizedSupporting(h: Holding): String {
+    val label = stringResource(R.string.inv_closed_realized)
+    return gainPercent(h.realizedGainCents, h.realizedCostCents)?.let { "$label · ${formatPercent(it)}" } ?: label
+}
+
+/** Status line of the market prices fetch. [Missing] carries the tickers that got no price, joined with ", ". */
+private sealed interface PriceStatus {
+    data object Updating : PriceStatus
+    data object Updated : PriceStatus
+    data class Missing(val tickers: String) : PriceStatus
+}
+
+/**
+ * Fetches the prices of the open holdings (stocks, then coins) and saves each one found, dated today.
+ * Returns the tickers that got no price. Symbols: the user's, else [defaultSymbol]; one symbol is fetched once.
+ */
+suspend fun updateMarketPrices(
+    repository: AccountingRepository,
+    context: Context,
+    fetch: suspend (Collection<String>) -> Map<String, Long?>,
+): List<String> {
+    val open = repository.observeHoldings().first().filter { it.quantity > 0.0 }.map { it.ticker to AssetClass.STOCK } +
+        repository.observeHoldings(AssetClass.CRYPTO).first().filter { it.quantity > 0.0 }.map { it.ticker to AssetClass.CRYPTO }
+    val tickersBySymbol = open.groupBy({ (ticker, asset) -> MarketSymbols.symbolFor(context, ticker, asset) }, { it.first })
+    val prices = if (tickersBySymbol.isEmpty()) emptyMap() else fetch(tickersBySymbol.keys)
+    val missing = LinkedHashSet<String>()
+    tickersBySymbol.forEach { (symbol, tickers) ->
+        val cents = prices[symbol]
+        tickers.forEach { ticker ->
+            if (cents == null) missing += ticker else repository.setPrice(ticker, cents, LocalDate.now())
+        }
+    }
+    return missing.toList()
+}
+
+@Composable
+private fun MarketSymbolDialog(
+    ticker: String,
+    defaultSymbol: String,
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var text by remember(ticker) { mutableStateOf(initial) }
+    AlertDialog(
+        modifier = Modifier.tapHaptics(),
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.inv_market_symbol_title, ticker)) },
+        text = {
+            Column {
+                FormField(value = text, onValueChange = { text = it }, label = stringResource(R.string.inv_market_symbol))
+                Text(
+                    stringResource(R.string.inv_market_symbol_default, defaultSymbol),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors().textSecondary,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.inv_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.inv_cancel)) } },
+    )
+}
+
+@Composable
+private fun PriceDialog(holding: Holding, label: String, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+    var text by remember(holding.ticker) {
+        mutableStateOf(holding.priceCents?.let { centsToInputText(it) } ?: "")
+    }
+    val cents = parseDecimalInput(text)?.let(::decimalToCents)
+    val invalid = text.isNotBlank() && cents == null
+    AlertDialog(
+        modifier = Modifier.tapHaptics(),
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.inv_price_title, holding.ticker)) },
+        text = {
+            FormField(
+                value = text,
+                onValueChange = { text = it },
+                label = label,
+                error = if (invalid) stringResource(R.string.inv_error_price) else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { cents?.let(onSave) }, enabled = cents != null) {
+                Text(stringResource(R.string.inv_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.inv_cancel)) }
+        },
+    )
+}

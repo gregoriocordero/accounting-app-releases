@@ -1,0 +1,25 @@
+.gradle/
+build/
+/app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Private data guards: financial spreadsheets and exports must never be committed
+*.xlsx
+*.xls
+*.csv
+!docs/examples/rules-example.csv
+!docs/examples/workbook-example.xlsx
+*.zip
+
+# Agent worktrees (temporary)
+.claude/worktrees/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

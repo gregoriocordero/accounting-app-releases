@@ -1,0 +1,224 @@
+package app.accounting.ui
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.accounting.R
+import app.accounting.data.AccountingRepository
+import app.accounting.data.AppDatabase
+import app.accounting.market.MarketSymbols
+import app.accounting.model.AssetClass
+import app.accounting.model.Store
+import app.accounting.model.TradeSide
+import app.accounting.update.UpdateChecker
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * Market prices on the Investments tab and the coin or stock page, with a fake fetch. Synthetic data only:
+ * the stock "AAA" and the coin "Alphacoin" (its symbol is "ALPHACOIN-EUR").
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalTestApi::class)
+class MarketPricesTest {
+
+    companion object {
+        // Runs before the activity starts: no update check, and the first-run tour stays out of the way.
+        init {
+            UpdateChecker.autoCheckEnabled = false
+            Tutorial.autoStartEnabled = false
+        }
+    }
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+    private val repo = AccountingRepository(db)
+
+    /** Records each call and answers from [answers] (symbol to EUR cents, null for no price). */
+    private class FakeFetch(var answers: Map<String, Long?>) {
+        val calls = mutableListOf<Set<String>>()
+
+        suspend fun fetch(symbols: Collection<String>): Map<String, Long?> {
+            calls += symbols.toSet()
+            return symbols.associateWith { answers[it] }
+        }
+    }
+
+    @After
+    fun tearDown() {
+        // Dispose the screen first, so no collector reads the database while it closes.
+        composeRule.activity.setContent { }
+        composeRule.waitForIdle()
+        MarketSymbols.set(context, "AAA", null)
+        MarketPricesSetting.set(context, false)
+        db.close()
+    }
+
+    private fun str(id: Int, vararg args: Any): String = composeRule.activity.getString(id, *args)
+
+    private fun seedHoldings() {
+        runBlocking {
+            repo.addTrade(LocalDate.of(2026, 1, 10), "AAA", TradeSide.BUY, 3.0, 10_000, "", Store.BANK)
+            repo.addCryptoTrade(LocalDate.of(2026, 1, 12), "Alphacoin", TradeSide.BUY, 0.5, 40_000, "")
+        }
+    }
+
+    /** The whole app on Home, with the setting and the fake fetch. */
+    private fun show(fake: FakeFetch, on: Boolean) {
+        MarketPricesSetting.set(context, on)
+        composeRule.setContent { AppTheme { AppShell(repo, fetchPrices = { symbols -> fake.fetch(symbols) }) } }
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.home_total)), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+    }
+
+    /** Taps the Investments bottom tab (the tab label is selectable; the Home row is not). */
+    private fun openInvestments() {
+        composeRule.onNode(hasText(str(R.string.inv_title)) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun openHome() {
+        composeRule.onNode(hasText(str(R.string.tab_home)) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun awaitHoldings() {
+        composeRule.waitUntilAtLeastOneExists(hasText("AAA"), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun settingOffHasNoRefreshButtonAndNeverFetches() {
+        seedHoldings()
+        val fake = FakeFetch(mapOf("AAA" to 4_500L))
+        show(fake, on = false)
+        openInvestments()
+        awaitHoldings()
+        composeRule.onAllNodesWithContentDescription(str(R.string.inv_refresh_prices)).assertCountEquals(0)
+        composeRule.waitForIdle()
+        assertEquals(0, fake.calls.size)
+    }
+
+    @Test
+    fun settingOnFetchesOnEntrySavesPricesAndShowsMissingTickers() {
+        seedHoldings()
+        val fake = FakeFetch(mapOf("AAA" to 4_500L, "ALPHACOIN-EUR" to null))
+        show(fake, on = true)
+        openInvestments()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_missing, "Alphacoin")), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(str(R.string.inv_prices_missing, "Alphacoin")).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(str(R.string.inv_refresh_prices)).assertIsDisplayed()
+        assertEquals(listOf(setOf("AAA", "ALPHACOIN-EUR")), fake.calls)
+        val aaa = runBlocking { repo.observeHoldings().first() }.single { it.ticker == "AAA" }
+        assertEquals(4_500L, aaa.priceCents)
+    }
+
+    @Test
+    fun openingAStockPageAndBackDoesNotFetchAgain() {
+        seedHoldings()
+        val fake = FakeFetch(mapOf("AAA" to 4_500L, "ALPHACOIN-EUR" to null))
+        show(fake, on = true)
+        openInvestments()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_missing, "Alphacoin")), timeoutMillis = 10_000)
+        composeRule.onNode(hasText("AAA") and hasClickAction()).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.onNodeWithContentDescription(str(R.string.edit_back)).performClick()
+        awaitHoldings()
+        assertEquals(1, fake.calls.size)
+    }
+
+    @Test
+    fun leavingTheTabAndComingBackFetchesAgain() {
+        seedHoldings()
+        val fake = FakeFetch(mapOf("AAA" to 4_500L, "ALPHACOIN-EUR" to null))
+        show(fake, on = true)
+        openInvestments()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_missing, "Alphacoin")), timeoutMillis = 10_000)
+        openHome()
+        composeRule.waitForIdle()
+        assertEquals(1, fake.calls.size)
+        openInvestments()
+        composeRule.waitUntil(timeoutMillis = 10_000) { fake.calls.size == 2 }
+        composeRule.waitForIdle()
+        assertEquals(2, fake.calls.size)
+    }
+
+    @Test
+    fun userSymbolReplacesTheDefaultSymbol() {
+        seedHoldings()
+        MarketSymbols.set(context, "AAA", "ABC.DE")
+        val fake = FakeFetch(mapOf("ABC.DE" to 4_500L, "ALPHACOIN-EUR" to 30_000L))
+        show(fake, on = true)
+        openInvestments()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_updated)), timeoutMillis = 10_000)
+        assertEquals(listOf(setOf("ABC.DE", "ALPHACOIN-EUR")), fake.calls)
+    }
+
+    @Test
+    fun refreshButtonFetchesAgain() {
+        seedHoldings()
+        val fake = FakeFetch(mapOf("AAA" to 4_500L, "ALPHACOIN-EUR" to null))
+        show(fake, on = true)
+        openInvestments()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_missing, "Alphacoin")), timeoutMillis = 10_000)
+        fake.answers = mapOf("AAA" to 4_500L, "ALPHACOIN-EUR" to 30_000L)
+        composeRule.onNodeWithContentDescription(str(R.string.inv_refresh_prices)).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_updated)), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+        assertEquals(2, fake.calls.size)
+        val coin = runBlocking { repo.observeHoldings(AssetClass.CRYPTO).first() }.single()
+        assertEquals(30_000L, coin.priceCents)
+    }
+
+    @Test
+    fun stockPageShowsMarketSymbolRowOnlyWhenOn() {
+        seedHoldings()
+        composeRule.setContent {
+            AppTheme {
+                StockTradesScreen(repo, "AAA", AssetClass.STOCK, onBack = {}, onOpenTrade = {}, marketPricesOn = true)
+            }
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_market_symbol)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(str(R.string.inv_market_symbol)).assertIsDisplayed()
+    }
+
+    @Test
+    fun stockPageHidesMarketSymbolRowWhenOff() {
+        seedHoldings()
+        composeRule.setContent {
+            AppTheme {
+                StockTradesScreen(repo, "AAA", AssetClass.STOCK, onBack = {}, onOpenTrade = {}, marketPricesOn = false)
+            }
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.onAllNodesWithText(str(R.string.inv_market_symbol)).assertCountEquals(0)
+    }
+}

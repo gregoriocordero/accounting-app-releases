@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_intro">Choose your Excel file (.xlsx). The rules file (.csv) is optional: without it, the app uses the rules of the last import. Importing replaces the rows of earlier imports. Rows you added by hand stay.</string>
+    <string name="import_choose_excel">Choose Excel file</string>
+    <string name="import_choose_rules">Choose rules file (optional)</string>
+    <string name="import_no_file">No file chosen</string>
+    <string name="import_analyze">Analyze</string>
+    <string name="import_import">Import</string>
+    <string name="import_cancel">Cancel</string>
+    <string name="import_confirm_text">Rows imported before will be replaced. Rows you added by hand stay.</string>
+    <string name="import_to_import">Rows to import: %1$d</string>
+    <string name="import_skipped_title">Skipped rows</string>
+    <string name="import_skip_invalid_amount">Not a number</string>
+    <string name="import_skip_zero_amount">Zero amounts (no money moved)</string>
+    <string name="import_count_expenses">Expenses: %1$d (of which refunds: %2$d)</string>
+    <string name="import_count_income">Earnings: %1$d</string>
+    <string name="import_count_transfers">Transfers, investments and loans: %1$d</string>
+    <string name="import_count_trades">Investments: %1$d trades (%2$d purchases, %3$d sales)</string>
+    <string name="import_count_linked">Trades linked to account rows: %1$d</string>
+    <string name="import_titoli_skipped">Investment rows skipped: %1$d (%2$s)</string>
+    <string name="import_count_crypto">Crypto (Kraken sheet): %1$d trades, %2$d deposits or withdrawals</string>
+    <string name="import_crypto_dates_from_above">%1$d crypto rows without a date take the date of the row above</string>
+    <string name="import_kraken_skipped">Kraken rows skipped: %1$d (%2$s)</string>
+    <string name="import_count_opening">Opening balance adjustments: %1$d</string>
+    <string name="import_opening_replaced">Your manually entered opening balance for %1$s will be replaced by the workbook\'s</string>
+
+    <string name="import_skip_row">%1$s: %2$d</string>
+    <string name="import_date_fixes">Dates corrected: %1$d (%2$s)</string>
+    <string name="import_unmatched">%1$d rows have no matching rule and go to Other or Other income.</string>
+    <string name="import_rules_from_file">%1$d rules, from the rules file</string>
+    <string name="import_rules_saved">%1$d rules, saved by the last import</string>
+    <plurals name="import_done">
+        <item quantity="one">%1$d expense imported</item>
+        <item quantity="other">%1$d expenses imported</item>
+    </plurals>
+    <string name="import_error_open">Cannot open the selected file</string>
+    <string name="import_failed">Import failed</string>
+</resources>

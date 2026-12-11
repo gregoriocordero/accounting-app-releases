@@ -1,0 +1,386 @@
+package app.accounting.ui
+
+import app.accounting.ui.components.tapHaptics
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.accounting.R
+import app.accounting.backup.AutoBackup
+import app.accounting.backup.AutoBackupFrequency
+import app.accounting.backup.BackupData
+import app.accounting.backup.BackupZip
+import app.accounting.backup.BackupTooNewException
+import app.accounting.data.AccountingRepository
+import app.accounting.data.AppDatabase
+import app.accounting.ui.components.PillButton
+import app.accounting.ui.components.SectionHeader
+import app.accounting.ui.components.TopBarBack
+import app.accounting.ui.components.screenPadding
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
+
+/** Export saves every table in one zip (xlsx + rules csv); Restore replaces all the data with such a file. */
+@Composable
+fun BackupScreen(
+    repository: AccountingRepository,
+    appVersion: String,
+    onBack: () -> Unit,
+    initialPending: BackupData? = null, // lets tests reach the confirm dialog without the system picker
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var message by remember { mutableStateOf<String?>(null) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf(initialPending) }
+    var auto by remember { mutableStateOf(autoState(context)) }
+    // Saveable: the activity can be recreated (e.g. rotation) while the file picker is open.
+    var autoWanted by rememberSaveable { mutableStateOf(AutoBackupFrequency.OFF) } // the value the file picker is for
+    val autoFileName = remember(auto.uri) { auto.uri?.let { displayName(context, it) } }
+
+    fun runAutoNow() {
+        scope.launch {
+            busy = true
+            try {
+                AutoBackup.run(context, repository, appVersion)
+            } finally {
+                auto = autoState(context)
+                busy = false
+            }
+        }
+    }
+
+    val autoPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupZip.ZIP_MIME)) { uri ->
+        if (uri != null && autoWanted != AutoBackupFrequency.OFF) {
+            try {
+                AutoBackup.enable(context, autoWanted, uri)
+                auto = autoState(context)
+                runAutoNow()
+            } catch (e: SecurityException) {
+                auto = autoState(context)
+                errorText = context.getString(R.string.backup_export_error)
+            }
+        }
+    }
+
+    fun chooseAuto(value: AutoBackupFrequency) {
+        if (value == auto.frequency) return
+        when {
+            value == AutoBackupFrequency.OFF -> {
+                AutoBackup.disable(context)
+                auto = autoState(context)
+            }
+            auto.frequency == AutoBackupFrequency.OFF -> {
+                autoWanted = value
+                autoPicker.launch(AUTO_FILE_NAME)
+            }
+            else -> {
+                AutoBackup.setFrequency(context, value)
+                auto = autoState(context)
+            }
+        }
+    }
+
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupZip.ZIP_MIME)) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                message = null
+                errorText = null
+                try {
+                    val created = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                    val data = withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri, "wt")?.use {
+                            BackupZip.write(it, repository, appVersion, created)
+                        } ?: throw IOException("Cannot open the output file")
+                    }
+                    message = context.getString(
+                        R.string.backup_exported,
+                        data.expenses.size,
+                        data.trades.size,
+                        data.cryptoTransfers.size,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    errorText = context.getString(R.string.backup_export_error)
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                message = null
+                errorText = null
+                try {
+                    pending = withContext(Dispatchers.IO) {
+                        context.openOrThrow(uri).use { BackupZip.read(it, AppDatabase.VERSION) }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: BackupTooNewException) {
+                    errorText = context.getString(R.string.backup_error_newer)
+                } catch (e: Exception) {
+                    errorText = context.getString(R.string.backup_error_invalid)
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    fun restore(data: BackupData) {
+        scope.launch {
+            busy = true
+            message = null
+            errorText = null
+            try {
+                withContext(Dispatchers.IO) { repository.restoreBackup(data) }
+                message = context.getString(R.string.backup_restored, data.expenses.size)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorText = context.getString(R.string.backup_restore_error)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    pending?.let { data ->
+        AlertDialog(
+            modifier = Modifier.tapHaptics(),
+            onDismissRequest = { pending = null },
+            title = { Text(stringResource(R.string.backup_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.backup_confirm_text,
+                        data.created.substringBefore('T'),
+                        data.appVersion,
+                        data.expenses.size,
+                        data.trades.size,
+                        data.cryptoTransfers.size,
+                        data.categories.size,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pending = null
+                    restore(data)
+                }) { Text(stringResource(R.string.backup_confirm_restore), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pending = null }) { Text(stringResource(R.string.import_cancel)) }
+            },
+        )
+    }
+
+    val t = appColors()
+    Column(Modifier.fillMaxSize().background(t.background)) {
+        TopBarBack(stringResource(R.string.backup_title), onBack)
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp),
+        ) {
+            // Export and Restore have no header: the header would repeat the button text right below it.
+            Column(Modifier.screenPadding().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(R.string.backup_export_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = t.textSecondary,
+                )
+                PillButton(
+                    text = stringResource(R.string.backup_export),
+                    onClick = { exportPicker.launch("accounting-backup-${LocalDate.now()}.zip") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Spacer(Modifier.height(32.dp))
+            Column(Modifier.screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(R.string.backup_restore_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = t.textSecondary,
+                )
+                PillButton(
+                    text = stringResource(R.string.backup_restore),
+                    onClick = { restorePicker.launch(arrayOf(BackupZip.ZIP_MIME, XLSX_MIME, "application/octet-stream")) },
+                    primary = false,
+                    tonal = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            SectionHeader(stringResource(R.string.backup_auto_title), top = 32.dp)
+            Column(Modifier.screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(R.string.backup_auto_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = t.textSecondary,
+                )
+                Column(Modifier.selectableGroup()) {
+                    listOf(
+                        AutoBackupFrequency.OFF to R.string.backup_auto_off,
+                        AutoBackupFrequency.DAILY to R.string.backup_auto_daily,
+                        AutoBackupFrequency.WEEKLY to R.string.backup_auto_weekly,
+                        AutoBackupFrequency.MONTHLY to R.string.backup_auto_monthly,
+                    ).forEach { (value, label) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .selectable(
+                                    selected = auto.frequency == value,
+                                    enabled = !busy,
+                                    role = Role.RadioButton,
+                                    onClick = { chooseAuto(value) },
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = auto.frequency == value, onClick = null, enabled = !busy)
+                            Text(stringResource(label), Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+                if (auto.frequency != AutoBackupFrequency.OFF) {
+                    Text(
+                        stringResource(R.string.backup_auto_file, autoFileName.orEmpty()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = t.textSecondary,
+                    )
+                    PillButton(
+                        text = stringResource(R.string.backup_auto_change),
+                        onClick = {
+                            autoWanted = auto.frequency
+                            autoPicker.launch(AUTO_FILE_NAME)
+                        },
+                        primary = false,
+                        tonal = true,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val lastSuccess = auto.lastSuccess
+                    val lastFailure = auto.lastFailure
+                    if (lastSuccess != null) {
+                        Text(
+                            stringResource(R.string.backup_auto_last, formatWhen(lastSuccess)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = t.textSecondary,
+                        )
+                    } else {
+                        Text(
+                            stringResource(R.string.backup_auto_none),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = t.textSecondary,
+                        )
+                    }
+                    if (lastFailure != null && (lastSuccess == null || lastFailure > lastSuccess)) {
+                        Text(
+                            stringResource(R.string.backup_auto_failed, formatWhen(lastFailure)),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
+            Column(Modifier.screenPadding().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (busy) CircularProgressIndicator()
+
+                errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                message?.let { Text(it) }
+            }
+        }
+    }
+}
+
+private const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+private const val AUTO_FILE_NAME = "accounting-backup.zip"
+
+/** What the automatic backup section shows; read again after every action. */
+private data class AutoState(
+    val frequency: AutoBackupFrequency,
+    val uri: Uri?,
+    val lastSuccess: Long?,
+    val lastFailure: Long?,
+)
+
+private fun autoState(context: Context) = AutoState(
+    frequency = AutoBackup.frequency(context),
+    uri = AutoBackup.uri(context),
+    lastSuccess = AutoBackup.lastSuccess(context),
+    lastFailure = AutoBackup.lastFailure(context),
+)
+
+/** The file name the system picker gave; falls back to the last path segment. */
+private fun displayName(context: Context, uri: Uri): String {
+    val name = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (e: Exception) {
+        null
+    }
+    return name ?: uri.lastPathSegment.orEmpty().substringAfterLast('/')
+}
+
+private fun formatWhen(epochMillis: Long): String =
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+        .format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))

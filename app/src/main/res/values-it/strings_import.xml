@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_intro">Scegli il tuo file Excel (.xlsx). Il file delle regole (.csv) è facoltativo: senza, si usano le regole dell\'ultima importazione. Importare sostituisce le righe delle importazioni precedenti. Le righe inserite a mano restano.</string>
+    <string name="import_choose_excel">Scegli file Excel</string>
+    <string name="import_choose_rules">Scegli file regole (facoltativo)</string>
+    <string name="import_no_file">Nessun file scelto</string>
+    <string name="import_analyze">Analizza</string>
+    <string name="import_import">Importa</string>
+    <string name="import_cancel">Annulla</string>
+    <string name="import_confirm_text">Le righe importate prima verranno sostituite. Le righe inserite a mano restano.</string>
+    <string name="import_to_import">Movimenti da importare: %1$d</string>
+    <string name="import_skipped_title">Righe saltate</string>
+    <string name="import_skip_invalid_amount">Importo non numerico</string>
+    <string name="import_skip_zero_amount">Importi zero (nessun movimento di denaro)</string>
+    <string name="import_count_expenses">Spese: %1$d (di cui rimborsi: %2$d)</string>
+    <string name="import_count_income">Entrate: %1$d</string>
+    <string name="import_count_transfers">Trasferimenti, investimenti e prestiti: %1$d</string>
+    <string name="import_count_trades">Investimenti: %1$d operazioni (%2$d acquisti, %3$d vendite)</string>
+    <string name="import_count_linked">Operazioni collegate ai movimenti del conto: %1$d</string>
+    <string name="import_titoli_skipped">Righe investimenti saltate: %1$d (%2$s)</string>
+    <string name="import_count_crypto">Cripto (foglio Kraken): %1$d operazioni, %2$d depositi o prelievi</string>
+    <string name="import_crypto_dates_from_above">%1$d righe cripto senza data prendono la data della riga sopra</string>
+    <string name="import_kraken_skipped">Righe Kraken saltate: %1$d (%2$s)</string>
+    <string name="import_count_opening">Rettifiche di saldo iniziale: %1$d</string>
+    <string name="import_opening_replaced">Il saldo iniziale inserito a mano per %1$s sarà sostituito da quello del file</string>
+
+    <string name="import_skip_row">%1$s: %2$d</string>
+    <string name="import_date_fixes">Date corrette: %1$d (%2$s)</string>
+    <string name="import_unmatched">%1$d movimenti senza regola corrispondente finiscono in Altro o Altre entrate.</string>
+    <string name="import_rules_from_file">%1$d regole, dal file delle regole</string>
+    <string name="import_rules_saved">%1$d regole, salvate dall\'ultima importazione</string>
+    <plurals name="import_done">
+        <item quantity="one">%1$d spesa importata</item>
+        <item quantity="other">%1$d spese importate</item>
+    </plurals>
+    <string name="import_error_open">Impossibile aprire il file scelto</string>
+    <string name="import_failed">Importazione non riuscita</string>
+</resources>

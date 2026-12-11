@@ -1,0 +1,778 @@
+package app.accounting.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.fragment.app.FragmentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.accounting.R
+import app.accounting.data.AccountingRepository
+import app.accounting.market.fetchEurCents
+import app.accounting.model.AssetClass
+import app.accounting.model.CategoryKind
+import app.accounting.model.OtherInvestmentKind
+import app.accounting.model.TxKind
+import app.accounting.update.Outcome
+import app.accounting.update.Release
+import app.accounting.update.UpdateChecker
+import app.accounting.ui.components.BarChartIcon
+import app.accounting.ui.components.HomeIcon
+import app.accounting.ui.components.InvestmentsIcon
+import app.accounting.ui.components.ListIcon
+import app.accounting.ui.components.LocalTapHaptics
+import app.accounting.ui.components.commonLabelSize
+import app.accounting.ui.components.horizontalSwipe
+import app.accounting.ui.components.tapHaptics
+import app.accounting.ui.components.PieChartIcon
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private enum class Tab(val labelRes: Int, val icon: ImageVector) {
+    HOME(R.string.tab_home, HomeIcon),
+    SUMMARY(R.string.summary_title, PieChartIcon),
+    TRENDS(R.string.trends_title, BarChartIcon),
+    ACTIVITY(R.string.activity_title, ListIcon),
+    INVESTMENTS(R.string.inv_title, InvestmentsIcon),
+}
+
+/** Full-screen destinations that replace the tab content (no bottom bar). */
+private enum class Opened {
+    NONE, TRANSACTION_EDIT, TRADE_EDIT, SETTINGS, ACCOUNTS, CATEGORIES, OPENING_BALANCES, IMPORT, BACKUP, CATEGORY_ENTRIES,
+    OTHER_INVESTMENTS, STOCK_TRADES, MOVEMENTS, CRYPTO_CASH, CRYPTO_TRANSFER_EDIT, ACCOUNT_TRANSFER_EDIT, BUDGETS,
+}
+
+private val IdListSaver = listSaver<List<Long>, Long>(save = { it }, restore = { it })
+
+/** The "Investments tab" setting (SharedPreferences "settings"); on by default. */
+internal object InvestmentsSetting {
+    private const val PREFS = "settings"
+    private const val KEY = "investments_tab"
+
+    fun isOn(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, true)
+
+    fun set(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
+    }
+}
+
+/** The "Market prices" setting (SharedPreferences "settings"); off by default: prices are fetched only when Investments opens or Refresh is tapped. */
+internal object MarketPricesSetting {
+    private const val PREFS = "settings"
+    private const val KEY = "market_prices"
+
+    fun isOn(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+
+    fun set(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
+    }
+}
+
+/** The "Button vibration" setting (SharedPreferences "settings"); on by default. */
+internal object ButtonHapticsSetting {
+    private const val PREFS = "settings"
+    private const val KEY = "button_haptics"
+
+    fun isOn(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, true)
+
+    fun set(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
+    }
+}
+
+/** The "Check for updates automatically" setting (SharedPreferences "settings"); off by default: no update request unless the user asks. */
+internal object AutoUpdateCheckSetting {
+    private const val PREFS = "settings"
+    private const val KEY = "update_check"
+
+    fun isOn(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+
+    fun set(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
+    }
+}
+
+/** The "Budgets" setting (SharedPreferences "settings"); on by default. Off keeps the budgets stored, shows none. */
+internal object BudgetsSetting {
+    private const val PREFS = "settings"
+    private const val KEY = "budgets"
+
+    fun isOn(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, true)
+
+    fun set(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
+    }
+}
+
+@Composable
+fun AppShell(
+    repository: AccountingRepository,
+    fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
+    checkUpdates: suspend (Context) -> Outcome = { UpdateChecker.check(it) },
+) {
+    val context = LocalContext.current
+    var buttonHapticsOn by rememberSaveable { mutableStateOf(ButtonHapticsSetting.isOn(context)) }
+    val onButtonHaptics = { on: Boolean ->
+        buttonHapticsOn = on
+        ButtonHapticsSetting.set(context, on)
+    }
+    // App lock: the switch in Settings. On needs a screen lock on the phone and one successful unlock first.
+    var appLockOn by rememberSaveable { mutableStateOf(AppLockSetting.isOn(context)) }
+    val activity = LocalActivity.current
+    // FLAG_SECURE hides the app in recent apps and blocks screenshots while the lock is on.
+    SideEffect {
+        activity?.window?.let {
+            if (appLockOn) it.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else it.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+    val onAppLock: (Boolean) -> Unit = { on ->
+        if (!on) {
+            appLockOn = false
+            AppLockSetting.set(context, false)
+        } else if (!canUseAppLock(context)) {
+            Toast.makeText(context, R.string.app_lock_no_screen_lock, Toast.LENGTH_LONG).show()
+        } else {
+            (activity as? FragmentActivity)?.let { showUnlockPrompt(it) {
+                AppLockState.unlock()
+                appLockOn = true
+                AppLockSetting.set(context, true)
+            } }
+        }
+    }
+    val unlock = { (activity as? FragmentActivity)?.let { showUnlockPrompt(it) { AppLockState.unlock() } }; Unit }
+    // Keeps the screen and half-typed forms while the lock screen replaces them.
+    val saveableHolder = rememberSaveableStateHolder()
+    if (appLockOn && !AppLockState.unlocked) {
+        LockScreen(onUnlock = unlock)
+    } else {
+        saveableHolder.SaveableStateProvider("app") {
+            CompositionLocalProvider(LocalTapHaptics provides buttonHapticsOn) {
+                // The modifier reads LocalTapHaptics where it is applied, so it sits inside the provider.
+                Box(Modifier.fillMaxSize().tapHaptics()) {
+                    AppContent(repository, buttonHapticsOn, onButtonHaptics, appLockOn, onAppLock, fetchPrices, checkUpdates)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppContent(
+    repository: AccountingRepository,
+    buttonHapticsOn: Boolean,
+    onButtonHaptics: (Boolean) -> Unit,
+    appLockOn: Boolean,
+    onAppLock: (Boolean) -> Unit,
+    fetchPrices: suspend (Collection<String>) -> Map<String, Long?>,
+    checkUpdates: suspend (Context) -> Outcome,
+) {
+    LaunchedEffect(Unit) { repository.ensureDefaultCategories() }
+    val scope = rememberCoroutineScope()
+
+    val context = LocalContext.current
+    // Practice rows of an interrupted tour go at every start; the tour opens only on an empty ledger.
+    var tourChecked by rememberSaveable { mutableStateOf(false) }
+    var tutorial by rememberSaveable { mutableStateOf<TutorialStep?>(null) }
+    // True only when the tour started by itself (first start): the options dialog follows its Welcome dialog.
+    var askOptions by rememberSaveable { mutableStateOf(false) }
+    // null: no options dialog; true: the dialog, then the tour; false: the dialog, then nothing (the tour was skipped).
+    var optionsThenTour by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // "Check for updates automatically" (Settings, options dialog): off by default, then the weekly reminder applies.
+    var updateCheckOn by rememberSaveable { mutableStateOf(AutoUpdateCheckSetting.isOn(context)) }
+    val onUpdateCheck = { on: Boolean ->
+        updateCheckOn = on
+        AutoUpdateCheckSetting.set(context, on)
+    }
+    // Weekly reminder dialog (only while the automatic check is off): shown at start, never over the tour.
+    var reminderDue by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (tourChecked) return@LaunchedEffect
+        tourChecked = true
+        repository.deleteTutorialRows()
+        var tourStarts = false
+        if (Tutorial.autoStartEnabled && !Tutorial.isDone(context)) {
+            if (repository.hasLedgerRows()) Tutorial.markDone(context) else {
+                tutorial = TutorialStep.WELCOME
+                askOptions = true
+                tourStarts = true
+            }
+        }
+        // A start with the tour records the date but shows nothing, so the reminder waits for the next start.
+        reminderDue = UpdateChecker.remindDue(context, updateCheckOn) && !tourStarts
+    }
+    val currentVersion = remember { UpdateChecker.currentVersion(context) }
+    // Release to offer in UpdateDialog: from the daily check (switch on) or from "Check for updates" in Settings.
+    var offered by remember { mutableStateOf<Release?>(null) }
+    LaunchedEffect(Unit) {
+        if (UpdateChecker.autoCheckEnabled && updateCheckOn) offered = UpdateChecker.autoCheck(context, checkUpdates)
+    }
+    val onCheckUpdates = {
+        scope.launch {
+            when (val outcome = checkUpdates(context)) {
+                is Outcome.Newer -> offered = outcome.release
+                Outcome.UpToDate -> Toast.makeText(context, R.string.update_latest, Toast.LENGTH_SHORT).show()
+                Outcome.Failed -> Toast.makeText(context, R.string.update_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+        Unit
+    }
+    offered?.let { release ->
+        UpdateDialog(
+            release = release,
+            currentVersion = currentVersion,
+            onDownload = {
+                offered = null
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.link))) }
+            },
+            onLater = {
+                UpdateChecker.skip(context, release.tag)
+                offered = null
+            },
+        )
+    }
+
+    if (reminderDue) {
+        // Check now runs the Settings check; both answers count as the reminder.
+        UpdateReminderDialog(
+            onCheckNow = {
+                UpdateChecker.recordReminder(context)
+                reminderDue = false
+                onCheckUpdates()
+            },
+            onLater = {
+                UpdateChecker.recordReminder(context)
+                reminderDue = false
+            },
+        )
+    }
+
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    // Settings switch: off hides the Investments tab and its Home entries; the data stays.
+    var investmentsOn by rememberSaveable { mutableStateOf(InvestmentsSetting.isOn(context)) }
+    val onInvestmentsOn = { on: Boolean ->
+        investmentsOn = on
+        InvestmentsSetting.set(context, on)
+    }
+    // Budgets switch: off hides every budget figure; the budgets stay stored.
+    var budgetsOn by rememberSaveable { mutableStateOf(BudgetsSetting.isOn(context)) }
+    val onBudgets = { on: Boolean ->
+        budgetsOn = on
+        BudgetsSetting.set(context, on)
+    }
+    var marketPricesOn by rememberSaveable { mutableStateOf(MarketPricesSetting.isOn(context)) }
+    // Prices are fetched once per entry to the Investments tab: entries counts the entries, fetchedEntry the last one fetched.
+    var investmentsEntries by rememberSaveable { mutableStateOf(0) }
+    var investmentsFetchedEntry by rememberSaveable { mutableStateOf(0) }
+    val onMarketPrices = { on: Boolean ->
+        marketPricesOn = on
+        MarketPricesSetting.set(context, on)
+    }
+    val tabs = if (investmentsOn) Tab.entries else Tab.entries.filter { it != Tab.INVESTMENTS }
+    if (!investmentsOn && tab == Tab.INVESTMENTS) tab = Tab.HOME
+    var opened by rememberSaveable { mutableStateOf(Opened.NONE) }
+    // Where the open destination goes back to: NONE is the tab, SETTINGS for the pages opened from Settings.
+    var returnTo by rememberSaveable { mutableStateOf(Opened.NONE) }
+    // Row id for TRANSACTION_EDIT, trade id for TRADE_EDIT; null means a new row.
+    var editId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editKind by rememberSaveable { mutableStateOf(TxKind.EXPENSE) }
+    // Asset class and ticker a new trade starts with (TRADE_EDIT): stock and empty unless a crypto coin page opens it.
+    var tradeAsset by rememberSaveable { mutableStateOf(AssetClass.STOCK) }
+    var tradeTicker by rememberSaveable { mutableStateOf("") }
+    // Crypto transfer id for CRYPTO_TRANSFER_EDIT; null means a new deposit or withdrawal.
+    var transferId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Row id of a transfer between accounts for ACCOUNT_TRANSFER_EDIT (either of its rows); null means a new transfer.
+    var accountTransferId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Period of the Summary tab: kept here, because the tab leaves composition while a category is open.
+    val summaryPeriod = rememberSaveable(saver = BreakdownPeriod.Saver) { BreakdownPeriod() }
+    // Spent (false) or Earned (true) on the Summary tab.
+    var summaryEarned by rememberSaveable { mutableStateOf(false) }
+    // Category opened from the By category chart of the Trends tab: its own period, and whether it is the open entries list.
+    val trendsEntriesPeriod = rememberSaveable(saver = BreakdownPeriod.Saver) { BreakdownPeriod() }
+    var entriesFromTrends by rememberSaveable { mutableStateOf(false) }
+    // Monthly or yearly, account and year of the Trends tab: kept here, because the tab leaves composition while a movements list is open.
+    val trendsState = rememberSaveable(saver = TrendsState.Saver) { TrendsState() }
+    // Month and filter of the Activity tab: kept here, because the tab leaves composition while an entry is open.
+    val activityState = rememberSaveable(saver = ActivityState.Saver) { ActivityState() }
+    // The open legend row (CATEGORY_ENTRIES): kind, title and category ids.
+    var entriesKind by rememberSaveable { mutableStateOf(CategoryKind.EXPENSE) }
+    var entriesTitle by rememberSaveable { mutableStateOf("") }
+    var entriesIds by rememberSaveable(stateSaver = IdListSaver) { mutableStateOf(emptyList<Long>()) }
+    // The open other-investment kind (OTHER_INVESTMENTS), as its ordinal.
+    var otherKindIndex by rememberSaveable { mutableStateOf(0) }
+    // The open stock (STOCK_TRADES): its ticker as shown in the holdings.
+    var stockTicker by rememberSaveable { mutableStateOf("") }
+    // Asset class of the open stock page: a stock, or a crypto coin.
+    var stockAsset by rememberSaveable { mutableStateOf(AssetClass.STOCK) }
+    // The sub-tab of the Investments tab (kept across the pages it opens).
+    var investmentsSection by rememberSaveable { mutableStateOf(InvestmentsSection.STOCKS) }
+    // The open movements list (MOVEMENTS).
+    var movementsTarget by rememberSaveable(stateSaver = MovementsTarget.Saver) { mutableStateOf(MovementsTarget.NONE) }
+    val openMovements = { target: MovementsTarget ->
+        movementsTarget = target
+        opened = Opened.MOVEMENTS
+    }
+
+    // Ends the tour: practice rows go, the tour never opens on its own again. Skip ends it quietly, Finish says so.
+    val endTour = { finished: Boolean ->
+        scope.launch {
+            repository.deleteTutorialRows()
+            Tutorial.markDone(context)
+            tutorial = null
+            tab = Tab.HOME
+            if (finished) withContext(Dispatchers.Main) { Toast.makeText(context, R.string.tutorial_done, Toast.LENGTH_LONG).show() }
+        }
+        Unit
+    }
+    val close = {
+        // Leaving the form without saving goes back to the "add" hint.
+        if (tutorial == TutorialStep.FILL_FORM) tutorial = TutorialStep.ADD_EXPENSE
+        opened = returnTo
+        returnTo = Opened.NONE
+    }
+    val openTransaction = { id: Long?, kind: TxKind ->
+        editId = id
+        editKind = kind
+        if (id == null && kind == TxKind.EXPENSE && tutorial == TutorialStep.ADD_EXPENSE) tutorial = TutorialStep.FILL_FORM
+        opened = Opened.TRANSACTION_EDIT
+    }
+    val openTrade = { id: Long?, from: Opened, asset: AssetClass, ticker: String ->
+        editId = id
+        returnTo = from
+        tradeAsset = asset
+        tradeTicker = ticker
+        opened = Opened.TRADE_EDIT
+    }
+    val openTransfer = { id: Long?, from: Opened ->
+        transferId = id
+        returnTo = from
+        opened = Opened.CRYPTO_TRANSFER_EDIT
+    }
+    val openAccountTransfer = { id: Long?, from: Opened ->
+        accountTransferId = id
+        returnTo = from
+        opened = Opened.ACCOUNT_TRANSFER_EDIT
+    }
+    val openEntries = { target: CategoryEntriesTarget ->
+        entriesFromTrends = false
+        entriesKind = target.kind
+        entriesTitle = target.title
+        entriesIds = target.categoryIds
+        opened = Opened.CATEGORY_ENTRIES
+    }
+    // A bar of the By category chart: the list opens on that bar's period (copied before openEntries, which resets the flag).
+    val openTrendsEntries = { target: CategoryEntriesTarget, period: BreakdownPeriod ->
+        trendsEntriesPeriod.yearly = period.yearly
+        trendsEntriesPeriod.month = period.month
+        trendsEntriesPeriod.year = period.year
+        openEntries(target)
+        entriesFromTrends = true
+    }
+    // A movement row that belongs to a trade opens the trade, one that belongs to a crypto transfer opens the
+    // deposit or withdrawal form; either row of a transfer between accounts opens the transfer form; any other row opens the transaction form.
+    // from: where Back or Save in the trade, transfer or edit screen returns to (Opened.NONE for the tab).
+    val openActivityRow = { id: Long, from: Opened ->
+        scope.launch {
+            val trade = repository.tradeIdForMovement(id)
+            val transfer = if (trade == null) repository.cryptoTransferIdForMovement(id) else null
+            val accountTransfer = if (trade == null && transfer == null && repository.getAccountTransfer(id) != null) id else null
+            if (trade != null) {
+                openTrade(trade, from, AssetClass.STOCK, "")
+            } else if (transfer != null) {
+                openTransfer(transfer, from)
+            } else if (accountTransfer != null) {
+                openAccountTransfer(accountTransfer, from)
+            } else {
+                returnTo = from
+                openTransaction(id, TxKind.EXPENSE)
+            }
+        }
+        Unit
+    }
+
+    if (opened != Opened.NONE) {
+        BackHandler(onBack = close)
+        // One background under every full-screen page; its buttons and forms clear the navigation bar and the keyboard.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(appColors().background)
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                .navigationBarsPadding()
+                .imePadding(),
+        ) {
+            when (opened) {
+                Opened.TRANSACTION_EDIT -> TransactionEditScreen(
+                    repository, editId, editKind, onDone = close,
+                    // Expenses saved during the tour are practice rows; the form shows the hint on top.
+                    practice = tutorial != null,
+                    // Only the tour moves to Home after a save; otherwise Back returns where the row was opened.
+                    onSaved = {
+                        if (tutorial == TutorialStep.FILL_FORM) {
+                            tutorial = TutorialStep.SEE_HOME
+                            tab = Tab.HOME
+                        }
+                    },
+                    banner = if (tutorial == TutorialStep.FILL_FORM) {
+                        {
+                            TutorialHint(
+                                TutorialStep.FILL_FORM,
+                                onSkip = { endTour(false) },
+                                onFinish = { endTour(true) },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
+                Opened.TRADE_EDIT -> TradeEditScreen(
+                    repository, editId, onDone = close,
+                    asset = tradeAsset, initialTicker = tradeTicker,
+                )
+                Opened.CATEGORY_ENTRIES -> CategoryEntriesScreen(
+                    repository,
+                    target = CategoryEntriesTarget(entriesKind, entriesTitle, entriesIds),
+                    period = if (entriesFromTrends) trendsEntriesPeriod else summaryPeriod,
+                    onBack = close,
+                    onOpenEntry = { id ->
+                        // Save or Back in the edit screen returns to this list.
+                        returnTo = Opened.CATEGORY_ENTRIES
+                        openTransaction(id, if (entriesKind == CategoryKind.INCOME) TxKind.INCOME else TxKind.EXPENSE)
+                    },
+                    onOpenTrade = { id -> openTrade(id, Opened.CATEGORY_ENTRIES, AssetClass.STOCK, "") },
+                )
+                Opened.OTHER_INVESTMENTS -> OtherInvestmentEntriesScreen(
+                    repository,
+                    kind = OtherInvestmentKind.entries[otherKindIndex],
+                    onBack = close,
+                    onOpenEntry = { id ->
+                        // Save or Back in the edit screen returns to this list.
+                        returnTo = Opened.OTHER_INVESTMENTS
+                        openTransaction(id, TxKind.EXPENSE)
+                    },
+                )
+                Opened.STOCK_TRADES -> StockTradesScreen(
+                    repository,
+                    ticker = stockTicker,
+                    asset = stockAsset,
+                    marketPricesOn = marketPricesOn,
+                    onBack = close,
+                    // Save or Back in the trade screen returns to this list.
+                    onOpenTrade = { id -> openTrade(id, Opened.STOCK_TRADES, stockAsset, "") },
+                    onAddTrade = if (stockAsset == AssetClass.CRYPTO) {
+                        { openTrade(null, Opened.STOCK_TRADES, AssetClass.CRYPTO, stockTicker) }
+                    } else {
+                        null
+                    },
+                )
+                Opened.MOVEMENTS -> MovementsScreen(
+                    repository,
+                    movementsTarget,
+                    onBack = close,
+                    // Save or Back in the edit screen returns to this list.
+                    onOpen = { id -> openActivityRow(id, Opened.MOVEMENTS) },
+                )
+                Opened.SETTINGS -> SettingsScreen(
+                    currentVersion = currentVersion,
+                    onBack = close,
+                    onAccounts = { returnTo = Opened.SETTINGS; opened = Opened.ACCOUNTS },
+                    onCategories = { returnTo = Opened.SETTINGS; opened = Opened.CATEGORIES },
+                    onMonthlyBudgets = { returnTo = Opened.SETTINGS; opened = Opened.BUDGETS },
+                    onOpeningBalances = { returnTo = Opened.SETTINGS; opened = Opened.OPENING_BALANCES },
+                    onImport = { returnTo = Opened.SETTINGS; opened = Opened.IMPORT },
+                    onBackup = { returnTo = Opened.SETTINGS; opened = Opened.BACKUP },
+                    onCheckUpdates = onCheckUpdates,
+                    updateCheck = updateCheckOn,
+                    onUpdateCheck = onUpdateCheck,
+                    investmentsTab = investmentsOn,
+                    onInvestmentsTab = onInvestmentsOn,
+                    budgets = budgetsOn,
+                    onBudgets = onBudgets,
+                    marketPrices = marketPricesOn,
+                    onMarketPrices = onMarketPrices,
+                    buttonHaptics = buttonHapticsOn,
+                    onButtonHaptics = onButtonHaptics,
+                    appLock = appLockOn,
+                    onAppLock = onAppLock,
+                    onShowTour = {
+                        opened = Opened.NONE
+                        tutorial = TutorialStep.WELCOME
+                        tab = Tab.HOME
+                    },
+                )
+                Opened.CRYPTO_CASH -> CryptoCashScreen(
+                    repository,
+                    onBack = close,
+                    onOpenTransfer = { id -> openTransfer(id, Opened.CRYPTO_CASH) },
+                    onAddTransfer = { openTransfer(null, Opened.CRYPTO_CASH) },
+                )
+                Opened.CRYPTO_TRANSFER_EDIT -> CryptoTransferEditScreen(repository, transferId, onDone = close)
+                Opened.ACCOUNT_TRANSFER_EDIT -> AccountTransferEditScreen(repository, accountTransferId, onDone = close)
+                Opened.ACCOUNTS -> AccountsScreen(repository, onBack = close)
+                Opened.CATEGORIES -> CategoriesScreen(repository, onBack = close)
+                Opened.BUDGETS -> BudgetsScreen(repository, onBack = close)
+                Opened.OPENING_BALANCES -> OpeningBalancesScreen(repository, onBack = close)
+                Opened.IMPORT -> ImportScreen(repository, onBack = close)
+                Opened.BACKUP -> BackupScreen(repository, appVersion = currentVersion, onBack = close)
+                Opened.NONE -> Unit
+            }
+        }
+        return
+    }
+
+    if (tutorial == TutorialStep.WELCOME) {
+        TutorialWelcome(
+            onStart = if (askOptions) {
+                { askOptions = false; tutorial = null; optionsThenTour = true }
+            } else {
+                {
+                    tutorial = TutorialStep.ADD_EXPENSE
+                    tab = Tab.HOME
+                }
+            },
+            onSkip = {
+                endTour(false)
+                if (askOptions) { askOptions = false; optionsThenTour = false }
+            },
+        )
+    }
+    optionsThenTour?.let { thenTour ->
+        TutorialOptions(
+            investmentsTab = investmentsOn, onInvestmentsTab = onInvestmentsOn,
+            budgets = budgetsOn, onBudgets = onBudgets,
+            marketPrices = marketPricesOn, onMarketPrices = onMarketPrices,
+            buttonHaptics = buttonHapticsOn, onButtonHaptics = onButtonHaptics,
+            appLock = appLockOn, onAppLock = onAppLock,
+            updateCheck = updateCheckOn, onUpdateCheck = onUpdateCheck,
+            onContinue = {
+                optionsThenTour = null
+                if (thenTour) {
+                    tutorial = TutorialStep.ADD_EXPENSE
+                    tab = Tab.HOME
+                }
+            },
+        )
+    }
+
+    // The tour lets only its step's target respond (the rest is ignored): the bottom tabs it allows, no swipes,
+    // and on Home during Add expense only the Add expense button (the other Home callbacks are ignored below).
+    val tourLocked = tutorial == TutorialStep.ADD_EXPENSE || tutorial == TutorialStep.SEE_HOME ||
+        tutorial == TutorialStep.SEE_SPENDING || tutorial == TutorialStep.SEE_ACTIVITY
+    val homeLocked = tutorial == TutorialStep.ADD_EXPENSE
+    val allowedTabs: Set<Tab> = when {
+        !tourLocked -> tabs.toSet()
+        tutorial == TutorialStep.SEE_HOME -> setOf(Tab.SUMMARY)
+        tutorial == TutorialStep.SEE_SPENDING -> setOf(Tab.ACTIVITY)
+        else -> emptySet()
+    }
+
+    val onSelectTab = { target: Tab ->
+        if (target in allowedTabs) {
+            if (target == Tab.INVESTMENTS && tab != Tab.INVESTMENTS) investmentsEntries++
+            tab = target
+            tutorial = when {
+                tutorial == TutorialStep.SEE_HOME && target == Tab.SUMMARY -> {
+                    // The tour explains the Spent side first.
+                    summaryEarned = false
+                    TutorialStep.SEE_SPENDING
+                }
+                tutorial == TutorialStep.SEE_SPENDING && target == Tab.ACTIVITY -> TutorialStep.SEE_ACTIVITY
+                else -> tutorial
+            }
+        }
+    }
+
+    // Swipe left goes to the next tab in the visible list, right to the previous one; no wrap-around. Off during the tour.
+    val stepTab = { step: Int -> if (!tourLocked) tabs.getOrNull(tabs.indexOf(tab) + step)?.let(onSelectTab) }
+
+    Scaffold(bottomBar = { BottomTabs(tabs, allowed = allowedTabs, selected = tab, onSelect = onSelectTab) }) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .testTag("tab-content")
+                    .horizontalSwipe(onSwipeLeft = { stepTab(1) }, onSwipeRight = { stepTab(-1) }),
+            ) {
+                when (tab) {
+                    Tab.HOME -> HomeScreen(
+                        repository,
+                        onAddExpense = { openTransaction(null, TxKind.EXPENSE) },
+                        onAddEarning = { if (!homeLocked) openTransaction(null, TxKind.INCOME) },
+                        onAddTransfer = { if (!homeLocked) openAccountTransfer(null, Opened.NONE) },
+                        onAddTrade = { if (!homeLocked) openTrade(null, Opened.NONE, AssetClass.STOCK, "") },
+                        showInvestments = investmentsOn,
+                        onOpenInvestments = {
+                            if (!homeLocked) {
+                                if (tab != Tab.INVESTMENTS) investmentsEntries++
+                                tab = Tab.INVESTMENTS
+                            }
+                        },
+                        onOpenSettings = { if (!homeLocked) opened = Opened.SETTINGS },
+                        onOpenMovements = { target -> if (!homeLocked) openMovements(target) },
+                    )
+                    Tab.SUMMARY -> SummaryScreen(
+                        repository,
+                        summaryPeriod,
+                        earned = summaryEarned,
+                        onEarned = { summaryEarned = it },
+                        onOpenEntries = openEntries,
+                        onOpenMovements = openMovements,
+                        budgetsOn = budgetsOn,
+                    )
+                    Tab.TRENDS -> TrendsScreen(repository, trendsState, onOpenMovements = openMovements, onOpenCategoryEntries = openTrendsEntries)
+                    Tab.ACTIVITY -> ActivityScreen(repository, onOpen = { id -> openActivityRow(id, Opened.NONE) }, state = activityState)
+                    Tab.INVESTMENTS -> InvestmentsScreen(
+                        repository,
+                        marketPricesOn = marketPricesOn,
+                        fetchOnEntry = marketPricesOn && investmentsFetchedEntry != investmentsEntries,
+                        onEntryFetch = { investmentsFetchedEntry = investmentsEntries },
+                        fetchPrices = fetchPrices,
+                        // The new trade starts with the asset of the sub-tab: Crypto on the Crypto sub-tab.
+                        onAddTrade = {
+                            val asset = if (investmentsSection == InvestmentsSection.CRYPTO) AssetClass.CRYPTO else AssetClass.STOCK
+                            openTrade(null, Opened.NONE, asset, "")
+                        },
+                        section = investmentsSection,
+                        onSection = { investmentsSection = it },
+                        onOpenTrade = { id -> openTrade(id, Opened.NONE, AssetClass.STOCK, "") },
+                        onOpenStock = { ticker ->
+                            stockTicker = ticker
+                            stockAsset = AssetClass.STOCK
+                            opened = Opened.STOCK_TRADES
+                        },
+                        onOpenCoin = { coin ->
+                            stockTicker = coin
+                            stockAsset = AssetClass.CRYPTO
+                            opened = Opened.STOCK_TRADES
+                        },
+                        onOpenOther = { kind ->
+                            otherKindIndex = kind.ordinal
+                            opened = Opened.OTHER_INVESTMENTS
+                        },
+                        onOpenCryptoCash = { opened = Opened.CRYPTO_CASH },
+                    )
+                }
+                // Steps after Add expense: the content is shown but takes no touch (the hint and the bottom bar stay outside).
+                if (tourLocked && !homeLocked) {
+                    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
+                }
+            }
+            // Hint of the current tab step, under the tab content and above the bottom bar: it never covers content.
+            val hint = tutorial
+            if (hint != null && hint != TutorialStep.WELCOME && hint != TutorialStep.FILL_FORM) {
+                TutorialHint(
+                    hint,
+                    onSkip = { endTour(false) },
+                    onFinish = { endTour(true) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Flat tab bar: no line above it. One equal cell per visible tab, 72 dp high, and one font size for all labels
+ * (the largest that fits every name in its cell, measured in Medium so the selected one fits too; 9 dp minimum).
+ */
+@Composable
+private fun BottomTabs(tabs: List<Tab>, allowed: Set<Tab>, selected: Tab, onSelect: (Tab) -> Unit) {
+    val t = appColors()
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val labels = tabs.map { stringResource(it.labelRes) }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .background(t.background)
+            .windowInsetsPadding(NavigationBarDefaults.windowInsets),
+    ) {
+        // Measured 8 dp narrower than the cell: a label never touches its neighbour or the screen edge.
+        val size = commonLabelSize(labels, labelStyle.copy(fontWeight = FontWeight.Medium), maxWidth / tabs.size - 8.dp)
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            tabs.forEachIndexed { index, tab ->
+                val isSelected = tab == selected
+                val color = if (isSelected) t.textPrimary else t.textSecondary
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .height(72.dp)
+                        // A tab not allowed by the tour keeps its look but takes no tap.
+                        .selectable(selected = isSelected, enabled = tab in allowed, role = Role.Tab, onClick = { onSelect(tab) })
+                        .padding(horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = labels[index],
+                        modifier = Modifier.fillMaxWidth(),
+                        style = labelStyle.copy(
+                            fontSize = size,
+                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        ),
+                        color = color,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+    }
+}
