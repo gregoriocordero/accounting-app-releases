@@ -221,4 +221,27 @@ class CryptoSectionTest {
         composeRule.waitForIdle()
         assertTrue(clicked)
     }
+
+    @Test
+    fun coinWithoutPriceShowsAveragePurchasePrice() {
+        runBlocking {
+            repo.addCryptoTrade(LocalDate.of(2026, 1, 10), "Alphacoin", TradeSide.BUY, 0.5, 40_000, "")
+        }
+        composeRule.setContent {
+            AppTheme {
+                StockTradesScreen(
+                    repo,
+                    "Alphacoin",
+                    AssetClass.CRYPTO,
+                    onBack = {},
+                    onOpenTrade = {},
+                    onAddTrade = {},
+                )
+            }
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_crypto_price_label)), timeoutMillis = 10_000)
+        // 40000 for 0.5 coins: 80000 per coin.
+        composeRule.onNodeWithText(str(R.string.inv_price_average, formatCents(80_000))).assertIsDisplayed()
+        composeRule.onAllNodes(hasText(str(R.string.inv_stock_no_price))).assertCountEquals(0)
+    }
 }

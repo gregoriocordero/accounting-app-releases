@@ -49,6 +49,7 @@ import app.accounting.model.AssetClass
 import app.accounting.model.Holding
 import app.accounting.model.OtherInvestmentKind
 import app.accounting.model.TradeSide
+import app.accounting.model.averagePriceCents
 import app.accounting.model.otherInvestmentKind
 import app.accounting.model.normalizeTicker
 import app.accounting.model.otherInvestmentTotals
@@ -454,9 +455,13 @@ fun StockTradesScreen(
                 color = t.textSecondary,
                 modifier = Modifier.screenPadding(),
             )
+            // No typed or market price: show the average purchase price instead of "Not set".
+            val averageCents = if (holding.priceCents == null) averagePriceCents(holding.costCents, holding.quantity) else null
             ValueRow(
                 label = priceLabel,
-                value = holding.priceCents?.let { formatCents(it) } ?: stringResource(R.string.inv_stock_no_price),
+                value = holding.priceCents?.let { formatCents(it) }
+                    ?: averageCents?.let { stringResource(R.string.inv_price_average, formatCents(it)) }
+                    ?: stringResource(R.string.inv_stock_no_price),
                 onClick = { priceTarget = holding },
                 chevron = true,
             )

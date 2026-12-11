@@ -143,4 +143,30 @@ class StockTradesTest {
         composeRule.onNodeWithText(str(R.string.inv_closed_realized)).assertIsDisplayed()
         composeRule.onAllNodes(hasText(str(R.string.inv_price_label))).assertCountEquals(0)
     }
+
+    @Test
+    fun holdingWithoutPriceShowsAveragePurchasePrice() {
+        seedTrades()
+        show()
+        openInvestments()
+        tapTicker("AAA")
+
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        // 160000 bought over 15 shares; 3 sold remove 32000, so 128000 over 12 shares is 10666.67, shown as 10667.
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.inv_price_average, formatCents(10_667))).assertIsDisplayed()
+        composeRule.onAllNodes(hasText(str(R.string.inv_stock_no_price))).assertCountEquals(0)
+    }
+
+    @Test
+    fun typedPriceShowsItsValueNotTheAverage() {
+        seedTrades()
+        runBlocking { repo.setPrice("AAA", 12_000, LocalDate.now()) }
+        show()
+        openInvestments()
+        tapTicker("AAA")
+
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(formatCents(12_000)).assertIsDisplayed()
+        composeRule.onAllNodes(hasText(composeRule.activity.getString(R.string.inv_price_average, formatCents(10_667)))).assertCountEquals(0)
+    }
 }

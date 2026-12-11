@@ -166,4 +166,44 @@ class InvestmentsTest {
         assertEquals(-10_000L, holdings.getValue("BBB").realizedGainCents)
         assertEquals(0.0, holdings.getValue("BBB").quantity, 0.0)
     }
+
+    @Test
+    fun averagePriceIsCostOverQuantity() {
+        val holding = computeHoldings(
+            listOf(buy(1, "AAA", 10.0, 100_000), buy(2, "AAA", 1.0, 20_000)),
+            emptyMap(),
+        ).single()
+        // 120000 over 11 shares is 10909.09 cents.
+        assertEquals(10_909L, averagePriceCents(holding.costCents, holding.quantity))
+    }
+
+    @Test
+    fun averagePriceAfterPartialSellUsesRemainingCostAndQuantity() {
+        val holding = computeHoldings(
+            listOf(buy(1, "AAA", 10.0, 100_000), buy(2, "AAA", 1.0, 20_000), sell(3, "AAA", 5.0, 60_000)),
+            emptyMap(),
+        ).single()
+        // The sale removes 54545 of 120000; 65455 over 6 shares is 10909.17 cents.
+        assertEquals(6.0, holding.quantity, 1e-9)
+        assertEquals(65_455L, holding.costCents)
+        assertEquals(10_909L, averagePriceCents(holding.costCents, holding.quantity))
+    }
+
+    @Test
+    fun averagePriceIsNullWithoutShares() {
+        assertNull(averagePriceCents(100_000L, 0.0))
+        assertNull(averagePriceCents(100_000L, -1.0))
+    }
+
+    @Test
+    fun averagePriceIsNullWhenItRoundsToZeroCents() {
+        assertNull(averagePriceCents(1L, 3.0))
+        assertNull(averagePriceCents(0L, 5.0))
+    }
+
+    @Test
+    fun averagePriceRoundsHalfUp() {
+        // 5 over 2 is 2.5 cents: HALF_UP gives 3, not 2.
+        assertEquals(3L, averagePriceCents(5L, 2.0))
+    }
 }

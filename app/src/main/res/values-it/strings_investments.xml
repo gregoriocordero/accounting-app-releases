@@ -54,6 +54,7 @@
     <string name="inv_ok">OK</string>
     <string name="inv_stock_value">Valore</string>
     <string name="inv_stock_no_price">Non impostato</string>
+    <string name="inv_price_average">%1$s (prezzo medio di acquisto)</string>
     <string name="inv_stock_trade_detail">%1$s azioni · %2$s per azione</string>
     <string name="inv_section_stocks">Azioni</string>
     <string name="inv_section_crypto">Cripto</string>

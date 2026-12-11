@@ -16,7 +16,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: App documentation]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.0 for Android]
+  #text(size: 12pt)[Version 2.2.1 for Android]
   #v(1.2cm)
 ]
 
@@ -274,7 +274,7 @@ The rest of the sub-tab is a set of sections:
 - *Trades* (*Operazioni*) lists every purchase and sale, newest first, labelled *Buy* (*Acquisto*), *Sell* (*Vendita*) or, for a purchase received as a gift, *Gift* (*Regalo*), with the ticker, date and number of shares. Tap one to open it. With no trades, the sub-tab says "No trades yet. Add a purchase or a sale."
 - *Other investments* comes last (see below).
 
-*Stock page.* One ticker's page shows its *Value* (*Valore*), or *Not set* (*Non impostato*) without a price, then, in one line, the shares, the average cost and the gain in percent, then the *Price per share (€)* (*Prezzo per azione (€)*), and for a stock you sold its *Realized gain* with its percent. Below are its trades, newest first and grouped by day, each with quantity and price per share; tap one to open its form. Save or Back returns to the stock page, and Back again to *Investments*.
+*Stock page.* One ticker's page shows its *Value* (*Valore*), at its cost without a price, then, in one line, the shares, the average cost and the gain in percent, then the *Price per share (€)* (*Prezzo per azione (€)*), and for a stock you sold its *Realized gain* with its percent. With no typed or market price, the price row shows the average purchase price (*prezzo medio di acquisto*): the cost of the shares you hold divided by the shares held, rounded to the cent. A typed or market price replaces it. Below are its trades, newest first and grouped by day, each with quantity and price per share; tap one to open its form. Save or Back returns to the stock page, and Back again to *Investments*.
 
 To enter a price, tap *Price per share (€)* and fill in the dialog "Price of [ticker]". The price is saved with the date of the day you save it. Use `.` or `,` for the decimals, up to 8 digits; a single `.` or `,` is always the decimal separator. The price is rounded to the cent, and zero is refused with "Enter a price above zero".
 
@@ -347,7 +347,7 @@ The *Crypto* sub-tab (*Cripto*) keeps the coins you buy and sell and the cash yo
   caption: [The *Crypto* sub-tab: the total value, the coins with the cash on the exchange, the closed positions and the trades.],
 ) <fig-investments-crypto>
 
-*Coin page.* It follows the stock page (see @investments): the value, then *Price per coin (€)* (*Prezzo per unità (€)*), which you tap to type the price in the dialog "Price of [coin]". It also shows the realized gain of a coin you sold, the trades by day and an *Add trade* button for this coin.
+*Coin page.* It follows the stock page (see @investments): the value, then *Price per coin (€)* (*Prezzo per unità (€)*), which you tap to type the price in the dialog "Price of [coin]". With no typed or market price it shows the average purchase price (*prezzo medio di acquisto*), as a stock page does. It also shows the realized gain of a coin you sold, the trades by day and an *Add trade* button for this coin.
 
 *Crypto trade form.* A crypto trade asks for *Buy* or *Sell*, *Coin* (*Valuta*), *Quantity* (*Quantità*), *Amount (€)* (*Importo (€)*) and *Date* (*Data*), plus an optional *Note*. The price per coin is calculated from the amount and the quantity, and decimals follow the stock rules. There is no account to choose: the form says "Paid from the cash on the exchange. A sale adds the money back there."
 
@@ -392,7 +392,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help* (*Aiuto*) has three rows. *Show the tour* (*Mostra la guida*) replays the first-run tour (see @tour). *User manual* (*Manuale d'uso*) and *App documentation* (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.0*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.1*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>

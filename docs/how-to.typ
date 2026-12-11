@@ -17,7 +17,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.0 for Android]
+  #text(size: 12pt)[Version 2.2.1 for Android]
   #v(1.2cm)
 ]
 
@@ -530,7 +530,7 @@ Set the current price of a holding so that its value and gain are shown.
 + Type the price. If it is not above zero, "Enter a price above zero" appears and *Save* stays disabled.
 + Tap *Save*, or *Cancel* to keep the old price.
 
-*Result:* the holding shows its price and gain, and the market value of the open holdings updates. A holding without a price counts at its cost. Typing a price still works when *Market prices* is on (see *Turn on market prices*).
+*Result:* the holding shows its price and gain, and the market value of the open holdings updates. A holding without a price counts at its cost, and its price row shows the average purchase price (*prezzo medio di acquisto*) until you type one. Typing a price still works when *Market prices* is on (see *Turn on market prices*).
 
 == See the trades of one stock <howto-stock>
 

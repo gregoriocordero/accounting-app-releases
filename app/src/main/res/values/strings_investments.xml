@@ -54,6 +54,7 @@
     <string name="inv_ok">OK</string>
     <string name="inv_stock_value">Value</string>
     <string name="inv_stock_no_price">Not set</string>
+    <string name="inv_price_average">%1$s (average purchase price)</string>
     <string name="inv_stock_trade_detail">%1$s shares · %2$s per share</string>
     <string name="inv_section_stocks">Stocks</string>
     <string name="inv_section_crypto">Crypto</string>
