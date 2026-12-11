@@ -1,6 +1,7 @@
 package app.accounting.ui
 
 import app.accounting.ui.components.tapHaptics
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -130,6 +131,10 @@ fun formatQuantity(quantity: Double, locale: Locale = Locale.getDefault()): Stri
         maximumFractionDigits = 8
         isGroupingUsed = false
     }.format(quantity)
+
+/** Plural text of a quantity: "one" only for exactly 1.0, since Android plurals take an Int (0.05, 1.5 and 2 get "other"). */
+fun quantityString(resources: Resources, id: Int, quantity: Double, vararg args: Any): String =
+    resources.getQuantityString(id, if (quantity == 1.0) 1 else 2, *args)
 
 /** Signed percent with one decimal, e.g. "+12.5%". */
 fun formatPercent(percent: Double, locale: Locale = Locale.getDefault()): String =
@@ -301,7 +306,7 @@ fun InvestmentsScreen(
                             open.forEach { h ->
                                 ValueRow(
                                     label = h.ticker,
-                                    supporting = holdingListSupporting(h, R.string.inv_shares_short),
+                                    supporting = holdingListSupporting(h, R.plurals.inv_shares_short),
                                     value = formatCents(h.marketValueCents ?: h.costCents),
                                     onClick = { onOpenStock(h.ticker) },
                                 )
@@ -322,8 +327,10 @@ fun InvestmentsScreen(
                         trades.forEach { t ->
                             ValueRow(
                                 label = stringResource(R.string.inv_trade_label, tradeSideLabel(t.side, gift = t.isGift), t.ticker),
-                                supporting = stringResource(
-                                    R.string.inv_trade_detail,
+                                supporting = quantityString(
+                                    LocalContext.current.resources,
+                                    R.plurals.inv_trade_detail,
+                                    t.quantity,
                                     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(t.date),
                                     formatQuantity(t.quantity),
                                 ),
@@ -344,7 +351,7 @@ fun InvestmentsScreen(
                     openCoins.forEach { h ->
                         ValueRow(
                             label = h.ticker,
-                            supporting = holdingListSupporting(h, R.string.inv_coins_short),
+                            supporting = holdingListSupporting(h, R.plurals.inv_coins_short),
                             value = formatCents(h.marketValueCents ?: h.costCents),
                             onClick = { onOpenCoin(h.ticker) },
                         )
@@ -375,7 +382,7 @@ fun InvestmentsScreen(
                             ValueRow(
                                 label = stringResource(R.string.inv_trade_label, tradeSideLabel(t.side), t.ticker),
                                 supporting = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(t.date) +
-                                    " · " + stringResource(R.string.inv_crypto_trade_detail, formatQuantity(t.quantity), perCoin),
+                                    " · " + quantityString(LocalContext.current.resources, R.plurals.inv_crypto_trade_detail, t.quantity, formatQuantity(t.quantity), perCoin),
                                 value = formatCents(t.amountCents),
                                 onClick = { onOpenTrade(t.id) },
                             )
@@ -459,8 +466,9 @@ fun StockTradesScreen(
             ValueRow(
                 label = priceLabel,
                 value = holding.priceCents?.let { formatCents(it) }
-                    ?: averageCents?.let { stringResource(R.string.inv_price_average, formatCents(it)) }
+                    ?: averageCents?.let { formatCents(it) }
                     ?: stringResource(R.string.inv_stock_no_price),
+                supporting = if (averageCents != null) stringResource(R.string.inv_price_average_note) else null,
                 onClick = { priceTarget = holding },
                 chevron = true,
             )
@@ -492,11 +500,13 @@ fun StockTradesScreen(
                     val perUnit = perSharePriceCents(t2.amountCents, t2.quantity)?.let { formatCents(it) } ?: ""
                     ValueRow(
                         label = tradeSideLabel(t2.side, gift = t2.isGift),
-                        supporting = if (crypto) {
-                            stringResource(R.string.inv_crypto_trade_detail, formatQuantity(t2.quantity), perUnit)
-                        } else {
-                            stringResource(R.string.inv_stock_trade_detail, formatQuantity(t2.quantity), perUnit)
-                        },
+                        supporting = quantityString(
+                            LocalContext.current.resources,
+                            if (crypto) R.plurals.inv_crypto_trade_detail else R.plurals.inv_stock_trade_detail,
+                            t2.quantity,
+                            formatQuantity(t2.quantity),
+                            perUnit,
+                        ),
                         value = formatCents(t2.amountCents),
                         onClick = { onOpenTrade(t2.id) },
                     )
@@ -626,8 +636,8 @@ private fun PortfolioStats(summary: PortfolioSummary, showInvested: Boolean) {
 
 /** Quantity of the holding, then its gain percent when known: the short line of the Investments lists. */
 @Composable
-private fun holdingListSupporting(h: Holding, base: Int): String {
-    val parts = mutableListOf(stringResource(base, formatQuantity(h.quantity)))
+private fun holdingListSupporting(h: Holding, plural: Int): String {
+    val parts = mutableListOf(quantityString(LocalContext.current.resources, plural, h.quantity, formatQuantity(h.quantity)))
     h.unrealizedGainCents?.let { gain ->
         parts += formatSignedCents(gain)
         gainPercent(gain, h.costCents)?.let { parts += formatPercent(it) }
@@ -636,9 +646,9 @@ private fun holdingListSupporting(h: Holding, base: Int): String {
 }
 
 @Composable
-private fun holdingSupporting(h: Holding, base: Int = R.string.inv_holding_base): String {
+private fun holdingSupporting(h: Holding, plural: Int = R.plurals.inv_holding_base): String {
     val avg = perSharePriceCents(h.costCents, h.quantity)?.let { formatCents(it) } ?: ""
-    val parts = mutableListOf(stringResource(base, formatQuantity(h.quantity), avg))
+    val parts = mutableListOf(quantityString(LocalContext.current.resources, plural, h.quantity, formatQuantity(h.quantity), avg))
     h.unrealizedGainCents?.let { gain ->
         gainPercent(gain, h.costCents)?.let { parts += formatPercent(it) }
     }
@@ -647,7 +657,7 @@ private fun holdingSupporting(h: Holding, base: Int = R.string.inv_holding_base)
 
 /** Holding figures of a coin: quantity and average price per coin, then the gain percent when known. */
 @Composable
-private fun cryptoHoldingSupporting(h: Holding): String = holdingSupporting(h, R.string.inv_crypto_holding_base)
+private fun cryptoHoldingSupporting(h: Holding): String = holdingSupporting(h, R.plurals.inv_crypto_holding_base)
 
 /** "Realized gain", followed by its percent of the cost of the shares sold when that cost is positive. */
 @Composable

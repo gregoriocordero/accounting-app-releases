@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import app.accounting.ui.components.Segmented
 import app.accounting.ui.components.TopBarBack
 import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -117,6 +119,9 @@ fun TradeEditScreen(
     val quantity = parseQuantity(quantityText)
     val price = parseDecimalInput(priceText)
     val crypto = assetClass == AssetClass.CRYPTO
+    // Coin trades only: the exchange cash, read to warn when a buy would take it below zero.
+    val cashOrNull by remember(repository, crypto) { if (crypto) repository.observeCryptoCash() else flowOf(null) }
+        .collectAsState(initial = null)
     val amount = parseDecimalInput(amountText)?.let(::decimalToCents)
     val tickerError = submitted && ticker.isBlank()
     val quantityError = (submitted || quantityText.isNotBlank()) && quantity == null
@@ -137,6 +142,14 @@ fun TradeEditScreen(
     val savedQuantity = kept?.quantity ?: quantity
     val totalCents = if (crypto) amount?.takeIf { it > 0L } else kept?.amountCents ?: tradeTotalCents(quantityText, priceText)
     val pricePerCoin = if (crypto && totalCents != null && savedQuantity != null) perSharePriceCents(totalCents, savedQuantity) else null
+    // Exchange cash after saving, only when negative: a warning, not a block (Save stays enabled).
+    val exchangeCash = cashOrNull?.cashCents
+    val negativeCashAfter = if (crypto && loaded && side == TradeSide.BUY && amount != null && exchangeCash != null) {
+        cashAfterCoinTrade(exchangeCash, existing?.side, existing?.amountCents ?: 0L, side, amount)
+            .takeIf { it < 0L }
+    } else {
+        null
+    }
 
     fun save() {
         submitted = true
@@ -239,6 +252,13 @@ fun TradeEditScreen(
                             error = if (amountError) stringResource(R.string.inv_error_amount) else null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
+                        negativeCashAfter?.let {
+                            Text(
+                                text = stringResource(R.string.inv_crypto_cash_warning, formatCents(it)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = appColors().textSecondary,
+                            )
+                        }
                     } else {
                         FormField(
                             value = priceText,
@@ -382,6 +402,19 @@ fun tradeTotalCents(quantityText: String, priceText: String): Long? {
     val quantity = parseDecimalInput(quantityText) ?: return null
     val price = parseDecimalInput(priceText) ?: return null
     return decimalToCents(quantity.multiply(price))
+}
+
+/**
+ * Exchange cash after a coin trade is saved: [cashCents] minus the trade it replaces ([replacedSide] null for a new
+ * trade) plus the typed trade. A buy takes its amount out of the cash, a sell puts it back.
+ */
+fun cashAfterCoinTrade(cashCents: Long, replacedSide: TradeSide?, replacedCents: Long, side: TradeSide, amountCents: Long): Long =
+    cashCents - coinTradeCashEffect(replacedSide, replacedCents) + coinTradeCashEffect(side, amountCents)
+
+private fun coinTradeCashEffect(side: TradeSide?, amountCents: Long): Long = when (side) {
+    null -> 0L
+    TradeSide.BUY -> -amountCents
+    TradeSide.SELL -> amountCents
 }
 
 /** Price per share typed for a stored trade: its total divided by the quantity, up to 8 decimals, no trailing zeros. */

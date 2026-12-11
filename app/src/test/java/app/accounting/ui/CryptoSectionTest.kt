@@ -180,7 +180,7 @@ class CryptoSectionTest {
         composeRule.onAllNodesWithText(str(R.string.inv_realized_label)).onFirst().assertIsDisplayed()
         composeRule.onAllNodesWithText(formatSignedCents(6_000)).onFirst().assertIsDisplayed()
         // Coin list row: 0.05 coins at 2600000 is 130000 against cost 120000: +10000, +8.3%.
-        composeRule.onNodeWithText(str(R.string.inv_coins_short, formatQuantity(0.05)) + " · " + formatSignedCents(10_000) + " · " + formatPercent(percent))
+        composeRule.onNodeWithText(quantityString(composeRule.activity.resources, R.plurals.inv_coins_short, 0.05, formatQuantity(0.05)) + " · " + formatSignedCents(10_000) + " · " + formatPercent(percent))
             .performScrollTo().assertIsDisplayed()
 
         // Sections: the trades, newest first, each a row that opens the trade.
@@ -216,7 +216,7 @@ class CryptoSectionTest {
                 )
             }
         }
-        val detail = str(R.string.inv_crypto_trade_detail, formatQuantity(0.5), formatCents(80_000))
+        val detail = quantityString(composeRule.activity.resources, R.plurals.inv_crypto_trade_detail, 0.5, formatQuantity(0.5), formatCents(80_000))
         composeRule.waitUntilAtLeastOneExists(hasText(detail), timeoutMillis = 10_000)
         composeRule.onNodeWithText(detail).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.inv_buy)).assertIsDisplayed()
@@ -244,7 +244,35 @@ class CryptoSectionTest {
         }
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_crypto_price_label)), timeoutMillis = 10_000)
         // 40000 for 0.5 coins: 80000 per coin.
-        composeRule.onNodeWithText(str(R.string.inv_price_average, formatCents(80_000))).assertIsDisplayed()
+        composeRule.onNodeWithText(formatCents(80_000)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.inv_price_average_note)).assertIsDisplayed()
         composeRule.onAllNodes(hasText(str(R.string.inv_stock_no_price))).assertCountEquals(0)
+    }
+
+    @Test
+    fun coinWithOneUnitShowsSingular() {
+        runBlocking {
+            repo.addCryptoTrade(LocalDate.of(2026, 1, 10), "Alphacoin", TradeSide.BUY, 1.0, 40_000, "")
+        }
+        composeRule.setContent {
+            AppTheme {
+                StockTradesScreen(
+                    repo,
+                    "Alphacoin",
+                    AssetClass.CRYPTO,
+                    onBack = {},
+                    onOpenTrade = {},
+                    onAddTrade = {},
+                )
+            }
+        }
+        val res = composeRule.activity.resources
+        val detail = quantityString(res, R.plurals.inv_crypto_trade_detail, 1.0, formatQuantity(1.0), formatCents(40_000))
+        composeRule.waitUntilAtLeastOneExists(hasText(detail), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(detail).assertIsDisplayed()
+        composeRule.onNodeWithText(quantityString(res, R.plurals.inv_crypto_holding_base, 1.0, formatQuantity(1.0), formatCents(40_000)))
+            .assertIsDisplayed()
+        // Exactly 1 coin is singular: no "1 coins" anywhere.
+        composeRule.onAllNodes(hasText("1 coins", substring = true)).assertCountEquals(0)
     }
 }

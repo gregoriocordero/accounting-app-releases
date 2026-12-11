@@ -17,7 +17,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.2 for Android]
+  #text(size: 12pt)[Version 2.2.3 for Android]
   #v(1.2cm)
 ]
 
@@ -530,7 +530,7 @@ Set the current price of a holding so that its value and gain are shown.
 + Type the price. If it is not above zero, "Enter a price above zero" appears and *Save* stays disabled.
 + Tap *Save*, or *Cancel* to keep the old price.
 
-*Result:* the holding shows its price and gain, and the market value of the open holdings updates. A holding without a price counts at its cost, and its price row shows the average purchase price (*prezzo medio di acquisto*) until you type one. Typing a price still works when *Market prices* is on (see *Turn on market prices*).
+*Result:* the holding shows its price and gain, and the market value of the open holdings updates. A holding without a price counts at its cost, and its price row shows the average purchase price as its value, with the note *Average purchase price* (*Prezzo medio di acquisto*) under the label, until you type one. Typing a price still works when *Market prices* is on (see *Turn on market prices*).
 
 == See the trades of one stock <howto-stock>
 
@@ -593,7 +593,7 @@ The money for a coin comes from the cash on the exchange, and a sale returns it 
 + On the *Crypto* chip, tap *Add trade* at the bottom. From *Home* the form opens with *Stock* selected, so tap *Crypto* in the switch *Stock | Crypto* at the top. The switch appears only for a new trade.
 + Choose *Buy* or *Sell*.
 + Type the *Coin* (*Valuta*), for example `Alphacoin`, and the *Quantity*, for example `0.01`.
-+ Type the *Amount (€)* (*Importo (€)*). The *Price per coin (€)* (*Prezzo per unità (€)*) is calculated from it and shown below.
++ Type the *Amount (€)* (*Importo (€)*). The *Price per coin (€)* (*Prezzo per unità (€)*) is calculated from it and shown below. If the buy would take the cash on the exchange below zero, a grey note says so, for example "Cash on the exchange will be -€100.00. Add a deposit first." You can still tap *Save*, but add a deposit first (see below).
 + Check the *Date*, add a *Note* if you want, and tap *Save*. The form says "Paid from the cash on the exchange. A sale adds the money back there."
 
 #shot("howto_crypto_trade_filled.png", [A purchase of 0.01 coins of Alphacoin for 260 euro, with the calculated price per coin.])

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -64,7 +65,7 @@ class CryptoTradeFormTest {
         db.close()
     }
 
-    private fun str(id: Int): String = composeRule.activity.getString(id)
+    private fun str(id: Int, vararg args: Any): String = composeRule.activity.getString(id, *args)
 
     /** Shows the trade form for [id] (null: a new trade) and returns whether onDone was called. */
     private fun show(id: Long?): () -> Boolean {
@@ -116,6 +117,50 @@ class CryptoTradeFormTest {
         assertEquals(0.12345678, trade.quantity, 0.0)
         assertEquals(25_000L, trade.amountCents)
         assertEquals(0, runBlocking { db.expenseDao().observeAllRange(LocalDate.of(2000, 1, 1), LocalDate.of(2100, 1, 1)).first() }.size)
+    }
+
+    @Test
+    fun coinBuyWithoutDepositShowsCashWarningAndStillSaves() {
+        val done = show(null)
+        composeRule.onNodeWithText(str(R.string.inv_asset_crypto)).performClick()
+        composeRule.waitForIdle()
+        // Text fields in order: coin, quantity, amount, note.
+        val fields = composeRule.onAllNodes(hasSetTextAction())
+        fields[0].performTextInput("Coinone")
+        fields[1].performTextInput("1")
+        fields[2].performTextInput("100")
+        val warning = str(R.string.inv_crypto_cash_warning, formatCents(-10_000))
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodes(hasText(warning)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(warning).assertIsDisplayed()
+        save()
+        composeRule.waitUntil(timeoutMillis = 10_000) { done() }
+
+        val trades = runBlocking { db.tradeDao().observeAll().first() }
+        assertEquals(1, trades.size)
+        assertEquals(10_000L, trades.single().amountCents)
+    }
+
+    @Test
+    fun coinBuyWithDepositShowsNoCashWarning() {
+        runBlocking { repo.addCryptoTransfer(LocalDate.of(2026, 3, 1), 20_000L, "", Store.BANK) }
+        show(null)
+        composeRule.onNodeWithText(str(R.string.inv_asset_crypto)).performClick()
+        composeRule.waitForIdle()
+        val fields = composeRule.onAllNodes(hasSetTextAction())
+        fields[0].performTextInput("Coinone")
+        fields[1].performTextInput("1")
+        fields[2].performTextInput("300")
+        // Warning shows once the deposit has loaded: 300 - 200 = -100.
+        val warning = str(R.string.inv_crypto_cash_warning, formatCents(-10_000))
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodes(hasText(warning)).fetchSemanticsNodes().isNotEmpty()
+        }
+        fields[2].performTextReplacement("100")
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasText(warning)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Add a deposit first", substring = true)).assertCountEquals(0)
     }
 
     @Test

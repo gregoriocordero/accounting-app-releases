@@ -5,7 +5,10 @@
     <string name="inv_hero_partial">Valore (prezzi mancanti al costo)</string>
     <string name="inv_hero_invested">Investito</string>
     <string name="inv_holdings">Posizioni aperte</string>
-    <string name="inv_holding_base">%1$s azioni · costo medio %2$s</string>
+    <plurals name="inv_holding_base">
+        <item quantity="one">%1$s azione · costo medio %2$s</item>
+        <item quantity="other">%1$s azioni · costo medio %2$s</item>
+    </plurals>
     <string name="inv_closed">Posizioni chiuse</string>
     <string name="inv_closed_realized">Utile realizzato</string>
     <string name="inv_unrealized_gain">Utile non realizzato</string>
@@ -13,7 +16,10 @@
     <string name="inv_buy">Acquisto</string>
     <string name="inv_sell">Vendita</string>
     <string name="inv_trade_label">%1$s %2$s</string>
-    <string name="inv_trade_detail">%1$s · %2$s azioni</string>
+    <plurals name="inv_trade_detail">
+        <item quantity="one">%1$s · %2$s azione</item>
+        <item quantity="other">%1$s · %2$s azioni</item>
+    </plurals>
     <string name="inv_add_trade">Aggiungi operazione</string>
     <string name="inv_gift">Regalo</string>
     <string name="inv_gift_switch">Ricevute in regalo</string>
@@ -36,6 +42,7 @@
     <string name="inv_error_amount">Inserisci un importo maggiore di zero</string>
     <string name="inv_crypto_price_label">Prezzo per unità (€)</string>
     <string name="inv_crypto_trade_note">Pagato con la liquidità sull\'exchange. Il ricavo di una vendita torna lì.</string>
+    <string name="inv_crypto_cash_warning">La liquidità sull\'exchange sarà %1$s. Aggiungi prima un deposito.</string>
     <string name="inv_crypto_delete_trade">Questa operazione cripto verrà eliminata.</string>
     <string name="inv_ticker">Ticker</string>
     <string name="inv_quantity">Quantità</string>
@@ -55,14 +62,23 @@
     <string name="inv_ok">OK</string>
     <string name="inv_stock_value">Valore</string>
     <string name="inv_stock_no_price">Non impostato</string>
-    <string name="inv_price_average">%1$s (prezzo medio di acquisto)</string>
-    <string name="inv_stock_trade_detail">%1$s azioni · %2$s per azione</string>
+    <string name="inv_price_average_note">Prezzo medio di acquisto</string>
+    <plurals name="inv_stock_trade_detail">
+        <item quantity="one">%1$s azione · %2$s per azione</item>
+        <item quantity="other">%1$s azioni · %2$s per azione</item>
+    </plurals>
     <string name="inv_section_stocks">Azioni</string>
     <string name="inv_section_crypto">Cripto</string>
     <string name="inv_crypto_hero">Valore totale</string>
     <string name="inv_crypto_hero_partial">Valore totale (prezzi mancanti al costo)</string>
-    <string name="inv_crypto_holding_base">%1$s unità · costo medio %2$s</string>
-    <string name="inv_crypto_trade_detail">%1$s unità · %2$s per unità</string>
+    <plurals name="inv_crypto_holding_base">
+        <item quantity="one">%1$s unità · costo medio %2$s</item>
+        <item quantity="other">%1$s unità · costo medio %2$s</item>
+    </plurals>
+    <plurals name="inv_crypto_trade_detail">
+        <item quantity="one">%1$s unità · %2$s per unità</item>
+        <item quantity="other">%1$s unità · %2$s per unità</item>
+    </plurals>
     <string name="inv_crypto_cash">Liquidità sull\'exchange</string>
     <string name="inv_crypto_cash_detail">Depositato %1$s · Prelevato %2$s</string>
     <string name="inv_crypto_deposited">Depositato</string>
@@ -79,8 +95,14 @@
     <string name="inv_crypto_delete_imported_transfer">Questo deposito o prelievo verrà eliminato definitivamente.</string>
     <string name="inv_unrealized">Non realizzato</string>
     <string name="inv_realized_label">Realizzato</string>
-    <string name="inv_shares_short">%1$s azioni</string>
-    <string name="inv_coins_short">%1$s unità</string>
+    <plurals name="inv_shares_short">
+        <item quantity="one">%1$s azione</item>
+        <item quantity="other">%1$s azioni</item>
+    </plurals>
+    <plurals name="inv_coins_short">
+        <item quantity="one">%1$s unità</item>
+        <item quantity="other">%1$s unità</item>
+    </plurals>
     <string name="settings_market_prices">Prezzi di mercato</string>
     <string name="settings_market_prices_supporting">Prezzi attuali dei tuoi titoli, da internet</string>
     <string name="settings_market_prices_note">I prezzi arrivano da Yahoo Finance quando apri Investimenti o tocchi Aggiorna prezzi. Vengono inviati solo i simboli dei titoli.</string>

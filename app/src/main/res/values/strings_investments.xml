@@ -5,7 +5,10 @@
     <string name="inv_hero_partial">Value (missing prices at cost)</string>
     <string name="inv_hero_invested">Invested</string>
     <string name="inv_holdings">Holdings</string>
-    <string name="inv_holding_base">%1$s shares · avg %2$s</string>
+    <plurals name="inv_holding_base">
+        <item quantity="one">%1$s share · avg %2$s</item>
+        <item quantity="other">%1$s shares · avg %2$s</item>
+    </plurals>
     <string name="inv_closed">Closed positions</string>
     <string name="inv_closed_realized">Realized gain</string>
     <string name="inv_unrealized_gain">Unrealized gain</string>
@@ -13,7 +16,10 @@
     <string name="inv_buy">Buy</string>
     <string name="inv_sell">Sell</string>
     <string name="inv_trade_label">%1$s %2$s</string>
-    <string name="inv_trade_detail">%1$s · %2$s shares</string>
+    <plurals name="inv_trade_detail">
+        <item quantity="one">%1$s · %2$s share</item>
+        <item quantity="other">%1$s · %2$s shares</item>
+    </plurals>
     <string name="inv_add_trade">Add trade</string>
     <string name="inv_gift">Gift</string>
     <string name="inv_gift_switch">Received as a gift</string>
@@ -36,6 +42,7 @@
     <string name="inv_error_amount">Enter an amount above zero</string>
     <string name="inv_crypto_price_label">Price per coin (€)</string>
     <string name="inv_crypto_trade_note">Paid from the cash on the exchange. A sale adds the money back there.</string>
+    <string name="inv_crypto_cash_warning">Cash on the exchange will be %1$s. Add a deposit first.</string>
     <string name="inv_crypto_delete_trade">This crypto trade will be deleted.</string>
     <string name="inv_ticker">Ticker</string>
     <string name="inv_quantity">Quantity</string>
@@ -55,14 +62,23 @@
     <string name="inv_ok">OK</string>
     <string name="inv_stock_value">Value</string>
     <string name="inv_stock_no_price">Not set</string>
-    <string name="inv_price_average">%1$s (average purchase price)</string>
-    <string name="inv_stock_trade_detail">%1$s shares · %2$s per share</string>
+    <string name="inv_price_average_note">Average purchase price</string>
+    <plurals name="inv_stock_trade_detail">
+        <item quantity="one">%1$s share · %2$s per share</item>
+        <item quantity="other">%1$s shares · %2$s per share</item>
+    </plurals>
     <string name="inv_section_stocks">Stocks</string>
     <string name="inv_section_crypto">Crypto</string>
     <string name="inv_crypto_hero">Total value</string>
     <string name="inv_crypto_hero_partial">Total value (missing prices at cost)</string>
-    <string name="inv_crypto_holding_base">%1$s coins · avg %2$s</string>
-    <string name="inv_crypto_trade_detail">%1$s coins · %2$s per coin</string>
+    <plurals name="inv_crypto_holding_base">
+        <item quantity="one">%1$s coin · avg %2$s</item>
+        <item quantity="other">%1$s coins · avg %2$s</item>
+    </plurals>
+    <plurals name="inv_crypto_trade_detail">
+        <item quantity="one">%1$s coin · %2$s per coin</item>
+        <item quantity="other">%1$s coins · %2$s per coin</item>
+    </plurals>
     <string name="inv_crypto_cash">Cash on the exchange</string>
     <string name="inv_crypto_cash_detail">Deposited %1$s · Withdrawn %2$s</string>
     <string name="inv_crypto_deposited">Deposited</string>
@@ -79,8 +95,14 @@
     <string name="inv_crypto_delete_imported_transfer">This deposit or withdrawal will be permanently deleted.</string>
     <string name="inv_unrealized">Unrealized</string>
     <string name="inv_realized_label">Realized</string>
-    <string name="inv_shares_short">%1$s shares</string>
-    <string name="inv_coins_short">%1$s coins</string>
+    <plurals name="inv_shares_short">
+        <item quantity="one">%1$s share</item>
+        <item quantity="other">%1$s shares</item>
+    </plurals>
+    <plurals name="inv_coins_short">
+        <item quantity="one">%1$s coin</item>
+        <item quantity="other">%1$s coins</item>
+    </plurals>
     <string name="settings_market_prices">Market prices</string>
     <string name="settings_market_prices_supporting">Current prices for your holdings, from the internet</string>
     <string name="settings_market_prices_note">Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent.</string>
