@@ -17,7 +17,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.3 for Android]
+  #text(size: 12pt)[Version 2.2.4 for Android]
   #v(1.2cm)
 ]
 
@@ -535,7 +535,7 @@ Set the current price of a holding so that its value and gain are shown.
 == See the trades of one stock <howto-stock>
 
 + Open *Investments* and tap a holding or a closed position, for example *AAA*.
-+ The stock page shows its *Value* (*Valore*) with the shares, the average cost and the gain in percent, then the *Price per share (€)* and, with a price, the *Unrealized gain* (*Utile non realizzato*) row with the gain in euro and percent. A closed position adds *Realized gain* (*Utile realizzato*) with its percent.
++ The stock page shows its *Value* (*Valore*) with the shares, the average cost and the gain in percent, then the *Price per share (€)* and, with a price, the *Unrealized gain* (*Utile non realizzato*) row with the gain in euro and percent. A closed position adds *Realized gain* (*Utile realizzato*) with its percent. Gains are green and losses red, with the sign kept.
 + Below, the trades of the stock are listed by day, newest first, each with its quantity and price per share. A purchase received as a gift is listed as *Gift*.
 + Tap a trade to open its form. *Save* or *Back* returns to the stock page, and Back again to *Investments*.
 
@@ -565,6 +565,8 @@ The top of the *Stocks* chip shows figures for stocks only. Crypto has its own c
 - *Unrealized* (*Non realizzato*): the gain or loss, in euro and percent, of the open holdings that have a price. It appears only when known.
 - *Realized* (*Realizzato*): the gain or loss of your sales, shown only when it is not zero. It counts as *Investment income* in *Earnings*, in the month of the sale, and a loss lowers that income. The sale itself is not an earning and no balance changes. A sale whose purchase is not in the app, such as a workbook sale missing from *Titoli*, has no gain to count.
 
+Gains are green and losses red, with the sign kept; zero stays in the normal colour.
+
 Each holding shows its number of shares and, once you typed a price, its gain in percent. Its stock page shows the average cost per share (the total you paid divided by the number of shares) and the price. A holding with no shares left moves to *Closed positions* (*Posizioni chiuse*), where it shows its *Realized gain* and the percent: the gain divided by the average cost of the shares sold, for example `+30.0%`.
 
 == Read the crypto tab <howto-crypto>
@@ -572,7 +574,7 @@ Each holding shows its number of shares and, once you typed a price, its gain in
 Open *Investments* and tap *Crypto* beside the title. The top works like the top of *Stocks*:
 
 - *Total value* (*Valore totale*): your coins plus the cash on the exchange. A coin without a price counts at its cost, and the label then reads *Total value (missing prices at cost)* (*Valore totale (prezzi mancanti al costo)*).
-- *Invested*: the cost of the coins you still hold, not the money you put into the exchange. *Unrealized* is the gain or loss of those coins, and *Realized* the gain of the coins you sold, shown when it is not zero.
+- *Invested*: the cost of the coins you still hold, not the money you put into the exchange. *Unrealized* is the gain or loss of those coins, and *Realized* the gain of the coins you sold, shown when it is not zero. Gains are green and losses red, with the sign kept.
 
 Below the summary:
 

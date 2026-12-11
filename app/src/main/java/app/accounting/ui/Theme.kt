@@ -31,8 +31,12 @@ data class AppColors(
     /** Fill of selected chips, text fields, tonal buttons and the tour card. */
     val fill: Color,
     val separator: Color,
-    /** Text of money coming in, nothing else: the page is black or white, colour is only in data. */
+    /** Text of money coming in, nothing else: the page is black or white, colour is only in data and in gains or losses. */
     val accent: Color,
+    /** Text of a gain (positive amount or percent). */
+    val gain: Color,
+    /** Text of a loss (negative amount or percent). */
+    val loss: Color,
     /** Donut slices, largest first (categorical slots 1-5, fixed order). */
     val donutSeries: List<Color>,
     /** Donut "other" slice: neutral. */
@@ -42,7 +46,7 @@ data class AppColors(
     val hairline: Dp,
 )
 
-private val LightTokens = AppColors(
+internal val LightTokens = AppColors(
     background = Color(0xFFFFFFFF),
     surface = Color(0xFFFFFFFF),
     textPrimary = Color(0xFF111113),
@@ -50,13 +54,15 @@ private val LightTokens = AppColors(
     fill = Color(0xFFEFEFF2),
     separator = Color(0xFFE5E5EA),
     accent = Color(0xFF1B68C9),
+    gain = Color(0xFF006C10),
+    loss = Color(0xFFB3261E),
     donutSeries = listOf(Color(0xFF257DE0), Color(0xFFF47230), Color(0xFF00B894), Color(0xFFF2A600), Color(0xFFEE7FAC)),
     donutOther = Color(0xFF8E8E93),
     barPair = listOf(Color(0xFF257DE0), Color(0xFFF47230)),
     hairline = 0.5.dp,
 )
 
-private val DarkTokens = AppColors(
+internal val DarkTokens = AppColors(
     background = Color(0xFF000000),
     surface = Color(0xFF1C1C1E),
     textPrimary = Color(0xFFF5F5F7),
@@ -64,6 +70,8 @@ private val DarkTokens = AppColors(
     fill = Color(0xFF2A2A2D),
     separator = Color(0xFF38383A),
     accent = Color(0xFF5AA5F5),
+    gain = Color(0xFF53C556),
+    loss = Color(0xFFFF6B6B),
     donutSeries = listOf(Color(0xFF338CED), Color(0xFFE76624), Color(0xFF00A888), Color(0xFFD28E05), Color(0xFFE24D8B)),
     donutOther = Color(0xFF6E6E73),
     barPair = listOf(Color(0xFF338CED), Color(0xFFE76624)),
@@ -75,6 +83,13 @@ private val LocalAppColors = staticCompositionLocalOf { LightTokens }
 /** The brand tokens for the current light/dark mode. */
 @Composable
 fun appColors(): AppColors = LocalAppColors.current
+
+/** Gain colour when [value] is above zero, loss colour when below, [neutral] at zero. */
+fun AppColors.gainColor(value: Double, neutral: Color): Color = when {
+    value > 0.0 -> gain
+    value < 0.0 -> loss
+    else -> neutral
+}
 
 /**
  * Flat Material3 scheme: ink (textPrimary) is the primary colour, so buttons, selection and the cursor are ink.

@@ -16,7 +16,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: App documentation]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.3 for Android]
+  #text(size: 12pt)[Version 2.2.4 for Android]
   #v(1.2cm)
 ]
 
@@ -267,9 +267,11 @@ The *Stocks* sub-tab starts with a summary. Its large figure is the value of the
 - *Unrealized* (*Non realizzato*): the gain or loss of the open holdings with its percent, shown only when the prices are known.
 - *Realized* (*Realizzato*): the gains from sales, shown only when it is not zero. These gains also count as *Investment income* in *Summary* and *Trends*, in the month of the sale.
 
+Gains are green and losses red, with the sign kept; zero stays in the normal colour.
+
 The rest of the sub-tab is a set of sections:
 
-- *Holdings* (*Posizioni aperte*) has a row for each open ticker with the number of shares and, when known, the gain as an amount and in percent, for example `3 shares · +€35.00 · +35.0%`. The amount on the right is the market value, or the cost without a price. Tap one to open its stock page.
+- *Holdings* (*Posizioni aperte*) has a row for each open ticker with the number of shares and, when known, the gain as an amount and in percent, for example `3 shares · +€35.00 · +35.0%`. The amount on the right is the market value, or the cost without a price. Gains are green and losses red, with the sign kept. Tap one to open its stock page.
 - *Closed positions* (*Posizioni chiuse*) lists tickers you have sold completely, with their *Realized gain* (*Utile realizzato*) and its percent of the average cost of the shares sold, for example `+30.0%`. Tap one to open its stock page.
 - *Trades* (*Operazioni*) lists every purchase and sale, newest first, labelled *Buy* (*Acquisto*), *Sell* (*Vendita*) or, for a purchase received as a gift, *Gift* (*Regalo*), with the ticker, date and number of shares. Tap one to open it. With no trades, the sub-tab says "No trades yet. Add a purchase or a sale."
 - *Other investments* comes last (see below).
@@ -337,8 +339,8 @@ The *Market prices* switch in *Settings*, *Investments* (see @settings) is off b
 
 The *Crypto* sub-tab (*Cripto*) keeps the coins you buy and sell and the cash you hold on the crypto exchange, apart from the stocks. Its figures are not in the *Stocks* summary or on *Home*, and its gains are not in *Earned* or *Trends*.
 
-- *Summary.* The large figure is the *Total value* (*Valore totale*): the coins, each at its price or at its cost when it has none, plus the cash on the exchange. With a missing price the label becomes *Total value (missing prices at cost)* (*Valore totale (prezzi mancanti al costo)*). Under it are *Invested* (*Investito*), the cost of the coins you still hold, with *Unrealized* and its percent, and *Realized* (*Realizzato*) when not zero. The cash is not repeated here, because the *Cash on the exchange* row shows it.
-- *Holdings* (*Posizioni aperte*) has a row for each coin with the number of coins (up to 8 decimals) and, with a price, the gain as an amount and in percent. The amount on the right is the value, or the cost without a price. Tap one to open its coin page. The last row, *Cash on the exchange* (*Liquidità sull'exchange*), shows *Deposited* (*Depositato*) and *Withdrawn* (*Prelevato*), and opens the cash page. The cash equals deposits minus withdrawals minus purchases plus sales.
+- *Summary.* The large figure is the *Total value* (*Valore totale*): the coins, each at its price or at its cost when it has none, plus the cash on the exchange. With a missing price the label becomes *Total value (missing prices at cost)* (*Valore totale (prezzi mancanti al costo)*). Under it are *Invested* (*Investito*), the cost of the coins you still hold, with *Unrealized* and its percent, and *Realized* (*Realizzato*) when not zero. Gains are green and losses red, with the sign kept. The cash is not repeated here, because the *Cash on the exchange* row shows it.
+- *Holdings* (*Posizioni aperte*) has a row for each coin with the number of coins (up to 8 decimals) and, with a price, the gain as an amount and in percent. Gains are green and losses red, with the sign kept. The amount on the right is the value, or the cost without a price. Tap one to open its coin page. The last row, *Cash on the exchange* (*Liquidità sull'exchange*), shows *Deposited* (*Depositato*) and *Withdrawn* (*Prelevato*), and opens the cash page. The cash equals deposits minus withdrawals minus purchases plus sales.
 - *Closed positions* (*Posizioni chiuse*) lists coins you have sold out, with their *Realized gain* and its percent, only when there is one. Each row opens its coin page.
 - *Trades* (*Operazioni*) lists every crypto purchase and sale, newest first, with its date, number of coins, price per coin and amount. Tap one to open it.
 
@@ -347,7 +349,7 @@ The *Crypto* sub-tab (*Cripto*) keeps the coins you buy and sell and the cash yo
   caption: [The *Crypto* sub-tab: the total value, the coins with the cash on the exchange, the closed positions and the trades.],
 ) <fig-investments-crypto>
 
-*Coin page.* It follows the stock page (see @investments): the value, then *Price per coin (€)* (*Prezzo per unità (€)*), which you tap to type the price in the dialog "Price of [coin]". With no typed or market price, its value is the average purchase price, with the note *Average purchase price* (*Prezzo medio di acquisto*) under the label, as on a stock page. With a price it also shows the *Unrealized gain* (*Utile non realizzato*) row. It also shows the realized gain of a coin you sold, the trades by day and an *Add trade* button for this coin.
+*Coin page.* It follows the stock page (see @investments): the value, then *Price per coin (€)* (*Prezzo per unità (€)*), which you tap to type the price in the dialog "Price of [coin]". With no typed or market price, its value is the average purchase price, with the note *Average purchase price* (*Prezzo medio di acquisto*) under the label, as on a stock page. With a price it also shows the *Unrealized gain* (*Utile non realizzato*) row. It also shows the realized gain of a coin you sold, the trades by day and an *Add trade* button for this coin. Gains are green and losses red, with the sign kept.
 
 *Crypto trade form.* A crypto trade asks for *Buy* or *Sell*, *Coin* (*Valuta*), *Quantity* (*Quantità*), *Amount (€)* (*Importo (€)*) and *Date* (*Data*), plus an optional *Note*. The price per coin is calculated from the amount and the quantity, and decimals follow the stock rules. There is no account to choose: the form says "Paid from the cash on the exchange. A sale adds the money back there." If a buy would take the cash on the exchange below zero, a grey note under the amount says so, for example "Cash on the exchange will be -€100.00. Add a deposit first." Saving still works; add the deposit first to keep the cash positive.
 
@@ -392,7 +394,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help* (*Aiuto*) has three rows. *Show the tour* (*Mostra la guida*) replays the first-run tour (see @tour). *User manual* (*Manuale d'uso*) and *App documentation* (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.3*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.4*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>

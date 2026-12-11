@@ -148,6 +148,8 @@ fun ValueRow(
     value: String,
     modifier: Modifier = Modifier,
     supporting: String? = null,
+    // Styled supporting line (e.g. coloured figures); used instead of [supporting] when set.
+    supportingAnnotated: AnnotatedString? = null,
     leadingSwatch: Color? = null,
     onClick: (() -> Unit)? = null,
     valueNote: String? = null,
@@ -171,9 +173,10 @@ fun ValueRow(
         }
         Column(Modifier.weight(1f)) {
             Text(label, style = typography.bodyLarge, color = t.textPrimary)
-            if (supporting != null) {
+            val supportingText = supportingAnnotated ?: supporting?.let { AnnotatedString(it) }
+            if (supportingText != null) {
                 Text(
-                    text = supporting,
+                    text = supportingText,
                     style = typography.bodySmall,
                     color = t.textSecondary,
                     maxLines = supportingMaxLines,

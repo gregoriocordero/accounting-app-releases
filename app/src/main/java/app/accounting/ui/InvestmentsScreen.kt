@@ -35,9 +35,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.accounting.R
 import app.accounting.data.AccountingRepository
@@ -306,7 +311,7 @@ fun InvestmentsScreen(
                             open.forEach { h ->
                                 ValueRow(
                                     label = h.ticker,
-                                    supporting = holdingListSupporting(h, R.plurals.inv_shares_short),
+                                    supportingAnnotated = holdingListSupporting(h, R.plurals.inv_shares_short),
                                     value = formatCents(h.marketValueCents ?: h.costCents),
                                     onClick = { onOpenStock(h.ticker) },
                                 )
@@ -317,8 +322,9 @@ fun InvestmentsScreen(
                             closed.forEach { h ->
                                 ValueRow(
                                     label = h.ticker,
-                                    supporting = realizedSupporting(h),
+                                    supportingAnnotated = realizedSupporting(h),
                                     value = formatSignedCents(h.realizedGainCents),
+                                    valueColor = appColors().gainColor(h.realizedGainCents.toDouble(), Color.Unspecified),
                                     onClick = { onOpenStock(h.ticker) },
                                 )
                             }
@@ -351,7 +357,7 @@ fun InvestmentsScreen(
                     openCoins.forEach { h ->
                         ValueRow(
                             label = h.ticker,
-                            supporting = holdingListSupporting(h, R.plurals.inv_coins_short),
+                            supportingAnnotated = holdingListSupporting(h, R.plurals.inv_coins_short),
                             value = formatCents(h.marketValueCents ?: h.costCents),
                             onClick = { onOpenCoin(h.ticker) },
                         )
@@ -369,8 +375,9 @@ fun InvestmentsScreen(
                         closedCoins.forEach { h ->
                             ValueRow(
                                 label = h.ticker,
-                                supporting = realizedSupporting(h),
+                                supportingAnnotated = realizedSupporting(h),
                                 value = formatSignedCents(h.realizedGainCents),
+                                valueColor = appColors().gainColor(h.realizedGainCents.toDouble(), Color.Unspecified),
                                 onClick = { onOpenCoin(h.ticker) },
                             )
                         }
@@ -475,8 +482,9 @@ fun StockTradesScreen(
             holding.unrealizedGainCents?.let { gain ->
                 ValueRow(
                     label = stringResource(R.string.inv_unrealized_gain),
-                    supporting = gainPercent(gain, holding.costCents)?.let { formatPercent(it) },
+                    supportingAnnotated = gainPercent(gain, holding.costCents)?.let { coloredPercent(it) },
                     value = formatSignedCents(gain),
+                    valueColor = appColors().gainColor(gain.toDouble(), Color.Unspecified),
                 )
             }
         }
@@ -486,8 +494,9 @@ fun StockTradesScreen(
         if (holding != null && (holding.quantity <= 0.0 || holding.realizedGainCents != 0L)) {
             ValueRow(
                 label = stringResource(R.string.inv_closed_realized),
-                supporting = gainPercent(holding.realizedGainCents, holding.realizedCostCents)?.let { formatPercent(it) },
+                supportingAnnotated = gainPercent(holding.realizedGainCents, holding.realizedCostCents)?.let { coloredPercent(it) },
                 value = formatSignedCents(holding.realizedGainCents),
+                valueColor = t.gainColor(holding.realizedGainCents.toDouble(), Color.Unspecified),
             )
         }
         LazyColumn(Modifier.weight(1f)) {
@@ -602,21 +611,20 @@ fun OtherInvestmentEntriesScreen(
  */
 @Composable
 private fun PortfolioStats(summary: PortfolioSummary, showInvested: Boolean) {
-    val stats = buildList {
-        if (showInvested) add(stringResource(R.string.inv_hero_invested) to formatCents(summary.openCostCents))
+    val t = appColors()
+    val stats = buildList<Pair<String, AnnotatedString>> {
+        if (showInvested) add(stringResource(R.string.inv_hero_invested) to AnnotatedString(formatCents(summary.openCostCents)))
         summary.unrealizedCents?.let { gain ->
-            val gainText = listOfNotNull(
-                formatSignedCents(gain),
-                gainPercent(gain, summary.pricedCostCents)?.let { formatPercent(it) },
-            ).joinToString(" · ")
-            add(stringResource(R.string.inv_unrealized) to gainText)
+            val parts = mutableListOf<Pair<String, Color?>>(formatSignedCents(gain) to t.gainColor(gain.toDouble(), t.textPrimary))
+            gainPercent(gain, summary.pricedCostCents)?.let { parts += formatPercent(it) to t.gainColor(it, t.textPrimary) }
+            add(stringResource(R.string.inv_unrealized) to joinColoredParts(parts))
         }
         if (summary.realizedCents != 0L) {
-            add(stringResource(R.string.inv_realized_label) to formatSignedCents(summary.realizedCents))
+            val realized = formatSignedCents(summary.realizedCents) to t.gainColor(summary.realizedCents.toDouble(), t.textPrimary)
+            add(stringResource(R.string.inv_realized_label) to joinColoredParts(listOf(realized)))
         }
     }
     if (stats.isEmpty()) return
-    val t = appColors()
     FlowRow(
         Modifier.screenPadding().padding(top = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(32.dp),
@@ -634,36 +642,60 @@ private fun PortfolioStats(summary: PortfolioSummary, showInvested: Boolean) {
     }
 }
 
-/** Quantity of the holding, then its gain percent when known: the short line of the Investments lists. */
-@Composable
-private fun holdingListSupporting(h: Holding, plural: Int): String {
-    val parts = mutableListOf(quantityString(LocalContext.current.resources, plural, h.quantity, formatQuantity(h.quantity)))
-    h.unrealizedGainCents?.let { gain ->
-        parts += formatSignedCents(gain)
-        gainPercent(gain, h.costCents)?.let { parts += formatPercent(it) }
+/**
+ * Parts joined with " · ", each drawn in its colour when it has one (null keeps the Text colour).
+ * The text is the plain join of the parts.
+ */
+internal fun joinColoredParts(parts: List<Pair<String, Color?>>): AnnotatedString = buildAnnotatedString {
+    parts.forEachIndexed { i, (text, color) ->
+        if (i > 0) append(" · ")
+        if (color == null) append(text) else withStyle(SpanStyle(color = color)) { append(text) }
     }
-    return parts.joinToString(" · ")
 }
 
+/** A gain percent in its gain or loss colour (neutral at zero). */
 @Composable
-private fun holdingSupporting(h: Holding, plural: Int = R.plurals.inv_holding_base): String {
-    val avg = perSharePriceCents(h.costCents, h.quantity)?.let { formatCents(it) } ?: ""
-    val parts = mutableListOf(quantityString(LocalContext.current.resources, plural, h.quantity, formatQuantity(h.quantity), avg))
+private fun coloredPercent(percent: Double): AnnotatedString {
+    val t = appColors()
+    return joinColoredParts(listOf(formatPercent(percent) to t.gainColor(percent, t.textSecondary)))
+}
+
+/** Quantity of the holding, then its gain amount and percent when known: the short line of the Investments lists. */
+@Composable
+private fun holdingListSupporting(h: Holding, plural: Int): AnnotatedString {
+    val t = appColors()
+    val parts = mutableListOf<Pair<String, Color?>>(quantityString(LocalContext.current.resources, plural, h.quantity, formatQuantity(h.quantity)) to null)
     h.unrealizedGainCents?.let { gain ->
-        gainPercent(gain, h.costCents)?.let { parts += formatPercent(it) }
+        parts += formatSignedCents(gain) to t.gainColor(gain.toDouble(), t.textSecondary)
+        gainPercent(gain, h.costCents)?.let { parts += formatPercent(it) to t.gainColor(it, t.textSecondary) }
     }
-    return parts.joinToString(" · ")
+    return joinColoredParts(parts)
+}
+
+/** Quantity and average price of a holding; its gain percent (coloured) when known. */
+@Composable
+private fun holdingSupporting(h: Holding, plural: Int = R.plurals.inv_holding_base): AnnotatedString {
+    val t = appColors()
+    val avg = perSharePriceCents(h.costCents, h.quantity)?.let { formatCents(it) } ?: ""
+    val parts = mutableListOf<Pair<String, Color?>>(quantityString(LocalContext.current.resources, plural, h.quantity, formatQuantity(h.quantity), avg) to null)
+    h.unrealizedGainCents?.let { gain ->
+        gainPercent(gain, h.costCents)?.let { parts += formatPercent(it) to t.gainColor(it, t.textSecondary) }
+    }
+    return joinColoredParts(parts)
 }
 
 /** Holding figures of a coin: quantity and average price per coin, then the gain percent when known. */
 @Composable
-private fun cryptoHoldingSupporting(h: Holding): String = holdingSupporting(h, R.plurals.inv_crypto_holding_base)
+private fun cryptoHoldingSupporting(h: Holding): AnnotatedString = holdingSupporting(h, R.plurals.inv_crypto_holding_base)
 
-/** "Realized gain", followed by its percent of the cost of the shares sold when that cost is positive. */
+/** "Realized gain", followed by its percent (coloured) of the cost of the shares sold when that cost is positive. */
 @Composable
-private fun realizedSupporting(h: Holding): String {
+private fun realizedSupporting(h: Holding): AnnotatedString {
+    val t = appColors()
     val label = stringResource(R.string.inv_closed_realized)
-    return gainPercent(h.realizedGainCents, h.realizedCostCents)?.let { "$label · ${formatPercent(it)}" } ?: label
+    val parts = mutableListOf<Pair<String, Color?>>(label to null)
+    gainPercent(h.realizedGainCents, h.realizedCostCents)?.let { parts += formatPercent(it) to t.gainColor(it, t.textSecondary) }
+    return joinColoredParts(parts)
 }
 
 /** Status line of the market prices fetch. [Missing] carries the tickers that got no price, joined with ", ". */
