@@ -96,4 +96,81 @@ class MarketPricesTest {
         val result = fetchEurCents(listOf("NOPRICE.DE"), fake(mapOf("NOPRICE.DE" to noPrice), mutableListOf()))
         assertNull(result["NOPRICE.DE"])
     }
+
+    /** Synthetic search response in the shape of the Yahoo search endpoint. */
+    private fun search(vararg quotes: String) = """{"quotes":[${quotes.joinToString(",")}],"newsCount":0}"""
+
+    private fun quote(symbol: String, type: String, long: String? = "Alpha Test Fund", short: String? = "Alpha Fund", exch: String = "Milan") =
+        buildString {
+            append("""{"symbol":"$symbol","quoteType":"$type","exchDisp":"$exch"""")
+            long?.let { append(""","longname":"$it"""") }
+            short?.let { append(""","shortname":"$it"""") }
+            append("}")
+        }
+
+    @Test
+    fun searchKeepsStocksEtfsAndFundsOnly() = runBlocking {
+        val body = search(
+            quote("AAA.MI", "ETF"),
+            quote("TESTA", "EQUITY", long = "Test Corp", short = "Test"),
+            quote("ALPHACOIN-USD", "CRYPTOCURRENCY"),
+            quote("^TEST", "INDEX"),
+            quote("TESTF", "MUTUALFUND", exch = "XETRA"),
+            """{"exchDisp":"Milan","quoteType":"ETF"}""",
+        )
+        val result = searchSymbols("AAA", false, { body })
+        assertEquals(
+            listOf(
+                SymbolMatch("AAA.MI", "Alpha Test Fund", "Milan", "ETF"),
+                SymbolMatch("TESTA", "Test Corp", "Milan", "EQUITY"),
+                SymbolMatch("TESTF", "Alpha Test Fund", "XETRA", "MUTUALFUND"),
+            ),
+            result,
+        )
+    }
+
+    @Test
+    fun searchForCoinsKeepsCryptocurrencyOnly() = runBlocking {
+        val body = search(quote("TESTA", "EQUITY"), quote("ALPHACOIN-USD", "CRYPTOCURRENCY", exch = "CCC"))
+        assertEquals(listOf(SymbolMatch("ALPHACOIN-USD", "Alpha Test Fund", "CCC", "CRYPTOCURRENCY")), searchSymbols("Alphacoin", true, { body }))
+    }
+
+    @Test
+    fun nameFallsBackToShortnameThenEmpty() = runBlocking {
+        val body = search(quote("AAA.MI", "ETF", long = null, short = "Short name"), quote("BBB.MI", "ETF", long = null, short = null))
+        assertEquals(
+            listOf(SymbolMatch("AAA.MI", "Short name", "Milan", "ETF"), SymbolMatch("BBB.MI", "", "Milan", "ETF")),
+            searchSymbols("x", false, { body }),
+        )
+    }
+
+    @Test
+    fun noQuotesIsEmptyListAndNoHitsIsEmptyList() = runBlocking {
+        assertEquals(emptyList<SymbolMatch>(), searchSymbols("nothing", false, { """{"quotes":[],"news":[]}""" }))
+        assertEquals(emptyList<SymbolMatch>(), searchSymbols("nothing", false, { search(quote("TESTA", "INDEX")) }))
+        assertEquals(emptyList<SymbolMatch>(), searchSymbols("   ", false, { error("no request for a blank query") }))
+    }
+
+    @Test
+    fun badBodyOrFailedRequestIsNull() = runBlocking {
+        assertNull(searchSymbols("AAA", false, { "not json" }))
+        assertNull(searchSymbols("AAA", false, { """{"finance":{}}""" }))
+        assertNull(searchSymbols("AAA", false, { null }))
+    }
+
+    @Test
+    fun searchUrlEncodesTheQueryAndAsksForTenQuotes() = runBlocking {
+        val urls = mutableListOf<String>()
+        searchSymbols("Alpha & Co IE00B", false, { url -> urls += url; search() })
+        assertEquals(
+            listOf("https://query1.finance.yahoo.com/v1/finance/search?q=Alpha%20%26%20Co%20IE00B&quotesCount=10&newsCount=0"),
+            urls,
+        )
+    }
+
+    @Test
+    fun searchKeepsAtMostTenHits() = runBlocking {
+        val body = search(*Array(12) { quote("T$it", "EQUITY") })
+        assertEquals(10, searchSymbols("T", false, { body })?.size)
+    }
 }

@@ -4,16 +4,23 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -30,6 +37,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +87,7 @@ class MarketPricesTest {
         composeRule.activity.setContent { }
         composeRule.waitForIdle()
         MarketSymbols.set(context, "AAA", null)
+        MarketSymbols.set(context, "Alphacoin", null)
         MarketPricesSetting.set(context, false)
         db.close()
     }
@@ -109,6 +119,18 @@ class MarketPricesTest {
         composeRule.onNode(hasText(str(R.string.tab_home)) and isSelectable()).performClick()
         composeRule.waitForIdle()
     }
+
+    /** A swipe on the bottom bar: finger left is the next tab. */
+    private fun swipeBar(left: Boolean) {
+        composeRule.onNodeWithTag("bottom-tabs").performTouchInput {
+            val y = centerY
+            val from = if (left) Offset(width - 16f, y) else Offset(16f, y)
+            val to = if (left) Offset(16f, y) else Offset(width - 16f, y)
+            swipe(from, to)
+        }
+        composeRule.waitForIdle()
+    }
+
 
     private fun awaitHoldings() {
         composeRule.waitUntilAtLeastOneExists(hasText("AAA"), timeoutMillis = 10_000)
@@ -172,6 +194,26 @@ class MarketPricesTest {
     }
 
     @Test
+    fun swipingIntoInvestmentsFetchesOnceWhileTheTabSlidesIn() {
+        seedHoldings()
+        val fake = FakeFetch(mapOf("AAA" to 4_500L, "ALPHACOIN-EUR" to null))
+        show(fake, on = true)
+        // Home to Investments by four swipes to the left (Summary, Trends, Activity, Investments): one entry.
+        repeat(4) { swipeBar(left = true) }
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_missing, "Alphacoin")), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+        assertEquals(listOf(setOf("AAA", "ALPHACOIN-EUR")), fake.calls)
+        // Leaving by a swipe and coming back is a new entry: one more fetch, and none while the page slides.
+        swipeBar(left = false)
+        composeRule.waitForIdle()
+        assertEquals(1, fake.calls.size)
+        swipeBar(left = true)
+        composeRule.waitUntil(timeoutMillis = 10_000) { fake.calls.size == 2 }
+        composeRule.waitForIdle()
+        assertEquals(2, fake.calls.size)
+    }
+
+    @Test
     fun userSymbolReplacesTheDefaultSymbol() {
         seedHoldings()
         MarketSymbols.set(context, "AAA", "ABC.DE")
@@ -220,5 +262,40 @@ class MarketPricesTest {
         }
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
         composeRule.onAllNodesWithText(str(R.string.inv_market_symbol)).assertCountEquals(0)
+    }
+
+    /**
+     * The status line opens the list of tickers without a price; Cancel closes it and nothing is fetched again.
+     * The search dialog (a text field inside a dialog) is not opened here: under Robolectric a dialog with a text
+     * field never goes idle, so it is checked on the emulator.
+     */
+    @Test
+    fun missingPriceStatusOpensTheListOfTickersWithoutFetching() {
+        seedHoldings()
+        val fake = FakeFetch(mapOf("AAA" to 4_500L, "ALPHACOIN-EUR" to null))
+        show(fake, on = true)
+        openInvestments()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_missing, "Alphacoin")), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(str(R.string.inv_prices_missing, "Alphacoin")).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasTestTag("missing-price"), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(str(R.string.inv_prices_not_found)).assertIsDisplayed()
+        composeRule.onNodeWithTag("missing-price").assertTextEquals("Alphacoin")
+        composeRule.onNodeWithText(str(R.string.inv_cancel)).performClick()
+        composeRule.onAllNodesWithTag("missing-price").assertCountEquals(0)
+        assertEquals(1, fake.calls.size)
+    }
+
+    /** Saving a symbol prices it at once: a found price is stored for the ticker, a missing one stores nothing. */
+    @Test
+    fun refreshOnePriceStoresFoundPriceAndNothingForMissing() = runBlocking {
+        repo.addTrade(LocalDate.of(2026, 2, 1), "BBB", TradeSide.BUY, 1.0, 5_000, "", Store.BANK)
+        repo.addTrade(LocalDate.of(2026, 2, 1), "CCC", TradeSide.BUY, 1.0, 5_000, "", Store.BANK)
+        val fake = FakeFetch(mapOf("BBB-SYM" to 1_234L, "CCC-SYM" to null))
+        assertTrue(refreshOnePrice(repo, "BBB", "BBB-SYM") { fake.fetch(it) })
+        assertFalse(refreshOnePrice(repo, "CCC", "CCC-SYM") { fake.fetch(it) })
+        assertEquals(listOf(setOf("BBB-SYM"), setOf("CCC-SYM")), fake.calls)
+        val holdings = repo.observeHoldings().first()
+        assertEquals(1_234L, holdings.first { it.ticker.equals("BBB", ignoreCase = true) }.priceCents)
+        assertEquals(null, holdings.first { it.ticker.equals("CCC", ignoreCase = true) }.priceCents)
     }
 }

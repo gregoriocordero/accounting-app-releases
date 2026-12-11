@@ -1,5 +1,6 @@
 package app.accounting.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +30,10 @@ import app.accounting.ui.charts.DonutChart
 import app.accounting.ui.charts.DonutSlice
 import app.accounting.ui.charts.donutSlices
 import app.accounting.ui.components.EmptyState
+import app.accounting.ui.components.fadeTransform
 import app.accounting.ui.components.horizontalSwipe
 import app.accounting.ui.components.ScreenTitle
+import app.accounting.ui.components.slideTransform
 import app.accounting.ui.components.Segmented
 import app.accounting.ui.components.ValueRow
 import androidx.compose.runtime.saveable.listSaver
@@ -85,6 +88,41 @@ fun CategoryBreakdownScreen(
     trailing: (@Composable () -> Unit)? = null,
     footer: (@Composable (ClosedRange<LocalDate>) -> Unit)? = null,
     budgets: (@Composable (ClosedRange<LocalDate>) -> Unit)? = null,
+) {
+    // A change of period slides the page; the page on its way out keeps the period it showed (a copy), the live one is period.
+    AnimatedContent(
+        targetState = Triple(period.yearly, period.month, period.year),
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            when {
+                initialState.first != targetState.first -> fadeTransform()
+                targetState.first -> slideTransform(targetState.third > initialState.third)
+                else -> slideTransform(targetState.second > initialState.second)
+            }
+        },
+    ) { (yearly, month, year) ->
+        val shown = remember(yearly, month, year) { BreakdownPeriod(yearly, month, year) }
+        val live = yearly == period.yearly && month == period.month && year == period.year
+        CategoryBreakdownPage(
+            repository, kind, if (live) period else shown, titleRes, centerRes, otherRes, emptyRes,
+            onOpenEntries, trailing, footer, budgets,
+        )
+    }
+}
+
+@Composable
+private fun CategoryBreakdownPage(
+    repository: AccountingRepository,
+    kind: CategoryKind,
+    period: BreakdownPeriod,
+    titleRes: Int,
+    centerRes: Int,
+    otherRes: Int,
+    emptyRes: Int,
+    onOpenEntries: (CategoryEntriesTarget) -> Unit,
+    trailing: (@Composable () -> Unit)?,
+    footer: (@Composable (ClosedRange<LocalDate>) -> Unit)?,
+    budgets: (@Composable (ClosedRange<LocalDate>) -> Unit)?,
 ) {
     val range = spendingRange(period.yearly, period.month, period.year)
     val from = range.start

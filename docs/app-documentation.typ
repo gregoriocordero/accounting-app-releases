@@ -16,7 +16,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: App documentation]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.4 for Android]
+  #text(size: 12pt)[Version 2.2.5 for Android]
   #v(1.2cm)
 ]
 
@@ -56,7 +56,7 @@ During the tour only the target of the current step responds: at step 1 only *Ad
 
 The *bottom bar* has five tabs: *Home*, *Summary* (*Riepilogo*), *Trends* (*Andamento*), *Activity* (*Movimenti*) and *Investments* (*Investimenti*). With the *Investments tab* switch off in *Settings*, it has four. Each tab has its own section below (see @home, @summary, @trends, @activity and @investments). *Settings* (*Impostazioni*) is not a tab: the gear at the top right of *Home* opens it (see @settings).
 
-Every total shown in a tab opens the entries behind it (see @movements). *Swipe.* On the bottom bar, swipe left for the next tab and right for the previous one, in the order of the bar. There is no wrap-around, and the *Investments* tab is skipped when it is off. A swipe needs a drag longer than 48 dp. On *Summary*, *Trends* (monthly view) and *Activity*, a swipe anywhere on the page changes the period instead (see those sections).
+Every total shown in a tab opens the entries behind it (see @movements). *Swipe.* On the bottom bar, swipe left for the next tab and right for the previous one, in the order of the bar. There is no wrap-around, and the *Investments* tab is skipped when it is off. A swipe needs a drag longer than 48 dp. On *Summary*, *Trends* (monthly view) and *Activity*, a swipe anywhere on the page changes the period instead (see those sections). The pages slide along with the finger: the next tab comes in from the right, and a new month or year slides in the same way.
 
 Forms, *Settings* and its pages, and the stock, coin, other-investments and cash pages are full-screen with no bottom bar. The back arrow, the back gesture and the phone's back button return you to the previous screen.
 
@@ -317,10 +317,11 @@ Each kind shows *Paid in* (*Versato*), the money that left the accounts, and *Ta
 The *Market prices* switch in *Settings*, *Investments* (see @settings) is off by default. Its note says "Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent." When it is on:
 
 - The *Investments* tab fetches the prices of your open holdings each time you enter the tab, and when you tap *Refresh prices* (*Aggiorna prezzi*), the refresh icon beside the title. Nothing is fetched in the background.
-- A status line under the title shows *Updating prices…* (*Aggiornamento prezzi…*), then *Prices updated* (*Prezzi aggiornati*), or *No price for:* (*Nessun prezzo per:*) with the tickers that got none.
+- A status line under the title shows *Updating prices…* (*Aggiornamento prezzi…*), then *Prices updated* (*Prezzi aggiornati*), or *No price for:* (*Nessun prezzo per:*) with the tickers that got none. Tap that line to open *Prices not found* (*Prezzi non trovati*), which lists the tickers. Tap a ticker to open the dialog *Choose the Yahoo Finance symbol for [ticker]* (*Scegli il simbolo Yahoo Finance per [ticker]*). Its field starts with the ticker. Type a ticker, a name or an ISIN, then tap *Search* (*Cerca*). Each result shows its symbol, name and exchange. Tap the result you want: it is saved as the *Market symbol* (*Simbolo di mercato*) of the holding, and the prices are fetched again. Nothing is chosen for you.
 - Each price found is saved like a typed one, dated today, and the latest price counts. A typed price still works, and the next fetch replaces it.
 - Prices in other currencies are converted to euro with Yahoo's exchange rates. London prices, quoted in pence, are divided by 100 first.
-- Each stock page and coin page has the row *Market symbol* (*Simbolo di mercato*). Its default is the ticker for a stock and `COIN-EUR` for a coin. Tap the row to type another symbol; an empty field uses the default. The dialog *Market symbol of [ticker]* says "Default: [symbol]. Leave empty to use it." The symbols are stored in the app settings, not in the backup.
+- Each stock page and coin page has the row *Market symbol* (*Simbolo di mercato*). Its default is the ticker for a stock and `COIN-EUR` for a coin. Tap the row to type another symbol; an empty field uses the default. The dialog *Market symbol of [ticker]* says "Default: [symbol]. Leave empty to use it." The symbols are stored in the app settings, not in the backup. The *Market symbol* dialog has the button *Search Yahoo Finance* (*Cerca su Yahoo Finance*), with the same search. After you save a symbol there, the page fetches its price at once and shows *No price found for this symbol* (*Nessun prezzo trovato per questo simbolo*) when Yahoo has none.
+- The search text you type is sent to Yahoo Finance, like the ticker symbols.
 
 #grid(
   columns: (1fr, 1fr),
@@ -394,7 +395,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help* (*Aiuto*) has three rows. *Show the tour* (*Mostra la guida*) replays the first-run tour (see @tour). *User manual* (*Manuale d'uso*) and *App documentation* (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.4*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.5*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>
@@ -595,7 +596,7 @@ Importing again never touches what you entered by hand:
 = Privacy and data storage <privacy>
 
 - *Local storage.* Everything you enter or import is stored in a Room database named `accounting.db`, in the app's private storage. The database is at version 7: the step from 6 to 7 adds the monthly budget of each category, and keeps existing rows.
-- *Permissions.* The app declares four. Internet serves the update checks: a check asks GitHub for the latest release of the public releases repository and sends no personal data. The app checks when you tap *Check for updates*, and once a day when it starts only if *Check for updates automatically* is on. The weekly reminder makes no request. With *Market prices* on, the app also asks Yahoo Finance for prices, when you open the *Investments* tab or tap *Refresh prices*, never in the background: only the ticker symbols (or the market symbols you set) are sent. The app has no other network access. The PDF links in *Help* open in the browser, which fetches the files itself; the app sends nothing for them.
+- *Permissions.* The app declares four. Internet serves the update checks: a check asks GitHub for the latest release of the public releases repository and sends no personal data. The app checks when you tap *Check for updates*, and once a day when it starts only if *Check for updates automatically* is on. The weekly reminder makes no request. With *Market prices* on, the app also asks Yahoo Finance for prices, when you open the *Investments* tab or tap *Refresh prices*, never in the background: only the ticker symbols (or the market symbols you set) and the search text you type are sent. The app has no other network access. The PDF links in *Help* open in the browser, which fetches the files itself; the app sends nothing for them.
 - *Biometric permissions.* USE_BIOMETRIC and USE_FINGERPRINT come with *App lock* and let the app show the phone's unlock prompt. They are granted at install, and the app gets no fingerprint or face data, only whether the unlock succeeded.
 - *Boot permission.* RECEIVE_BOOT_COMPLETED lets the automatic backup schedule survive a restart. The app uses it only at startup to schedule the backup again, and it gives no data.
 - *Imports.* The workbook and rules file are read on the phone, and the app keeps the rows, trades and rules but no copy of either file.

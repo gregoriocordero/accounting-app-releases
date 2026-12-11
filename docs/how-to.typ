@@ -17,7 +17,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.4 for Android]
+  #text(size: 12pt)[Version 2.2.5 for Android]
   #v(1.2cm)
 ]
 
@@ -122,7 +122,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 + On *Summary* (*Riepilogo*), on *Trends* (*Andamento*, in the month view) and on *Activity* (*Movimenti*), swipe left or right anywhere on the page, to move to the previous or next period.
 + The arrows next to the month or year still work as before.
 
-*Result:* the tab or the period changes at once, and the title row shows the new month or year.
+*Result:* the tab or the period changes at once. The pages slide along with the swipe, and the title row shows the new month or year.
 
 == Update the app <howto-update>
 
@@ -515,7 +515,7 @@ Fetch the current prices of your holdings from the internet, instead of typing t
 + Read its note: "Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent." (*I prezzi arrivano da Yahoo Finance quando apri Investimenti o tocchi Aggiorna prezzi. Vengono inviati solo i simboli dei titoli.*)
 + Open *Investments*. The app fetches the prices. To fetch them again, tap the refresh icon at the top right, named *Refresh prices* (*Aggiorna prezzi*).
 
-Under the title, a line shows the status: *Updating prices…* (*Aggiornamento prezzi…*) while the app works, *Prices updated* (*Prezzi aggiornati*) when it is done, or "No price for:" (*Nessun prezzo per:*) followed by the tickers that had no price.
+Under the title, a line shows the status: *Updating prices…* (*Aggiornamento prezzi…*) while the app works, *Prices updated* (*Prezzi aggiornati*) when it is done, or "No price for:" (*Nessun prezzo per:*) followed by the tickers that had no price. Tap that line to fix the tickers that have no price (see *Fix a stock without a price*).
 
 #shot("investments_prices.png", [The *Investments* tab with *Market prices* on, and the refresh icon at the top right.])
 
@@ -554,7 +554,20 @@ Tell the app which symbol Yahoo Finance uses for a holding, so that its price ca
 
 #shot("stock_market_symbol.png", [The stock page with its *Market symbol* row.])
 
+The dialog also has the button *Search Yahoo Finance* (*Cerca su Yahoo Finance*), which searches the symbol as described in *Fix a stock without a price*. After you save a symbol, the page fetches its price at once and shows *No price found for this symbol* (*Nessun prezzo trovato per questo simbolo*) when Yahoo has none.
+
 *Result:* the row shows the symbol in use, and the next price fetch uses it. A typed price is not changed.
+
+== Fix a stock without a price <howto-fix-symbol>
+
+Find the Yahoo Finance symbol of a holding that has no price, and save it.
+
++ Open *Investments* (*Investimenti*) and tap the line "No price for:" (*Nessun prezzo per:*) under the title. The screen *Prices not found* (*Prezzi non trovati*) opens with the tickers that had no price.
++ Tap a ticker. The dialog "Choose the Yahoo Finance symbol for" the ticker opens, with the ticker in the field.
++ Change the text if you want. Type a ticker such as `AAA.DE`, a name or an ISIN, then tap *Search* (*Cerca*).
++ Read the results. Each one shows its symbol, its name and its exchange. Tap the one that matches your holding. The app saves it as the *Market symbol* (*Simbolo di mercato*) and fetches the prices again.
+
+*Result:* the holding has its symbol and its price, and the status line no longer lists it. Nothing is chosen for you: the app shows the results and you pick one. If no result fits, search again with the name or the ISIN. The text you type is sent to Yahoo Finance. If the search fails, "Search failed. Check the connection." (*Ricerca non riuscita. Controlla la connessione.*) appears.
 
 == Read the holdings <howto-holdings>
 

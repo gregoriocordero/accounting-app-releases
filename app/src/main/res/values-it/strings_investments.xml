@@ -105,7 +105,7 @@
     </plurals>
     <string name="settings_market_prices">Prezzi di mercato</string>
     <string name="settings_market_prices_supporting">Prezzi attuali dei tuoi titoli, da internet</string>
-    <string name="settings_market_prices_note">I prezzi arrivano da Yahoo Finance quando apri Investimenti o tocchi Aggiorna prezzi. Vengono inviati solo i simboli dei titoli.</string>
+    <string name="settings_market_prices_note">I prezzi arrivano da Yahoo Finance quando apri Investimenti o tocchi Aggiorna prezzi. Vengono inviati solo i simboli dei titoli e quello che scrivi per cercarne uno.</string>
     <string name="inv_refresh_prices">Aggiorna prezzi</string>
     <string name="inv_prices_updating">Aggiornamento prezzi…</string>
     <string name="inv_prices_updated">Prezzi aggiornati</string>
@@ -113,4 +113,14 @@
     <string name="inv_market_symbol">Simbolo di mercato</string>
     <string name="inv_market_symbol_title">Simbolo di mercato di %1$s</string>
     <string name="inv_market_symbol_default">Predefinito: %1$s. Lascia vuoto per usarlo.</string>
+    <string name="inv_symbol_no_price">Nessun prezzo trovato per questo simbolo</string>
+    <string name="inv_search_yahoo">Cerca su Yahoo Finance</string>
+    <string name="inv_search">Cerca</string>
+    <string name="inv_search_symbol_title">Scegli il simbolo Yahoo Finance per %1$s</string>
+    <string name="inv_search_symbol_label">Ticker, nome o ISIN</string>
+    <string name="inv_search_loading">Ricerca in corso…</string>
+    <string name="inv_search_failed">Ricerca non riuscita. Controlla la connessione.</string>
+    <string name="inv_search_nothing">Nessun risultato. Prova con il nome o l\'ISIN.</string>
+    <string name="inv_prices_not_found">Prezzi non trovati</string>
+    <string name="inv_prices_not_found_help">Tocca un ticker per cercarne il simbolo Yahoo Finance.</string>
 </resources>

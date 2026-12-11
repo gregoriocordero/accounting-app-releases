@@ -3,6 +3,7 @@ package app.accounting.ui
 import app.accounting.ui.components.tapHaptics
 import android.content.res.Resources
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,10 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -37,17 +40,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.accounting.R
 import app.accounting.data.AccountingRepository
 import app.accounting.data.isGift
 import app.accounting.market.MarketSymbols
+import app.accounting.market.SymbolMatch
+import app.accounting.market.searchSymbols
 import app.accounting.market.defaultSymbol
 import app.accounting.market.fetchEurCents
 import app.accounting.market.normalizeMarketSymbol
@@ -71,6 +80,7 @@ import app.accounting.ui.components.TopBarBack
 import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
 import android.content.Context
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -182,6 +192,8 @@ fun InvestmentsScreen(
     fetchOnEntry: Boolean = false,
     onEntryFetch: () -> Unit = {},
     fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
+    // Yahoo symbol search for the tickers without a price (query, crypto) to matches; null when it fails.
+    search: suspend (String, Boolean) -> List<SymbolMatch>? = { query, crypto -> searchSymbols(query, crypto) },
 ) {
     // Null until loaded: figures and the empty text wait for their flows. The other flows only fill lists.
     val holdingsOrNull by remember(repository) { repository.observeHoldings() }.collectAsState(initial = null)
@@ -227,6 +239,8 @@ fun InvestmentsScreen(
     val scope = rememberCoroutineScope()
     var priceStatus by remember { mutableStateOf<PriceStatus?>(null) }
     var fetching by remember { mutableStateOf(false) }
+    var missingOpen by remember { mutableStateOf(false) }
+    var searchFor by remember { mutableStateOf<Pair<String, AssetClass>?>(null) }
     // One fetch at a time: the refresh button is disabled while it runs.
     val refreshPrices = {
         if (!fetching) {
@@ -235,7 +249,7 @@ fun InvestmentsScreen(
             scope.launch {
                 try {
                     val missing = updateMarketPrices(repository, context, fetchPrices)
-                    priceStatus = if (missing.isEmpty()) PriceStatus.Updated else PriceStatus.Missing(missing.joinToString(", "))
+                    priceStatus = if (missing.isEmpty()) PriceStatus.Updated else PriceStatus.Missing(missing)
                 } finally {
                     fetching = false
                 }
@@ -290,11 +304,37 @@ fun InvestmentsScreen(
                     text = when (status) {
                         PriceStatus.Updating -> stringResource(R.string.inv_prices_updating)
                         PriceStatus.Updated -> stringResource(R.string.inv_prices_updated)
-                        is PriceStatus.Missing -> stringResource(R.string.inv_prices_missing, status.tickers)
+                        is PriceStatus.Missing -> stringResource(R.string.inv_prices_missing, status.items.joinToString(", ") { it.first })
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors().textSecondary,
-                    modifier = Modifier.screenPadding().padding(top = 4.dp),
+                    modifier = Modifier.screenPadding().padding(top = 4.dp)
+                        .clickable(enabled = status is PriceStatus.Missing, role = Role.Button) { missingOpen = true },
+                )
+            }
+            val missing = (priceStatus as? PriceStatus.Missing)?.items.orEmpty()
+            if (missingOpen && missing.isNotEmpty()) {
+                MissingPricesDialog(
+                    items = missing,
+                    onPick = { item ->
+                        missingOpen = false
+                        searchFor = item
+                    },
+                    onDismiss = { missingOpen = false },
+                )
+            }
+            searchFor?.let { (ticker, asset) ->
+                SymbolSearchDialog(
+                    ticker = ticker,
+                    asset = asset,
+                    initialQuery = ticker,
+                    search = search,
+                    onPick = { match ->
+                        MarketSymbols.set(context, ticker, normalizeMarketSymbol(match.symbol))
+                        searchFor = null
+                        refreshPrices()
+                    },
+                    onDismiss = { searchFor = null },
                 )
             }
             Column(Modifier.weight(1f).verticalScroll(scroll)) {
@@ -431,6 +471,8 @@ fun StockTradesScreen(
     onOpenTrade: (Long) -> Unit,
     onAddTrade: (() -> Unit)? = null,
     marketPricesOn: Boolean = false,
+    search: suspend (String, Boolean) -> List<SymbolMatch>? = { query, crypto -> searchSymbols(query, crypto) },
+    fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
 ) {
     val t = appColors()
     val scope = rememberCoroutineScope()
@@ -452,6 +494,20 @@ fun StockTradesScreen(
     var priceTarget by remember { mutableStateOf<Holding?>(null) }
     var symbol by remember(ticker, asset) { mutableStateOf(MarketSymbols.symbolFor(context, ticker, asset)) }
     var symbolDialog by remember(ticker) { mutableStateOf(false) }
+    var symbolSearch by remember(ticker) { mutableStateOf(false) }
+    // A saved symbol is priced at once; a newer save cancels the check still running.
+    var symbolJob by remember(ticker) { mutableStateOf<Job?>(null) }
+    var symbolFetching by remember(ticker) { mutableStateOf(false) }
+    var symbolNotFound by remember(ticker) { mutableStateOf(false) }
+    val checkSymbol = { saved: String ->
+        symbolJob?.cancel()
+        symbolNotFound = false
+        symbolFetching = true
+        symbolJob = scope.launch {
+            symbolNotFound = !refreshOnePrice(repository, ticker, saved, fetchPrices)
+            symbolFetching = false
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(t.background)) {
         TopBarBack(title = ticker, onBack = onBack)
@@ -489,7 +545,17 @@ fun StockTradesScreen(
             }
         }
         if (marketPricesOn) {
-            ValueRow(label = stringResource(R.string.inv_market_symbol), value = symbol, onClick = { symbolDialog = true }, chevron = true)
+            ValueRow(
+                label = stringResource(R.string.inv_market_symbol),
+                value = symbol,
+                supporting = when {
+                    symbolFetching -> stringResource(R.string.inv_prices_updating)
+                    symbolNotFound -> stringResource(R.string.inv_symbol_no_price)
+                    else -> null
+                },
+                onClick = { symbolDialog = true },
+                chevron = true,
+            )
         }
         if (holding != null && (holding.quantity <= 0.0 || holding.realizedGainCents != 0L)) {
             ValueRow(
@@ -542,8 +608,26 @@ fun StockTradesScreen(
             onSave = { typed ->
                 MarketSymbols.set(context, ticker, normalizeMarketSymbol(typed))
                 symbol = MarketSymbols.symbolFor(context, ticker, asset)
+                checkSymbol(symbol)
                 symbolDialog = false
             },
+            onSearch = { symbolSearch = true },
+        )
+    }
+    if (symbolSearch) {
+        SymbolSearchDialog(
+            ticker = ticker,
+            asset = asset,
+            initialQuery = ticker,
+            search = search,
+            onPick = { match ->
+                MarketSymbols.set(context, ticker, normalizeMarketSymbol(match.symbol))
+                symbol = MarketSymbols.symbolFor(context, ticker, asset)
+                checkSymbol(symbol)
+                symbolSearch = false
+                symbolDialog = false
+            },
+            onDismiss = { symbolSearch = false },
         )
     }
 
@@ -698,11 +782,11 @@ private fun realizedSupporting(h: Holding): AnnotatedString {
     return joinColoredParts(parts)
 }
 
-/** Status line of the market prices fetch. [Missing] carries the tickers that got no price, joined with ", ". */
+/** Status line of the market prices fetch. [Missing] carries the (ticker, asset) pairs that got no price. */
 private sealed interface PriceStatus {
     data object Updating : PriceStatus
     data object Updated : PriceStatus
-    data class Missing(val tickers: String) : PriceStatus
+    data class Missing(val items: List<Pair<String, AssetClass>>) : PriceStatus
 }
 
 /**
@@ -713,19 +797,31 @@ suspend fun updateMarketPrices(
     repository: AccountingRepository,
     context: Context,
     fetch: suspend (Collection<String>) -> Map<String, Long?>,
-): List<String> {
+): List<Pair<String, AssetClass>> {
     val open = repository.observeHoldings().first().filter { it.quantity > 0.0 }.map { it.ticker to AssetClass.STOCK } +
         repository.observeHoldings(AssetClass.CRYPTO).first().filter { it.quantity > 0.0 }.map { it.ticker to AssetClass.CRYPTO }
-    val tickersBySymbol = open.groupBy({ (ticker, asset) -> MarketSymbols.symbolFor(context, ticker, asset) }, { it.first })
-    val prices = if (tickersBySymbol.isEmpty()) emptyMap() else fetch(tickersBySymbol.keys)
-    val missing = LinkedHashSet<String>()
-    tickersBySymbol.forEach { (symbol, tickers) ->
+    val bySymbol = open.groupBy { (ticker, asset) -> MarketSymbols.symbolFor(context, ticker, asset) }
+    val prices = if (bySymbol.isEmpty()) emptyMap() else fetch(bySymbol.keys)
+    val missing = LinkedHashSet<Pair<String, AssetClass>>()
+    bySymbol.forEach { (symbol, holdings) ->
         val cents = prices[symbol]
-        tickers.forEach { ticker ->
-            if (cents == null) missing += ticker else repository.setPrice(ticker, cents, LocalDate.now())
+        holdings.forEach { (ticker, asset) ->
+            if (cents == null) missing += ticker to asset else repository.setPrice(ticker, cents, LocalDate.now())
         }
     }
     return missing.toList()
+}
+
+/** Fetches the price of one saved [symbol] and stores it for [ticker], dated today. False when no price is found. */
+suspend fun refreshOnePrice(
+    repository: AccountingRepository,
+    ticker: String,
+    symbol: String,
+    fetch: suspend (Collection<String>) -> Map<String, Long?>,
+): Boolean {
+    val cents = fetch(listOf(symbol))[symbol] ?: return false
+    repository.setPrice(ticker, cents, LocalDate.now())
+    return true
 }
 
 @Composable
@@ -735,6 +831,7 @@ private fun MarketSymbolDialog(
     initial: String,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
+    onSearch: () -> Unit,
 ) {
     var text by remember(ticker) { mutableStateOf(initial) }
     AlertDialog(
@@ -750,9 +847,129 @@ private fun MarketSymbolDialog(
                     color = appColors().textSecondary,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                TextButton(onClick = onSearch) { Text(stringResource(R.string.inv_search_yahoo)) }
             }
         },
         confirmButton = { TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.inv_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.inv_cancel)) } },
+    )
+}
+
+/** The tickers without a price: a tap on one opens [SymbolSearchDialog] for it. */
+@Composable
+private fun MissingPricesDialog(items: List<Pair<String, AssetClass>>, onPick: (Pair<String, AssetClass>) -> Unit, onDismiss: () -> Unit) {
+    val t = appColors()
+    AlertDialog(
+        modifier = Modifier.tapHaptics(),
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.inv_prices_not_found)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.inv_prices_not_found_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = t.textSecondary,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                items.forEach { item ->
+                    Text(
+                        item.first,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = t.textPrimary,
+                        modifier = Modifier.fillMaxWidth().testTag("missing-price").clickable(role = Role.Button) { onPick(item) }.padding(vertical = 12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.inv_cancel)) } },
+    )
+}
+
+private sealed interface SearchState {
+    data object Idle : SearchState
+    data object Loading : SearchState
+    data class Done(val matches: List<SymbolMatch>) : SearchState
+    data object Failed : SearchState
+}
+
+/**
+ * Searches Yahoo Finance for [initialQuery] (a ticker, name or ISIN) and lists the hits; a tap on one calls [onPick].
+ * Nothing is chosen automatically. [search] takes (query, crypto) and returns null when the search fails.
+ */
+@Composable
+fun SymbolSearchDialog(
+    ticker: String,
+    asset: AssetClass,
+    initialQuery: String,
+    search: suspend (String, Boolean) -> List<SymbolMatch>?,
+    onPick: (SymbolMatch) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val t = appColors()
+    val scope = rememberCoroutineScope()
+    var query by remember(ticker) { mutableStateOf(initialQuery) }
+    var state by remember(ticker) { mutableStateOf<SearchState>(SearchState.Idle) }
+    val runSearch = {
+        if (query.isNotBlank() && state != SearchState.Loading) {
+            state = SearchState.Loading
+            scope.launch {
+                val found = search(query.trim(), asset == AssetClass.CRYPTO)
+                state = found?.let { SearchState.Done(it) } ?: SearchState.Failed
+            }
+        }
+    }
+    AlertDialog(
+        modifier = Modifier.tapHaptics(),
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.inv_search_symbol_title, ticker)) },
+        text = {
+            Column {
+                FormField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = stringResource(R.string.inv_search_symbol_label),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { runSearch() }),
+                )
+                when (val current = state) {
+                    SearchState.Idle -> Unit
+                    SearchState.Loading -> Text(
+                        stringResource(R.string.inv_search_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = t.textSecondary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    SearchState.Failed -> Text(
+                        stringResource(R.string.inv_search_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    is SearchState.Done -> if (current.matches.isEmpty()) {
+                        Text(
+                            stringResource(R.string.inv_search_nothing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = t.textSecondary,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    } else {
+                        Column(Modifier.padding(top = 8.dp).heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                            current.matches.forEach { match ->
+                                Text(
+                                    listOf(match.symbol, match.name, match.exchange).filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = t.textPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth().testTag("symbol-search-result").clickable(role = Role.Button) { onPick(match) }.padding(vertical = 12.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = runSearch, enabled = query.isNotBlank() && state != SearchState.Loading) { Text(stringResource(R.string.inv_search)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.inv_cancel)) } },
     )
 }

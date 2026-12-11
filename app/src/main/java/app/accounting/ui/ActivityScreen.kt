@@ -11,6 +11,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +45,7 @@ import app.accounting.ui.components.EmptyState
 import app.accounting.ui.components.FormField
 import app.accounting.ui.components.ScreenTitle
 import app.accounting.ui.components.horizontalSwipe
+import app.accounting.ui.components.slideTransform
 import app.accounting.ui.components.SearchIcon
 import app.accounting.ui.components.SectionHeader
 import app.accounting.ui.components.Segmented
@@ -133,6 +138,26 @@ fun ActivityScreen(
     repository: AccountingRepository,
     onOpen: (Long) -> Unit,
     state: ActivityState = rememberSaveable(saver = ActivityState.Saver) { ActivityState() },
+) {
+    // A change of month slides the page; the page on its way out keeps the month it showed. Search is open: no month change, no slide.
+    AnimatedContent(
+        targetState = state.month,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            if (state.searchOpen) EnterTransition.None togetherWith ExitTransition.None
+            else slideTransform(targetState > initialState)
+        },
+    ) { month ->
+        val shown = remember(month) { ActivityState(month, state.filterIndex, state.query, state.searchOpen) }
+        ActivityPage(repository, onOpen, if (month == state.month) state else shown)
+    }
+}
+
+@Composable
+private fun ActivityPage(
+    repository: AccountingRepository,
+    onOpen: (Long) -> Unit,
+    state: ActivityState,
 ) {
     val t = appColors()
     val month = state.month

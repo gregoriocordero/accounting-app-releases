@@ -10,6 +10,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -61,7 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.accounting.R
 import app.accounting.data.AccountingRepository
+import app.accounting.market.SymbolMatch
 import app.accounting.market.fetchEurCents
+import app.accounting.market.searchSymbols
 import app.accounting.model.AssetClass
 import app.accounting.model.CategoryKind
 import app.accounting.model.OtherInvestmentKind
@@ -76,6 +80,7 @@ import app.accounting.ui.components.ListIcon
 import app.accounting.ui.components.LocalTapHaptics
 import app.accounting.ui.components.commonLabelSize
 import app.accounting.ui.components.horizontalSwipe
+import app.accounting.ui.components.slideTransform
 import app.accounting.ui.components.tapHaptics
 import app.accounting.ui.components.PieChartIcon
 import kotlinx.coroutines.Dispatchers
@@ -162,6 +167,7 @@ internal object BudgetsSetting {
 fun AppShell(
     repository: AccountingRepository,
     fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
+    search: suspend (String, Boolean) -> List<SymbolMatch>? = { query, crypto -> searchSymbols(query, crypto) },
     checkUpdates: suspend (Context) -> Outcome = { UpdateChecker.check(it) },
 ) {
     val context = LocalContext.current
@@ -203,7 +209,7 @@ fun AppShell(
             CompositionLocalProvider(LocalTapHaptics provides buttonHapticsOn) {
                 // The modifier reads LocalTapHaptics where it is applied, so it sits inside the provider.
                 Box(Modifier.fillMaxSize().tapHaptics()) {
-                    AppContent(repository, buttonHapticsOn, onButtonHaptics, appLockOn, onAppLock, fetchPrices, checkUpdates)
+                    AppContent(repository, buttonHapticsOn, onButtonHaptics, appLockOn, onAppLock, fetchPrices, search, checkUpdates)
                 }
             }
         }
@@ -218,6 +224,7 @@ private fun AppContent(
     appLockOn: Boolean,
     onAppLock: (Boolean) -> Unit,
     fetchPrices: suspend (Collection<String>) -> Map<String, Long?>,
+    search: suspend (String, Boolean) -> List<SymbolMatch>?,
     checkUpdates: suspend (Context) -> Outcome,
 ) {
     LaunchedEffect(Unit) { repository.ensureDefaultCategories() }
@@ -510,6 +517,8 @@ private fun AppContent(
                     ticker = stockTicker,
                     asset = stockAsset,
                     marketPricesOn = marketPricesOn,
+                    search = search,
+                    fetchPrices = fetchPrices,
                     onBack = close,
                     // Save or Back in the trade screen returns to this list.
                     onOpenTrade = { id -> openTrade(id, Opened.STOCK_TRADES, stockAsset, "") },
@@ -643,65 +652,73 @@ private fun AppContent(
         bottomBar = { BottomTabs(tabs, allowed = allowedTabs, selected = tab, onSelect = onSelectTab, onStep = stepTab) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().testTag("tab-content")) {
-                when (tab) {
-                    Tab.HOME -> HomeScreen(
-                        repository,
-                        onAddExpense = { openTransaction(null, TxKind.EXPENSE) },
-                        onAddEarning = { if (!homeLocked) openTransaction(null, TxKind.INCOME) },
-                        onAddTransfer = { if (!homeLocked) openAccountTransfer(null, Opened.NONE) },
-                        onAddTrade = { if (!homeLocked) openTrade(null, Opened.NONE, AssetClass.STOCK, "") },
-                        showInvestments = investmentsOn,
-                        onOpenInvestments = {
-                            if (!homeLocked) {
-                                if (tab != Tab.INVESTMENTS) investmentsEntries++
-                                tab = Tab.INVESTMENTS
-                            }
-                        },
-                        onOpenSettings = { if (!homeLocked) opened = Opened.SETTINGS },
-                        onOpenMovements = { target -> if (!homeLocked) openMovements(target) },
-                    )
-                    Tab.SUMMARY -> SummaryScreen(
-                        repository,
-                        summaryPeriod,
-                        earned = summaryEarned,
-                        onEarned = { summaryEarned = it },
-                        onOpenEntries = openEntries,
-                        onOpenMovements = openMovements,
-                        budgetsOn = budgetsOn,
-                    )
-                    Tab.TRENDS -> TrendsScreen(repository, trendsState, onOpenMovements = openMovements, onOpenCategoryEntries = openTrendsEntries)
-                    Tab.ACTIVITY -> ActivityScreen(repository, onOpen = { id -> openActivityRow(id, Opened.NONE) }, state = activityState)
-                    Tab.INVESTMENTS -> InvestmentsScreen(
-                        repository,
-                        marketPricesOn = marketPricesOn,
-                        fetchOnEntry = marketPricesOn && investmentsFetchedEntry != investmentsEntries,
-                        onEntryFetch = { investmentsFetchedEntry = investmentsEntries },
-                        fetchPrices = fetchPrices,
-                        // The new trade starts with the asset of the sub-tab: Crypto on the Crypto sub-tab.
-                        onAddTrade = {
-                            val asset = if (investmentsSection == InvestmentsSection.CRYPTO) AssetClass.CRYPTO else AssetClass.STOCK
-                            openTrade(null, Opened.NONE, asset, "")
-                        },
-                        section = investmentsSection,
-                        onSection = { investmentsSection = it },
-                        onOpenTrade = { id -> openTrade(id, Opened.NONE, AssetClass.STOCK, "") },
-                        onOpenStock = { ticker ->
-                            stockTicker = ticker
-                            stockAsset = AssetClass.STOCK
-                            opened = Opened.STOCK_TRADES
-                        },
-                        onOpenCoin = { coin ->
-                            stockTicker = coin
-                            stockAsset = AssetClass.CRYPTO
-                            opened = Opened.STOCK_TRADES
-                        },
-                        onOpenOther = { kind ->
-                            otherKindIndex = kind.ordinal
-                            opened = Opened.OTHER_INVESTMENTS
-                        },
-                        onOpenCryptoCash = { opened = Opened.CRYPTO_CASH },
-                    )
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("tab-content")) {
+                // Every tab change slides the page, by swipe or tap; the page leaving keeps its own tab (shownTab).
+                AnimatedContent(
+                    targetState = tab,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = { slideTransform(tabs.indexOf(targetState) > tabs.indexOf(initialState)) },
+                ) { shownTab ->
+                    when (shownTab) {
+                        Tab.HOME -> HomeScreen(
+                            repository,
+                            onAddExpense = { openTransaction(null, TxKind.EXPENSE) },
+                            onAddEarning = { if (!homeLocked) openTransaction(null, TxKind.INCOME) },
+                            onAddTransfer = { if (!homeLocked) openAccountTransfer(null, Opened.NONE) },
+                            onAddTrade = { if (!homeLocked) openTrade(null, Opened.NONE, AssetClass.STOCK, "") },
+                            showInvestments = investmentsOn,
+                            onOpenInvestments = {
+                                if (!homeLocked) {
+                                    if (shownTab != Tab.INVESTMENTS) investmentsEntries++
+                                    tab = Tab.INVESTMENTS
+                                }
+                            },
+                            onOpenSettings = { if (!homeLocked) opened = Opened.SETTINGS },
+                            onOpenMovements = { target -> if (!homeLocked) openMovements(target) },
+                        )
+                        Tab.SUMMARY -> SummaryScreen(
+                            repository,
+                            summaryPeriod,
+                            earned = summaryEarned,
+                            onEarned = { summaryEarned = it },
+                            onOpenEntries = openEntries,
+                            onOpenMovements = openMovements,
+                            budgetsOn = budgetsOn,
+                        )
+                        Tab.TRENDS -> TrendsScreen(repository, trendsState, onOpenMovements = openMovements, onOpenCategoryEntries = openTrendsEntries)
+                        Tab.ACTIVITY -> ActivityScreen(repository, onOpen = { id -> openActivityRow(id, Opened.NONE) }, state = activityState)
+                        Tab.INVESTMENTS -> InvestmentsScreen(
+                            repository,
+                            marketPricesOn = marketPricesOn,
+                            fetchOnEntry = marketPricesOn && investmentsFetchedEntry != investmentsEntries,
+                            onEntryFetch = { investmentsFetchedEntry = investmentsEntries },
+                            fetchPrices = fetchPrices,
+                            search = search,
+                            // The new trade starts with the asset of the sub-tab: Crypto on the Crypto sub-tab.
+                            onAddTrade = {
+                                val asset = if (investmentsSection == InvestmentsSection.CRYPTO) AssetClass.CRYPTO else AssetClass.STOCK
+                                openTrade(null, Opened.NONE, asset, "")
+                            },
+                            section = investmentsSection,
+                            onSection = { investmentsSection = it },
+                            onOpenTrade = { id -> openTrade(id, Opened.NONE, AssetClass.STOCK, "") },
+                            onOpenStock = { ticker ->
+                                stockTicker = ticker
+                                stockAsset = AssetClass.STOCK
+                                opened = Opened.STOCK_TRADES
+                            },
+                            onOpenCoin = { coin ->
+                                stockTicker = coin
+                                stockAsset = AssetClass.CRYPTO
+                                opened = Opened.STOCK_TRADES
+                            },
+                            onOpenOther = { kind ->
+                                otherKindIndex = kind.ordinal
+                                opened = Opened.OTHER_INVESTMENTS
+                            },
+                            onOpenCryptoCash = { opened = Opened.CRYPTO_CASH },
+                        )
+                    }
                 }
                 // Steps after Add expense: the content is shown but takes no touch (the hint and the bottom bar stay outside).
                 if (tourLocked && !homeLocked) {

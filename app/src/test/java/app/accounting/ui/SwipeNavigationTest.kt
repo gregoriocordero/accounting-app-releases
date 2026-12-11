@@ -2,6 +2,7 @@ package app.accounting.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -105,6 +106,10 @@ class SwipeNavigationTest {
             swipe(from, to)
         }
         composeRule.waitForIdle()
+    }
+
+    private fun assertPresent(text: String) {
+        assertTrue("$text is not shown", composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty())
     }
 
     private fun assertAbsent(text: String) {
@@ -239,6 +244,42 @@ class SwipeNavigationTest {
         composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
         assertAbsent(next)
         assertSelected(R.string.activity_title)
+    }
+
+    @Test
+    fun tabSwipeShowsBothTabsWhileSlidingAndOnlyTheNewOneAfter() {
+        awaitHome()
+        composeRule.mainClock.autoAdvance = false
+        swipeBar(left = true)
+        composeRule.mainClock.advanceTimeBy(100)
+        assertPresent(str(R.string.home_total))
+        assertPresent(str(R.string.spent_label))
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(str(R.string.home_total)).assertCountEquals(0)
+        assertPresent(str(R.string.spent_label))
+        assertSelected(R.string.summary_title)
+    }
+
+    @Test
+    fun monthSwipeOnSummarySlidesBothPagesThenOnlyTheNewOne() {
+        awaitHome()
+        composeRule.onNode(hasText(str(R.string.summary_title)) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        val now = YearMonth.now()
+        val current = monthShortLabel(now)
+        val previous = monthShortLabel(now.minusMonths(1))
+        composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
+        composeRule.mainClock.autoAdvance = false
+        swipePage(left = false)
+        composeRule.mainClock.advanceTimeBy(100)
+        assertPresent(current)
+        assertPresent(previous)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertAbsent(current)
+        assertPresent(previous)
+        assertSelected(R.string.summary_title)
     }
 
     @Test

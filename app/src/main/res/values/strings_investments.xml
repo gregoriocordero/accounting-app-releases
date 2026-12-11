@@ -105,7 +105,7 @@
     </plurals>
     <string name="settings_market_prices">Market prices</string>
     <string name="settings_market_prices_supporting">Current prices for your holdings, from the internet</string>
-    <string name="settings_market_prices_note">Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent.</string>
+    <string name="settings_market_prices_note">Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent, and what you type to search for a symbol.</string>
     <string name="inv_refresh_prices">Refresh prices</string>
     <string name="inv_prices_updating">Updating prices…</string>
     <string name="inv_prices_updated">Prices updated</string>
@@ -113,4 +113,14 @@
     <string name="inv_market_symbol">Market symbol</string>
     <string name="inv_market_symbol_title">Market symbol of %1$s</string>
     <string name="inv_market_symbol_default">Default: %1$s. Leave empty to use it.</string>
+    <string name="inv_symbol_no_price">No price found for this symbol</string>
+    <string name="inv_search_yahoo">Search Yahoo Finance</string>
+    <string name="inv_search">Search</string>
+    <string name="inv_search_symbol_title">Choose the Yahoo Finance symbol for %1$s</string>
+    <string name="inv_search_symbol_label">Ticker, name or ISIN</string>
+    <string name="inv_search_loading">Searching…</string>
+    <string name="inv_search_failed">Search failed. Check the connection.</string>
+    <string name="inv_search_nothing">Nothing found. Try the name or the ISIN.</string>
+    <string name="inv_prices_not_found">Prices not found</string>
+    <string name="inv_prices_not_found_help">Tap a ticker to search its Yahoo Finance symbol.</string>
 </resources>

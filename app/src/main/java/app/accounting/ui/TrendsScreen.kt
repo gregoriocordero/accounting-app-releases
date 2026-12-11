@@ -21,6 +21,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,6 +60,7 @@ import app.accounting.ui.components.tapHaptics
 import app.accounting.ui.components.Segmented
 import app.accounting.ui.components.screenPadding
 import app.accounting.ui.components.horizontalSwipe
+import app.accounting.ui.components.slideTransform
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -127,13 +129,31 @@ private data class ChartTag(
     val category: CategoryEntity? = null,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrendsScreen(
     repository: AccountingRepository,
     state: TrendsState = rememberSaveable(saver = TrendsState.Saver) { TrendsState() },
     onOpenMovements: (MovementsTarget) -> Unit = {},
     onOpenCategoryEntries: (CategoryEntriesTarget, BreakdownPeriod) -> Unit = { _, _ -> },
+) {
+    // A change of year slides the page; the page on its way out keeps the year it showed. The yearly view has no year to change.
+    AnimatedContent(
+        targetState = state.year,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = { slideTransform(targetState > initialState) },
+    ) { year ->
+        val shown = remember(year) { TrendsState(state.yearly, state.store, state.cards, year, state.categoryId) }
+        TrendsPage(repository, if (year == state.year) state else shown, onOpenMovements, onOpenCategoryEntries)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrendsPage(
+    repository: AccountingRepository,
+    state: TrendsState,
+    onOpenMovements: (MovementsTarget) -> Unit,
+    onOpenCategoryEntries: (CategoryEntriesTarget, BreakdownPeriod) -> Unit,
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }

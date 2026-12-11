@@ -76,6 +76,42 @@ suspend fun fetchEurCents(symbols: Collection<String>, get: suspend (String) -> 
     return result
 }
 
+/** One Yahoo search hit: the symbol to save, its name, exchange (display name) and quote type. */
+data class SymbolMatch(val symbol: String, val name: String, val exchange: String, val type: String)
+
+/** Hits of a search response: quotes of the right type with a symbol, at most 10. Null when the body is not a search result. */
+private fun parseMatches(json: String, crypto: Boolean): List<SymbolMatch>? {
+    return try {
+        val quotes = JSONObject(json).getJSONArray("quotes")
+        val types = if (crypto) setOf("CRYPTOCURRENCY") else setOf("EQUITY", "ETF", "MUTUALFUND")
+        val out = mutableListOf<SymbolMatch>()
+        for (i in 0 until quotes.length()) {
+            val q = quotes.getJSONObject(i)
+            val symbol = q.optString("symbol")
+            val type = q.optString("quoteType")
+            if (symbol.isEmpty() || type !in types) continue
+            val name = q.optString("longname").ifEmpty { q.optString("shortname") }
+            out += SymbolMatch(symbol, name, q.optString("exchDisp"), type)
+            if (out.size == 10) break
+        }
+        out
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/**
+ * Yahoo symbols matching [query] (a ticker, a name or an ISIN): null when the search fails, empty when nothing matches.
+ * Stocks and ETFs when [crypto] is false, coins when true. [get] is the same GET as the chart requests.
+ */
+suspend fun searchSymbols(query: String, crypto: Boolean, get: suspend (String) -> String? = ::httpGet): List<SymbolMatch>? {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) return emptyList()
+    val encoded = URLEncoder.encode(trimmed, "UTF-8").replace("+", "%20")
+    val body = get("https://query1.finance.yahoo.com/v1/finance/search?q=$encoded&quotesCount=10&newsCount=0") ?: return null
+    return parseMatches(body, crypto)
+}
+
 /** GET of [url] on Dispatchers.IO: the body on HTTP 200, otherwise null. */
 suspend fun httpGet(url: String): String? = withContext(Dispatchers.IO) {
     try {

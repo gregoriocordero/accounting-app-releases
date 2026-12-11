@@ -1,5 +1,12 @@
 package app.accounting.ui.components
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -33,3 +40,19 @@ fun Modifier.horizontalSwipe(onSwipeLeft: () -> Unit, onSwipeRight: () -> Unit):
         )
     }
 }
+
+/** Length of the slide between two pages (tabs and periods). */
+private const val SLIDE_MILLIS = 280
+
+/**
+ * Slide between two pages: [forward] brings the new page in from the right and sends the old one out to the left;
+ * backwards is the mirror. A light fade goes with the move.
+ */
+fun slideTransform(forward: Boolean): ContentTransform {
+    val sign = if (forward) 1 else -1
+    return (slideInHorizontally(tween(SLIDE_MILLIS)) { it * sign } + fadeIn(tween(SLIDE_MILLIS))) togetherWith
+        (slideOutHorizontally(tween(SLIDE_MILLIS)) { -it * sign } + fadeOut(tween(SLIDE_MILLIS)))
+}
+
+/** A plain fade, for a change of view that is not a step through pages (month to year). */
+fun fadeTransform(): ContentTransform = fadeIn(tween(SLIDE_MILLIS)) togetherWith fadeOut(tween(SLIDE_MILLIS))
