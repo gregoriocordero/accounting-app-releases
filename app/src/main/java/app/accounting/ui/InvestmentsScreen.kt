@@ -49,7 +49,6 @@ import app.accounting.model.AssetClass
 import app.accounting.model.Holding
 import app.accounting.model.OtherInvestmentKind
 import app.accounting.model.TradeSide
-import app.accounting.model.averagePriceCents
 import app.accounting.model.otherInvestmentKind
 import app.accounting.model.normalizeTicker
 import app.accounting.model.otherInvestmentTotals
@@ -456,7 +455,7 @@ fun StockTradesScreen(
                 modifier = Modifier.screenPadding(),
             )
             // No typed or market price: show the average purchase price instead of "Not set".
-            val averageCents = if (holding.priceCents == null) averagePriceCents(holding.costCents, holding.quantity) else null
+            val averageCents = if (holding.priceCents == null) perSharePriceCents(holding.costCents, holding.quantity)?.takeIf { it > 0L } else null
             ValueRow(
                 label = priceLabel,
                 value = holding.priceCents?.let { formatCents(it) }
@@ -465,6 +464,13 @@ fun StockTradesScreen(
                 onClick = { priceTarget = holding },
                 chevron = true,
             )
+            holding.unrealizedGainCents?.let { gain ->
+                ValueRow(
+                    label = stringResource(R.string.inv_unrealized_gain),
+                    supporting = gainPercent(gain, holding.costCents)?.let { formatPercent(it) },
+                    value = formatSignedCents(gain),
+                )
+            }
         }
         if (marketPricesOn) {
             ValueRow(label = stringResource(R.string.inv_market_symbol), value = symbol, onClick = { symbolDialog = true }, chevron = true)
@@ -623,6 +629,7 @@ private fun PortfolioStats(summary: PortfolioSummary, showInvested: Boolean) {
 private fun holdingListSupporting(h: Holding, base: Int): String {
     val parts = mutableListOf(stringResource(base, formatQuantity(h.quantity)))
     h.unrealizedGainCents?.let { gain ->
+        parts += formatSignedCents(gain)
         gainPercent(gain, h.costCents)?.let { parts += formatPercent(it) }
     }
     return parts.joinToString(" · ")

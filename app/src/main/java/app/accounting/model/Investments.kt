@@ -153,16 +153,6 @@ fun computeHoldings(trades: List<Trade>, pricesCents: Map<String, Long>): List<H
     }
 }
 
-/**
- * Average purchase price per share or coin of an open position: its remaining cost ÷ remaining quantity, to whole cents (HALF_UP).
- * Null when nothing is held or the average rounds to 0 cents. Only the stock page's price row uses it, when no price is set.
- */
-fun averagePriceCents(costCents: Long, quantity: Double): Long? {
-    if (quantity <= 0.0) return null
-    val average = BigDecimal.valueOf(costCents).divide(BigDecimal.valueOf(quantity), 0, RoundingMode.HALF_UP).longValueExact()
-    return average.takeIf { it > 0L }
-}
-
 /** Realized gain of every SELL in [trades] (average cost, see [computeHoldings]), in date order. */
 fun saleGains(trades: List<Trade>): List<SaleGain> =
     trades.groupBy { normalizeTicker(it.ticker) }.values.flatMap { group ->

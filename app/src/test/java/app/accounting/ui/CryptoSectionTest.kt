@@ -179,6 +179,9 @@ class CryptoSectionTest {
         composeRule.onAllNodesWithText(formatSignedCents(10_000) + " · " + formatPercent(percent)).onFirst().assertIsDisplayed()
         composeRule.onAllNodesWithText(str(R.string.inv_realized_label)).onFirst().assertIsDisplayed()
         composeRule.onAllNodesWithText(formatSignedCents(6_000)).onFirst().assertIsDisplayed()
+        // Coin list row: 0.05 coins at 2600000 is 130000 against cost 120000: +10000, +8.3%.
+        composeRule.onNodeWithText(str(R.string.inv_coins_short, formatQuantity(0.05)) + " · " + formatSignedCents(10_000) + " · " + formatPercent(percent))
+            .performScrollTo().assertIsDisplayed()
 
         // Sections: the trades, newest first, each a row that opens the trade.
         composeRule.onNodeWithText(str(R.string.inv_trades)).performScrollTo().assertIsDisplayed()

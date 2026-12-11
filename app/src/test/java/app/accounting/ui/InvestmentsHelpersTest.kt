@@ -42,6 +42,8 @@ class InvestmentsHelpersTest {
         assertEquals(333L, perSharePriceCents(1_000L, 3.0))
         assertEquals(667L, perSharePriceCents(2_000L, 3.0))
         assertEquals(1_250L, perSharePriceCents(5_000L, 4.0))
+        // 5 over 2 is 2.5 cents: HALF_UP gives 3, not 2.
+        assertEquals(3L, perSharePriceCents(5L, 2.0))
         assertNull(perSharePriceCents(1_000L, 0.0))
     }
 

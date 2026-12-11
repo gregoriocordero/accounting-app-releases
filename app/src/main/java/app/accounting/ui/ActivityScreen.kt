@@ -196,14 +196,17 @@ fun ActivityScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(t.background)) {
-        ScreenTitle(
-            stringResource(R.string.activity_title),
-            // A swipe on the title row steps the month like the chevrons; the search field replaces that row, so no swipe.
-            modifier = if (state.searchOpen) Modifier else Modifier.horizontalSwipe(
+    // A swipe anywhere on the page steps the month like the chevrons; not while the search field is open.
+    Column(
+        Modifier.fillMaxSize().background(t.background).then(
+            if (state.searchOpen) Modifier else Modifier.horizontalSwipe(
                 onSwipeLeft = { state.month = month.plusMonths(1) },
                 onSwipeRight = { state.month = month.minusMonths(1) },
             ),
+        ),
+    ) {
+        ScreenTitle(
+            stringResource(R.string.activity_title),
             trailing = {
                 if (!state.searchOpen) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

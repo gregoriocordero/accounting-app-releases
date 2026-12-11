@@ -8,6 +8,7 @@
     <string name="inv_holding_base">%1$s shares · avg %2$s</string>
     <string name="inv_closed">Closed positions</string>
     <string name="inv_closed_realized">Realized gain</string>
+    <string name="inv_unrealized_gain">Unrealized gain</string>
     <string name="inv_trades">Trades</string>
     <string name="inv_buy">Buy</string>
     <string name="inv_sell">Sell</string>

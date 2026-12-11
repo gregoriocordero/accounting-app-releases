@@ -117,24 +117,24 @@ fun CategoryBreakdownScreen(
     )
     val groups = legendGroups(rows)
 
-    Column(Modifier.fillMaxSize()) {
+    // A swipe anywhere on the page steps the period like the chevrons (one month or year). The scrolling
+    // list sits inside, so its vertical drags are not swipes; a chart's own horizontal scroll takes its drag first.
+    val stepPeriod = { delta: Int ->
+        if (period.yearly) {
+            period.year += delta
+        } else {
+            period.month = period.month.plusMonths(delta.toLong())
+        }
+    }
+    Column(Modifier.fillMaxSize().horizontalSwipe(onSwipeLeft = { stepPeriod(1) }, onSwipeRight = { stepPeriod(-1) })) {
         ScreenTitle(stringResource(titleRes), trailing = trailing)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
-            // A swipe on this row steps the period like the chevrons (one month or year).
-            val stepPeriod = { delta: Int ->
-                if (period.yearly) {
-                    period.year += delta
-                } else {
-                    period.month = period.month.plusMonths(delta.toLong())
-                }
-            }
             // The period: Month or Year on the left, the selector on the right (it wraps when the width is short).
             FlowRow(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 12.dp)
-                    .horizontalSwipe(onSwipeLeft = { stepPeriod(1) }, onSwipeRight = { stepPeriod(-1) }),
+                    .padding(start = 24.dp, end = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.Center,
             ) {

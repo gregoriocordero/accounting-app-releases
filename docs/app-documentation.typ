@@ -16,7 +16,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: App documentation]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.1 for Android]
+  #text(size: 12pt)[Version 2.2.2 for Android]
   #v(1.2cm)
 ]
 
@@ -56,7 +56,7 @@ During the tour only the target of the current step responds: at step 1 only *Ad
 
 The *bottom bar* has five tabs: *Home*, *Summary* (*Riepilogo*), *Trends* (*Andamento*), *Activity* (*Movimenti*) and *Investments* (*Investimenti*). With the *Investments tab* switch off in *Settings*, it has four. Each tab has its own section below (see @home, @summary, @trends, @activity and @investments). *Settings* (*Impostazioni*) is not a tab: the gear at the top right of *Home* opens it (see @settings).
 
-Every total shown in a tab opens the entries behind it (see @movements). *Swipe.* On the content of a tab, swipe left for the next tab and right for the previous one, in the order of the bottom bar. There is no wrap-around, and the *Investments* tab is skipped when it is off. A swipe needs a drag longer than 48 dp. On the title row of *Summary*, *Trends* (monthly view) and *Activity*, a swipe changes the period instead (see those sections).
+Every total shown in a tab opens the entries behind it (see @movements). *Swipe.* On the bottom bar, swipe left for the next tab and right for the previous one, in the order of the bar. There is no wrap-around, and the *Investments* tab is skipped when it is off. A swipe needs a drag longer than 48 dp. On *Summary*, *Trends* (monthly view) and *Activity*, a swipe anywhere on the page changes the period instead (see those sections).
 
 Forms, *Settings* and its pages, and the stock, coin, other-investments and cash pages are full-screen with no bottom bar. The back arrow, the back gesture and the phone's back button return you to the previous screen.
 
@@ -96,7 +96,7 @@ At the bottom, *Add expense* (*Aggiungi spesa*) is the main button. Under it, th
   ) <fig-earnings-month>],
 )
 
-The *Summary* tab (*Riepilogo*) shows where your money went or where it came from. Two chips in the title row choose the side, *Spent* (*Speso*) or *Earned* (*Entrate*), and both share one period, so switching keeps the month or year you are looking at. The next row holds the chips *Month* (*Mese*) and *Year* (*Anno*) and the period selector, which shows a label such as "Nov 2026" between arrows announced as "Previous month" and "Next month" (or year). A swipe on that title row changes the period too, with the same limits as the arrows.
+The *Summary* tab (*Riepilogo*) shows where your money went or where it came from. Two chips in the title row choose the side, *Spent* (*Speso*) or *Earned* (*Entrate*), and both share one period, so switching keeps the month or year you are looking at. The next row holds the chips *Month* (*Mese*) and *Year* (*Anno*) and the period selector, which shows a label such as "Nov 2026" between arrows announced as "Previous month" and "Next month" (or year). A swipe anywhere on the page changes the period too, with the same limits as the arrows.
 
 The donut shows the total of the period in its centre. The five largest categories get a slice each, and any further ones with amounts are added together into *Other categories* (*Altre categorie*) for spending or *Other earnings* (*Altre entrate*) for earnings. The legend has a row for each slice, with its amount and its share of the total.
 
@@ -148,7 +148,7 @@ One period is always selected: the current month in the current year, otherwise 
 
 Each chart has a header with its title on the left and the selected period and its value on the right (a month shows only its short name, such as Dec, because the year is in the title row). A chart with two series lists them on a second line, each with a colour dot, name and value. Tap the header to open the movements of that period for the chosen account (see @movements). The charts have no gridlines or axis labels, only a line at zero, and unselected periods are paler.
 
-In the *Month* view, a swipe on the title row changes the year, with the same limits as the year selector. A horizontal drag on a chart that scrolls sideways scrolls the chart and does not change the tab.
+In the *Month* view, a swipe anywhere on the page changes the year, with the same limits as the year selector. A horizontal drag on a chart that scrolls sideways scrolls the chart and does not change the tab.
 
 *By category* (*Per categoria*) at the bottom follows one category over time. Its read-only field *Category* (*Categoria*) lists the spending categories under *Spending* (*Spese*), then the earning categories under *Earnings* (*Entrate*), each sorted by name. Until you choose, it shows the spending category with the most spending in the displayed year, or the first category when nothing was spent.
 
@@ -164,7 +164,7 @@ The chart shows that category per month or per year, as bars or lines like the o
   caption: [The *Activity* tab: the month, the filter chips and the entries grouped by day.],
 ) <fig-activity>
 
-The *Activity* tab (*Movimenti*) lists every entry of one month, newest first, under day headings such as "Sat 28". The month selector is in the title row. Four chips filter the list: *All* (*Tutti*), *Spent* (*Spese*) for expenses including refunds, *Earned* (*Entrate*) for earnings, and *Transfers* (*Trasferimenti*) for transfers, investment and loan movements and opening balances. A swipe on the title row changes the month, as the arrows do.
+The *Activity* tab (*Movimenti*) lists every entry of one month, newest first, under day headings such as "Sat 28". The month selector is in the title row. Four chips filter the list: *All* (*Tutti*), *Spent* (*Spese*) for expenses including refunds, *Earned* (*Entrate*) for earnings, and *Transfers* (*Trasferimenti*) for transfers, investment and loan movements and opening balances. A swipe anywhere on the page changes the month, as the arrows do.
 
 *Search.* The search icon in the title row replaces that row with the field *Search entries* (*Cerca movimenti*). The search covers every month, newest first, under day headings with the year, such as "Tue 1 Dec 2026". It matches the description, the category, the account or payment method, the other account of a transfer, ignoring capitals and accents, or an amount equal to the typed one, such as `12.50`. The four filter chips still apply. The text is kept when you open an entry and come back. The X button closes the search and returns to the month. A search with no match says "No results" (*Nessun risultato*).
 
@@ -269,12 +269,12 @@ The *Stocks* sub-tab starts with a summary. Its large figure is the value of the
 
 The rest of the sub-tab is a set of sections:
 
-- *Holdings* (*Posizioni aperte*) has a row for each open ticker with the number of shares and, when known, the gain in percent. The amount on the right is the market value, or the cost without a price. Tap one to open its stock page.
+- *Holdings* (*Posizioni aperte*) has a row for each open ticker with the number of shares and, when known, the gain as an amount and in percent, for example `3 shares · +€35.00 · +35.0%`. The amount on the right is the market value, or the cost without a price. Tap one to open its stock page.
 - *Closed positions* (*Posizioni chiuse*) lists tickers you have sold completely, with their *Realized gain* (*Utile realizzato*) and its percent of the average cost of the shares sold, for example `+30.0%`. Tap one to open its stock page.
 - *Trades* (*Operazioni*) lists every purchase and sale, newest first, labelled *Buy* (*Acquisto*), *Sell* (*Vendita*) or, for a purchase received as a gift, *Gift* (*Regalo*), with the ticker, date and number of shares. Tap one to open it. With no trades, the sub-tab says "No trades yet. Add a purchase or a sale."
 - *Other investments* comes last (see below).
 
-*Stock page.* One ticker's page shows its *Value* (*Valore*), at its cost without a price, then, in one line, the shares, the average cost and the gain in percent, then the *Price per share (€)* (*Prezzo per azione (€)*), and for a stock you sold its *Realized gain* with its percent. With no typed or market price, the price row shows the average purchase price (*prezzo medio di acquisto*): the cost of the shares you hold divided by the shares held, rounded to the cent. A typed or market price replaces it. Below are its trades, newest first and grouped by day, each with quantity and price per share; tap one to open its form. Save or Back returns to the stock page, and Back again to *Investments*.
+*Stock page.* One ticker's page shows its *Value* (*Valore*), at its cost without a price, then, in one line, the shares, the average cost and the gain in percent, then the *Price per share (€)* (*Prezzo per azione (€)*). With a price, the *Unrealized gain* (*Utile non realizzato*) row follows: the signed amount, with its percent under the label. It counts only the shares you still hold; past sales stay in *Realized gain*. For a stock you sold, its *Realized gain* with its percent comes last. With no typed or market price, the price row shows the average purchase price (*prezzo medio di acquisto*): the cost of the shares you hold divided by the shares held, rounded to the cent. A typed or market price replaces it. Below are its trades, newest first and grouped by day, each with quantity and price per share; tap one to open its form. Save or Back returns to the stock page, and Back again to *Investments*.
 
 To enter a price, tap *Price per share (€)* and fill in the dialog "Price of [ticker]". The price is saved with the date of the day you save it. Use `.` or `,` for the decimals, up to 8 digits; a single `.` or `,` is always the decimal separator. The price is rounded to the cent, and zero is refused with "Enter a price above zero".
 
@@ -338,7 +338,7 @@ The *Market prices* switch in *Settings*, *Investments* (see @settings) is off b
 The *Crypto* sub-tab (*Cripto*) keeps the coins you buy and sell and the cash you hold on the crypto exchange, apart from the stocks. Its figures are not in the *Stocks* summary or on *Home*, and its gains are not in *Earned* or *Trends*.
 
 - *Summary.* The large figure is the *Total value* (*Valore totale*): the coins, each at its price or at its cost when it has none, plus the cash on the exchange. With a missing price the label becomes *Total value (missing prices at cost)* (*Valore totale (prezzi mancanti al costo)*). Under it are *Invested* (*Investito*), the cost of the coins you still hold, with *Unrealized* and its percent, and *Realized* (*Realizzato*) when not zero. The cash is not repeated here, because the *Cash on the exchange* row shows it.
-- *Holdings* (*Posizioni aperte*) has a row for each coin with the number of coins (up to 8 decimals) and, with a price, the gain in percent. The amount on the right is the value, or the cost without a price. Tap one to open its coin page. The last row, *Cash on the exchange* (*Liquidità sull'exchange*), shows *Deposited* (*Depositato*) and *Withdrawn* (*Prelevato*), and opens the cash page. The cash equals deposits minus withdrawals minus purchases plus sales.
+- *Holdings* (*Posizioni aperte*) has a row for each coin with the number of coins (up to 8 decimals) and, with a price, the gain as an amount and in percent. The amount on the right is the value, or the cost without a price. Tap one to open its coin page. The last row, *Cash on the exchange* (*Liquidità sull'exchange*), shows *Deposited* (*Depositato*) and *Withdrawn* (*Prelevato*), and opens the cash page. The cash equals deposits minus withdrawals minus purchases plus sales.
 - *Closed positions* (*Posizioni chiuse*) lists coins you have sold out, with their *Realized gain* and its percent, only when there is one. Each row opens its coin page.
 - *Trades* (*Operazioni*) lists every crypto purchase and sale, newest first, with its date, number of coins, price per coin and amount. Tap one to open it.
 
@@ -347,7 +347,7 @@ The *Crypto* sub-tab (*Cripto*) keeps the coins you buy and sell and the cash yo
   caption: [The *Crypto* sub-tab: the total value, the coins with the cash on the exchange, the closed positions and the trades.],
 ) <fig-investments-crypto>
 
-*Coin page.* It follows the stock page (see @investments): the value, then *Price per coin (€)* (*Prezzo per unità (€)*), which you tap to type the price in the dialog "Price of [coin]". With no typed or market price it shows the average purchase price (*prezzo medio di acquisto*), as a stock page does. It also shows the realized gain of a coin you sold, the trades by day and an *Add trade* button for this coin.
+*Coin page.* It follows the stock page (see @investments): the value, then *Price per coin (€)* (*Prezzo per unità (€)*), which you tap to type the price in the dialog "Price of [coin]". With no typed or market price it shows the average purchase price (*prezzo medio di acquisto*), as a stock page does. With a price it also shows the *Unrealized gain* (*Utile non realizzato*) row. It also shows the realized gain of a coin you sold, the trades by day and an *Add trade* button for this coin.
 
 *Crypto trade form.* A crypto trade asks for *Buy* or *Sell*, *Coin* (*Valuta*), *Quantity* (*Quantità*), *Amount (€)* (*Importo (€)*) and *Date* (*Data*), plus an optional *Note*. The price per coin is calculated from the amount and the quantity, and decimals follow the stock rules. There is no account to choose: the form says "Paid from the cash on the exchange. A sale adds the money back there."
 
@@ -392,7 +392,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help* (*Aiuto*) has three rows. *Show the tour* (*Mostra la guida*) replays the first-run tour (see @tour). *User manual* (*Manuale d'uso*) and *App documentation* (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.1*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.2*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>

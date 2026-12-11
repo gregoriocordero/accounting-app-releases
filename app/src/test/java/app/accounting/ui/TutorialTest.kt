@@ -126,10 +126,10 @@ class TutorialTest {
         composeRule.waitForIdle()
     }
 
-    /** A real swipe on the lower part of the tab content (as in SwipeNavigationTest): left goes to the next tab. */
-    private fun swipeContent(left: Boolean) {
-        composeRule.onNodeWithTag("tab-content").performTouchInput {
-            val y = height * 0.9f
+    /** A real swipe on the bottom tab bar (as in SwipeNavigationTest): left goes to the next tab. */
+    private fun swipeBar(left: Boolean) {
+        composeRule.onNodeWithTag("bottom-tabs").performTouchInput {
+            val y = centerY
             val from = if (left) Offset(width - 16f, y) else Offset(16f, y)
             val to = if (left) Offset(16f, y) else Offset(width - 16f, y)
             swipe(from, to)
@@ -403,7 +403,7 @@ class TutorialTest {
         assertAbsent(str(R.string.tutorial_options_title))
     }
 
-    /** Step 1 (Add expense): every tab, swipe and Home button except Add expense is ignored. */
+    /** Step 1 (Add expense): every tab, bar swipe and Home button except Add expense is ignored. */
     @Test
     fun addExpenseStepIgnoresEverythingButAddExpense() {
         launch()
@@ -415,8 +415,8 @@ class TutorialTest {
         touchTab(R.string.summary_title)
         touchTab(R.string.trends_title)
         touchTab(R.string.activity_title)
-        swipeContent(left = true)
-        swipeContent(left = false)
+        swipeBar(left = true)
+        swipeBar(left = false)
         composeRule.onNodeWithContentDescription(str(R.string.tab_settings)).performClick()
         composeRule.onNode(hasContentDescription(str(R.string.home_add_earning)) and hasClickAction()).performClick()
         composeRule.waitForIdle()
@@ -429,14 +429,14 @@ class TutorialTest {
         assertTrue(rows().isEmpty())
     }
 
-    /** Step 3 (Summary hint): only the Summary tab responds; Activity, Trends and swipes do nothing. */
+    /** Step 3 (Summary hint): only the Summary tab responds; Activity, Trends and bar swipes do nothing. */
     @Test
     fun seeHomeStepOnlyOpensSummary() {
         tourToSeeHome()
 
         touchTab(R.string.activity_title)
         touchTab(R.string.trends_title)
-        swipeContent(left = true)
+        swipeBar(left = true)
         composeRule.onNodeWithText(str(R.string.add_expense)).performClick()
         settle()
         assertPresent(str(R.string.tutorial_see_home))
@@ -447,7 +447,7 @@ class TutorialTest {
         awaitText(str(R.string.tutorial_see_spending))
     }
 
-    /** Step 4 (Spending hint): only the Activity tab responds; Home, Trends and swipes do nothing. */
+    /** Step 4 (Spending hint): only the Activity tab responds; Home, Trends and bar swipes do nothing. */
     @Test
     fun seeSpendingStepOnlyOpensActivity() {
         tourToSeeHome()
@@ -509,8 +509,8 @@ class TutorialTest {
         composeRule.waitUntilDoesNotExist(hasText(str(R.string.tutorial_see_activity)), timeoutMillis = 10_000)
 
         touchTab(R.string.trends_title)
-        swipeContent(left = false)
-        swipeContent(left = false)
+        swipeBar(left = false)
+        swipeBar(left = false)
         assertPresent(str(R.string.add_expense))
         composeRule.onNodeWithContentDescription(str(R.string.tab_settings)).performClick()
         composeRule.waitForIdle()

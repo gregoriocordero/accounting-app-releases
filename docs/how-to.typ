@@ -17,7 +17,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.1 for Android]
+  #text(size: 12pt)[Version 2.2.2 for Android]
   #v(1.2cm)
 ]
 
@@ -118,8 +118,8 @@ The entry form, the transfer form, *Settings*, *Accounts*, *Categories*, *Openin
 
 Move to the next or previous tab, or to another month or year, with a swipe instead of a tap.
 
-+ Swipe left or right on a page to move to the next or previous tab.
-+ On *Summary* (*Riepilogo*), on *Trends* (*Andamento*, in the month view) and on *Activity* (*Movimenti*), swipe left or right on the title row, the one with the month or the year, to move to the previous or next period.
++ Swipe left or right on the bottom bar, the row of tabs at the foot of the screen, to move to the next or previous tab.
++ On *Summary* (*Riepilogo*), on *Trends* (*Andamento*, in the month view) and on *Activity* (*Movimenti*), swipe left or right anywhere on the page, to move to the previous or next period.
 + The arrows next to the month or year still work as before.
 
 *Result:* the tab or the period changes at once, and the title row shows the new month or year.
@@ -535,7 +535,7 @@ Set the current price of a holding so that its value and gain are shown.
 == See the trades of one stock <howto-stock>
 
 + Open *Investments* and tap a holding or a closed position, for example *AAA*.
-+ The stock page shows its *Value* (*Valore*) with the shares, the average cost and the gain in percent, then the *Price per share (€)*. A closed position adds *Realized gain* (*Utile realizzato*) with its percent.
++ The stock page shows its *Value* (*Valore*) with the shares, the average cost and the gain in percent, then the *Price per share (€)* and, with a price, the *Unrealized gain* (*Utile non realizzato*) row with the gain in euro and percent. A closed position adds *Realized gain* (*Utile realizzato*) with its percent.
 + Below, the trades of the stock are listed by day, newest first, each with its quantity and price per share. A purchase received as a gift is listed as *Gift*.
 + Tap a trade to open its form. *Save* or *Back* returns to the stock page, and Back again to *Investments*.
 

@@ -8,6 +8,7 @@
     <string name="inv_holding_base">%1$s azioni · costo medio %2$s</string>
     <string name="inv_closed">Posizioni chiuse</string>
     <string name="inv_closed_realized">Utile realizzato</string>
+    <string name="inv_unrealized_gain">Utile non realizzato</string>
     <string name="inv_trades">Operazioni</string>
     <string name="inv_buy">Acquisto</string>
     <string name="inv_sell">Vendita</string>

@@ -155,6 +155,8 @@ class StockTradesTest {
         // 160000 bought over 15 shares; 3 sold remove 32000, so 128000 over 12 shares is 10666.67, shown as 10667.
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.inv_price_average, formatCents(10_667))).assertIsDisplayed()
         composeRule.onAllNodes(hasText(str(R.string.inv_stock_no_price))).assertCountEquals(0)
+        // No price, so no gain row.
+        composeRule.onAllNodes(hasText(str(R.string.inv_unrealized_gain))).assertCountEquals(0)
     }
 
     @Test
@@ -168,5 +170,22 @@ class StockTradesTest {
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
         composeRule.onNodeWithText(formatCents(12_000)).assertIsDisplayed()
         composeRule.onAllNodes(hasText(composeRule.activity.getString(R.string.inv_price_average, formatCents(10_667)))).assertCountEquals(0)
+        // 12 shares at 12000 against cost 128000: +16000 is +12.5%.
+        composeRule.onNodeWithText(str(R.string.inv_unrealized_gain)).assertIsDisplayed()
+        composeRule.onNodeWithText(formatSignedCents(16_000)).assertIsDisplayed()
+        composeRule.onNodeWithText(formatPercent(12.5)).assertIsDisplayed()
+    }
+
+    @Test
+    fun holdingListShowsGainAmountAndPercent() {
+        seedTrades()
+        runBlocking { repo.setPrice("AAA", 12_000, LocalDate.now()) }
+        show()
+        openInvestments()
+
+        val supporting = composeRule.activity.getString(R.string.inv_shares_short, formatQuantity(12.0)) +
+            " · " + formatSignedCents(16_000) + " · " + formatPercent(12.5)
+        composeRule.waitUntilAtLeastOneExists(hasText(supporting), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(supporting).performScrollTo().assertIsDisplayed()
     }
 }

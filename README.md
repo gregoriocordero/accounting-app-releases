@@ -16,7 +16,7 @@ An Android app that tracks your personal money: balances, spending, earnings and
 - **Crypto**: a sub-tab of *Investments* with its own summary. You enter coins, and the deposits and withdrawals on the exchange, which are booked on the account you choose. Crypto is kept apart from stocks, Home, Summary and Trends. Quantities show up to 8 decimals.
 - **Opening balances**, **import** from an Excel workbook, and **export and restore** of all your data (see below).
 - **First-run tour**: on an empty app, a short *Your options* dialog comes after the welcome, then a five-step tour adds a practice expense and shows where it appears. The practice expense is deleted at the end. *Settings*, *Show the tour* replays it.
-- **Swipe**: on a tab, swipe left or right for the next or previous tab. On *Summary*, *Trends* (monthly) and *Activity*, swipe the title row to change the month or year.
+- **Swipe**: swipe left or right on the tab bar at the bottom for the next or previous tab. On *Summary*, *Trends* (monthly) and *Activity*, swipe anywhere on the page to change the month or year.
 - **Settings**: *Data* (accounts, categories, monthly budgets, opening balances, import and export), *Investments* (the Investments tab and Market prices switches), *App* (the budgets, button vibration and app lock switches), *Help* (the tour, the user manual and the app documentation) and *About*.
 - **Languages**: English and Italian. The app follows the phone's language.
 

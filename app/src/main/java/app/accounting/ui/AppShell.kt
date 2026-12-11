@@ -639,15 +639,11 @@ private fun AppContent(
     // Swipe left goes to the next tab in the visible list, right to the previous one; no wrap-around. Off during the tour.
     val stepTab = { step: Int -> if (!tourLocked) tabs.getOrNull(tabs.indexOf(tab) + step)?.let(onSelectTab) }
 
-    Scaffold(bottomBar = { BottomTabs(tabs, allowed = allowedTabs, selected = tab, onSelect = onSelectTab) }) { padding ->
+    Scaffold(
+        bottomBar = { BottomTabs(tabs, allowed = allowedTabs, selected = tab, onSelect = onSelectTab, onStep = stepTab) },
+    ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .testTag("tab-content")
-                    .horizontalSwipe(onSwipeLeft = { stepTab(1) }, onSwipeRight = { stepTab(-1) }),
-            ) {
+            Box(Modifier.weight(1f).fillMaxWidth().testTag("tab-content")) {
                 when (tab) {
                     Tab.HOME -> HomeScreen(
                         repository,
@@ -729,9 +725,10 @@ private fun AppContent(
 /**
  * Flat tab bar: no line above it. One equal cell per visible tab, 72 dp high, and one font size for all labels
  * (the largest that fits every name in its cell, measured in Medium so the selected one fits too; 9 dp minimum).
+ * A horizontal swipe on the bar calls [onStep] (+1 next tab, -1 previous).
  */
 @Composable
-private fun BottomTabs(tabs: List<Tab>, allowed: Set<Tab>, selected: Tab, onSelect: (Tab) -> Unit) {
+private fun BottomTabs(tabs: List<Tab>, allowed: Set<Tab>, selected: Tab, onSelect: (Tab) -> Unit, onStep: (Int) -> Unit) {
     val t = appColors()
     val labelStyle = MaterialTheme.typography.labelSmall
     val labels = tabs.map { stringResource(it.labelRes) }
@@ -739,7 +736,9 @@ private fun BottomTabs(tabs: List<Tab>, allowed: Set<Tab>, selected: Tab, onSele
         Modifier
             .fillMaxWidth()
             .background(t.background)
-            .windowInsetsPadding(NavigationBarDefaults.windowInsets),
+            .windowInsetsPadding(NavigationBarDefaults.windowInsets)
+            .testTag("bottom-tabs")
+            .horizontalSwipe(onSwipeLeft = { onStep(1) }, onSwipeRight = { onStep(-1) }),
     ) {
         // Measured 8 dp narrower than the cell: a label never touches its neighbour or the screen edge.
         val size = commonLabelSize(labels, labelStyle.copy(fontWeight = FontWeight.Medium), maxWidth / tabs.size - 8.dp)

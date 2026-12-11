@@ -249,13 +249,17 @@ fun TrendsScreen(
     val barsLabel = stringResource(R.string.trends_bars)
     val linesLabel = stringResource(R.string.trends_lines)
 
-    Column(Modifier.fillMaxSize()) {
-        ScreenTitle(
-            stringResource(R.string.trends_title),
-            modifier = if (state.yearly) Modifier else Modifier.horizontalSwipe(
+    // A swipe anywhere on the monthly page steps the year with the same bounds as the arrows; the yearly view has none.
+    Column(
+        Modifier.fillMaxSize().then(
+            if (state.yearly) Modifier else Modifier.horizontalSwipe(
                 onSwipeLeft = { if (canNextYear) state.year += 1 },
                 onSwipeRight = { if (canPrevYear) state.year -= 1 },
             ),
+        ),
+    ) {
+        ScreenTitle(
+            stringResource(R.string.trends_title),
             trailing = if (state.yearly) null else yearSelector,
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {

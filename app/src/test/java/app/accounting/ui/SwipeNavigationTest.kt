@@ -5,34 +5,44 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.accounting.MainActivity
 import app.accounting.R
+import app.accounting.data.AccountingRepository
 import app.accounting.data.AppDatabase
+import app.accounting.data.ExpenseEntity
+import app.accounting.model.OTHER_CATEGORY_KEY
+import app.accounting.model.PaymentMethod
+import app.accounting.model.Source
+import app.accounting.model.Store
 import app.accounting.update.UpdateChecker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 import java.time.YearMonth
 
-/** Horizontal swipes in the app: between tabs, and on the period row of Summary and Activity. Synthetic data only. */
+/**
+ * Horizontal swipes in the app. Tabs: a swipe on the bottom bar. Periods: a swipe anywhere on the page of
+ * Summary, Activity (not while search is open) and Trends (monthly only). Synthetic data only.
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
 @OptIn(ExperimentalTestApi::class)
@@ -75,10 +85,10 @@ class SwipeNavigationTest {
         composeRule.waitForIdle()
     }
 
-    /** Swipes across the lower part of the tab content, away from the title row, so a period row does not take it. */
-    private fun swipeTabs(left: Boolean) {
-        composeRule.onNodeWithTag("tab-content").performTouchInput {
-            val y = height * 0.9f
+    /** Swipes on the bottom tab bar, along its middle. Finger left is the next tab. */
+    private fun swipeBar(left: Boolean) {
+        composeRule.onNodeWithTag("bottom-tabs").performTouchInput {
+            val y = centerY
             val from = if (left) Offset(width - 16f, y) else Offset(16f, y)
             val to = if (left) Offset(16f, y) else Offset(width - 16f, y)
             swipe(from, to)
@@ -86,15 +96,38 @@ class SwipeNavigationTest {
         composeRule.waitForIdle()
     }
 
-    /** Swipes on the label of a period selector (the period row). Finger left is the next period. */
-    private fun swipePeriodLabel(label: String, left: Boolean) {
-        composeRule.onNodeWithText(label).performTouchInput {
-            val y = centerY
-            val from = if (left) Offset(width - 2f, y) else Offset(2f, y)
-            val to = if (left) Offset(2f, y) else Offset(width - 2f, y)
+    /** Swipes across the middle of the tab content: a point of the page, not the bar and not a title. */
+    private fun swipePage(left: Boolean) {
+        composeRule.onNodeWithTag("tab-content").performTouchInput {
+            val y = height * 0.5f
+            val from = if (left) Offset(width - 16f, y) else Offset(16f, y)
+            val to = if (left) Offset(16f, y) else Offset(width - 16f, y)
             swipe(from, to)
         }
         composeRule.waitForIdle()
+    }
+
+    private fun assertAbsent(text: String) {
+        assertTrue("$text is shown", composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** A synthetic expense of [date] in the Other category, saved before the app starts. */
+    private fun seed(date: LocalDate) = runBlocking {
+        val repo = AccountingRepository(AppDatabase.get(context))
+        repo.ensureDefaultCategories()
+        val other = checkNotNull(AppDatabase.get(context).categoryDao().findByKey(OTHER_CATEGORY_KEY))
+        repo.addExpense(
+            ExpenseEntity(
+                date = date,
+                amountCents = 1_000,
+                description = "Synthetic",
+                categoryId = other.id,
+                store = Store.BANK,
+                method = PaymentMethod.DIRECT,
+                source = Source.MANUAL,
+                sourceRef = null,
+            ),
+        )
     }
 
     private fun openSettings() {
@@ -109,22 +142,22 @@ class SwipeNavigationTest {
     }
 
     @Test
-    fun swipeMovesAcrossTabsAndStopsAtTheEnds() {
+    fun swipeOnTheBottomBarMovesAcrossTabsAndStopsAtTheEnds() {
         awaitHome()
         assertSelected(R.string.tab_home)
-        swipeTabs(left = false)
+        swipeBar(left = false)
         assertSelected(R.string.tab_home)
-        swipeTabs(left = true)
+        swipeBar(left = true)
         assertSelected(R.string.summary_title)
-        swipeTabs(left = true)
+        swipeBar(left = true)
         assertSelected(R.string.trends_title)
-        swipeTabs(left = true)
+        swipeBar(left = true)
         assertSelected(R.string.activity_title)
-        swipeTabs(left = true)
+        swipeBar(left = true)
         assertSelected(R.string.inv_title)
-        swipeTabs(left = true)
+        swipeBar(left = true)
         assertSelected(R.string.inv_title)
-        swipeTabs(left = false)
+        swipeBar(left = false)
         assertSelected(R.string.activity_title)
     }
 
@@ -137,35 +170,27 @@ class SwipeNavigationTest {
         composeRule.waitForIdle()
         back()
         awaitHome()
-        swipeTabs(left = true)
+        swipeBar(left = true)
         assertSelected(R.string.summary_title)
-        swipeTabs(left = true)
+        swipeBar(left = true)
         assertSelected(R.string.trends_title)
-        swipeTabs(left = true)
+        swipeBar(left = true)
         assertSelected(R.string.activity_title)
-        swipeTabs(left = true)
+        swipeBar(left = true)
         assertSelected(R.string.activity_title)
     }
 
     @Test
-    fun swipeOnActivityMonthRowChangesMonthAndKeepsTab() {
+    fun swipeInTheMiddleOfHomeDoesNotChangeTab() {
         awaitHome()
-        composeRule.onNode(hasText(str(R.string.activity_title)) and isSelectable()).performClick()
-        composeRule.waitForIdle()
-        val now = YearMonth.now()
-        val current = monthShortLabel(now)
-        val next = monthShortLabel(now.plusMonths(1))
-        composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
-        swipePeriodLabel(current, left = true)
-        composeRule.waitUntilAtLeastOneExists(hasText(next), timeoutMillis = 10_000)
-        assertSelected(R.string.activity_title)
-        swipePeriodLabel(next, left = false)
-        composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
-        assertSelected(R.string.activity_title)
+        swipePage(left = true)
+        assertSelected(R.string.tab_home)
+        swipePage(left = false)
+        assertSelected(R.string.tab_home)
     }
 
     @Test
-    fun swipeOnSummaryPeriodRowChangesPeriodAndKeepsTab() {
+    fun swipeInTheMiddleOfSummaryChangesMonthAndKeepsTab() {
         awaitHome()
         composeRule.onNode(hasText(str(R.string.summary_title)) and isSelectable()).performClick()
         composeRule.waitForIdle()
@@ -173,11 +198,73 @@ class SwipeNavigationTest {
         val current = monthShortLabel(now)
         val previous = monthShortLabel(now.minusMonths(1))
         composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
-        swipePeriodLabel(current, left = false)
+        swipePage(left = false)
         composeRule.waitUntilAtLeastOneExists(hasText(previous), timeoutMillis = 10_000)
         assertSelected(R.string.summary_title)
-        swipePeriodLabel(previous, left = true)
+        swipePage(left = true)
         composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
         assertSelected(R.string.summary_title)
+    }
+
+    @Test
+    fun swipeInTheMiddleOfActivityChangesMonthAndKeepsTab() {
+        awaitHome()
+        composeRule.onNode(hasText(str(R.string.activity_title)) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        val now = YearMonth.now()
+        val current = monthShortLabel(now)
+        val next = monthShortLabel(now.plusMonths(1))
+        composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
+        swipePage(left = true)
+        composeRule.waitUntilAtLeastOneExists(hasText(next), timeoutMillis = 10_000)
+        assertSelected(R.string.activity_title)
+        swipePage(left = false)
+        composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
+        assertSelected(R.string.activity_title)
+    }
+
+    @Test
+    fun swipeInTheMiddleOfActivityDoesNothingWhileSearchIsOpen() {
+        awaitHome()
+        composeRule.onNode(hasText(str(R.string.activity_title)) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        val now = YearMonth.now()
+        val current = monthShortLabel(now)
+        val next = monthShortLabel(now.plusMonths(1))
+        composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
+        composeRule.onNodeWithContentDescription(str(R.string.search_open)).performClick()
+        composeRule.waitForIdle()
+        swipePage(left = true)
+        composeRule.onNodeWithContentDescription(str(R.string.search_close)).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
+        assertAbsent(next)
+        assertSelected(R.string.activity_title)
+    }
+
+    @Test
+    fun swipeInTheMiddleOfTrendsChangesYearOnlyInMonthlyView() {
+        seed(LocalDate.now())
+        seed(LocalDate.now().minusYears(1))
+        awaitHome()
+        composeRule.onNode(hasText(str(R.string.trends_title)) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        val year = LocalDate.now().year.toString()
+        val lastYear = LocalDate.now().minusYears(1).year.toString()
+        composeRule.waitUntilAtLeastOneExists(hasText(year), timeoutMillis = 10_000)
+        swipePage(left = false)
+        composeRule.waitUntilAtLeastOneExists(hasText(lastYear), timeoutMillis = 10_000)
+        assertSelected(R.string.trends_title)
+        swipePage(left = true)
+        composeRule.waitUntilAtLeastOneExists(hasText(year), timeoutMillis = 10_000)
+
+        // The yearly view has no swipe: the year stays, and it is back in the monthly view afterwards.
+        composeRule.onNode(hasText(str(R.string.tab_year)) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        swipePage(left = false)
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText(str(R.string.tab_month)) and isSelectable()).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(year), timeoutMillis = 10_000)
+        assertAbsent(lastYear)
+        assertSelected(R.string.trends_title)
     }
 }
