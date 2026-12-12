@@ -110,6 +110,7 @@
     <string name="inv_prices_updating">Aggiornamento prezzi…</string>
     <string name="inv_prices_updated">Prezzi aggiornati</string>
     <string name="inv_prices_missing">Nessun prezzo per: %1$s</string>
+    <string name="inv_prices_missing_action">Tocca qui per scegliere il simbolo giusto.</string>
     <string name="inv_market_symbol">Simbolo di mercato</string>
     <string name="inv_market_symbol_title">Simbolo di mercato di %1$s</string>
     <string name="inv_market_symbol_default">Predefinito: %1$s. Lascia vuoto per usarlo.</string>

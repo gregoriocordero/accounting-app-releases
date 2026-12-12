@@ -1,6 +1,7 @@
 package app.accounting.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -140,6 +141,8 @@ fun ActivityScreen(
     repository: AccountingRepository,
     onOpen: (Long) -> Unit,
     state: ActivityState = rememberSaveable(saver = ActivityState.Saver) { ActivityState() },
+    // The help button opens the tour of this tab; no button when null.
+    onShowTour: (() -> Unit)? = null,
 ) {
     val t = appColors()
     val month = state.month
@@ -214,14 +217,17 @@ fun ActivityScreen(
                                 focusOnOpen = true
                                 state.searchOpen = true
                             },
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(48.dp).tourTarget(TourKeys.ACTIVITY_SEARCH),
                         ) {
                             Icon(SearchIcon, contentDescription = stringResource(R.string.search_open))
                         }
-                        MonthSelector(month, onChange = { state.month = it })
+                        Box(Modifier.tourTarget(TourKeys.ACTIVITY_MONTH)) {
+                            MonthSelector(month, onChange = { state.month = it })
+                        }
                     }
                 }
             },
+            onHelp = onShowTour, helpModifier = Modifier.tourTarget(TourKeys.ACTIVITY_HELP),
         )
         if (state.searchOpen) {
             Row(Modifier.screenPadding(), verticalAlignment = Alignment.CenterVertically) {
@@ -248,7 +254,7 @@ fun ActivityScreen(
             options = filterNames,
             selected = state.filterIndex,
             onSelect = { state.filterIndex = it },
-            modifier = Modifier.screenPadding(),
+            modifier = Modifier.screenPadding().tourTarget(TourKeys.ACTIVITY_FILTER),
         )
 
         if (searching) {
@@ -269,7 +275,7 @@ fun ActivityScreen(
             // A change of month slides only the list; the title, search and filters stay. No slide while search is open.
             AnimatedContent(
                 targetState = month,
-                modifier = Modifier.weight(1f).clipToBounds(),
+                modifier = Modifier.weight(1f).clipToBounds().tourTarget(TourKeys.ACTIVITY_ROWS),
                 transitionSpec = {
                     if (state.searchOpen) EnterTransition.None togetherWith ExitTransition.None
                     else slideTransform(targetState > initialState)

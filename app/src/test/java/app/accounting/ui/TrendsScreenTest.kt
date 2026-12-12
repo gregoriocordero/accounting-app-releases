@@ -139,12 +139,24 @@ class TrendsScreenTest {
     private fun checkAccountLabels(labels: List<String>) {
         seedAccounts()
         showScreen()
+        // The chips are rebuilt when the accounts load, so wait for each label and read its layout again.
+        for (text in labels) {
+            composeRule.waitUntilAtLeastOneExists(hasText(text) and hasClickAction(), timeoutMillis = 10_000)
+        }
+        composeRule.waitForIdle()
         for (text in labels) {
             val segment = composeRule.onNode(hasText(text) and hasClickAction())
             segment.assertIsDisplayed()
             val layouts = mutableListOf<TextLayoutResult>()
-            segment.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-            assertTrue("no text layout for $text", layouts.isNotEmpty())
+            val found = runCatching {
+                composeRule.waitUntil(timeoutMillis = 10_000) {
+                    layouts.clear()
+                    composeRule.onAllNodes(hasText(text) and hasClickAction()).fetchSemanticsNodes().firstOrNull()
+                        ?.config?.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                    layouts.isNotEmpty()
+                }
+            }
+            assertTrue("no text layout for $text", found.isSuccess)
             layouts.forEach { layout ->
                 assertTrue("\"$text\" wraps to ${layout.lineCount} lines", layout.lineCount == 1)
                 assertFalse("\"$text\" is ellipsized", layout.isLineEllipsized(0))

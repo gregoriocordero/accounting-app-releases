@@ -63,25 +63,44 @@ import app.accounting.ui.appColors
 /** Horizontal screen margin shared by every minimal component. */
 fun Modifier.screenPadding(): Modifier = this.padding(horizontal = 24.dp)
 
-/** Large left-aligned page title with an optional trailing slot; the slot moves to a second line when it does not fit. */
+/**
+ * Large left-aligned page title with an optional trailing slot; the slot moves to a second line when it does not fit.
+ * [onHelp] (the tab tour) adds a help button in its own row above the title, at the spot of Home's gear, so the title
+ * row keeps its width; nothing extra when null.
+ */
 @Composable
-fun ScreenTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
-    FlowRow(
-        modifier
-            .fillMaxWidth()
-            .padding(start = 24.dp, end = 12.dp, top = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.headlineMedium,
-                color = appColors().textPrimary,
-                modifier = Modifier.semantics { heading() },
-            )
+fun ScreenTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    trailing: @Composable (() -> Unit)? = null,
+    onHelp: (() -> Unit)? = null,
+    helpModifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth()) {
+        if (onHelp != null) {
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                IconButton(onClick = onHelp, modifier = helpModifier.size(48.dp)) {
+                    Icon(HelpIcon, contentDescription = stringResource(R.string.tour_tab_open), tint = appColors().textPrimary)
+                }
+            }
         }
-        if (trailing != null) {
-            Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) { trailing() }
+        FlowRow(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 12.dp, top = if (onHelp != null) 0.dp else 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = appColors().textPrimary,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            if (trailing != null) {
+                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) { trailing() }
+            }
         }
     }
 }

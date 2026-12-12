@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tutorial_welcome_title">Welcome</string>
-    <string name="tutorial_welcome_text">See how to add an expense and where it shows up. You will add a practice one, which is deleted at the end.</string>
+    <string name="tutorial_welcome_text">Add a practice expense, then take a short tour of every tab. The practice expense is deleted at the end.</string>
     <string name="tutorial_start">Start the tour</string>
     <string name="tutorial_options_title">Your options</string>
     <string name="tutorial_options_text">Choose now. You can change these later in Settings.</string>
@@ -10,10 +10,34 @@
     <string name="tutorial_step">Step %1$d of %2$d</string>
     <string name="tutorial_add_expense">Tap Add expense.</string>
     <string name="tutorial_fill_form">This is a practice entry: it is deleted when the tour ends. Enter an amount, choose a category and an account, then tap Save.</string>
-    <string name="tutorial_see_home">Your practice expense lowered the balance. Open Summary to see it by category.</string>
-    <string name="tutorial_see_spending">The chart shows this month\'s spending by category. Open Activity to see every entry.</string>
-    <string name="tutorial_see_activity">Tap an entry to edit or delete it. Finish deletes the practice expense. To add accounts or import your Excel file, tap the gear on Home.</string>
     <string name="tutorial_finish">Finish</string>
     <string name="tutorial_done">That was the tour. Your practice expense is gone.</string>
     <string name="settings_tutorial">Show the tour</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_back">Back</string>
+    <string name="tour_done">Done</string>
+    <string name="tour_close">Close</string>
+    <string name="tour_tab_open">Tour of this tab</string>
+    <string name="tour_home_accounts">Your total, and the balance of each account. Tap an account to see its movements.</string>
+    <string name="tour_home_buttons">Add expense records what you spend. The buttons under it record earnings, transfers between accounts and trades.</string>
+    <string name="tour_home_settings">The gear opens Settings: accounts, categories, monthly budgets, opening balances, import from Excel, backup, app lock and the tour.</string>
+    <string name="tour_summary_kind">Switch between what you spent and what you earned.</string>
+    <string name="tour_summary_period">Choose a month or a whole year. Use the arrows, or swipe the page left or right.</string>
+    <string name="tour_summary_chart">The chart splits the total by category. Tap a category in the list under it to see its entries.</string>
+    <string name="tour_summary_methods">Under the categories, the spending of each account and card. Tap one to see its movements.</string>
+    <string name="tour_summary_budgets">Your monthly budgets: how much of each one is used and what is left. Set them in Settings, Monthly budgets.</string>
+    <string name="tour_trends_view">Show months or years, as bars or lines.</string>
+    <string name="tour_trends_accounts">Choose one account, or Cards for card spending.</string>
+    <string name="tour_trends_chart">Tap a bar to see its value. Tap the chart title to see its movements. In the monthly view, swipe or use the arrows to change year.</string>
+    <string name="tour_trends_category">At the bottom, choose a category to see how it changes.</string>
+    <string name="tour_activity_month">The entries of one month, newest first. Use the arrows or swipe to change month.</string>
+    <string name="tour_activity_search">Search every month by description, category, account or amount.</string>
+    <string name="tour_activity_filter">Show everything, only spending, only earnings, or transfers.</string>
+    <string name="tour_activity_rows">Tap an entry to change or delete it.</string>
+    <string name="tour_inv_section">Switch between stocks and crypto.</string>
+    <string name="tour_inv_hero">The value of your investments and the gain or loss. Tap a holding to see its trades and set its price.</string>
+    <string name="tour_inv_prices">Refresh gets today\'s prices from Yahoo Finance. When a ticker has no price, a line under the title lists it: tap that line to choose the right symbol.</string>
+    <string name="tour_inv_prices_off">To get prices from Yahoo Finance, turn on Market prices in Settings.</string>
+    <string name="tour_inv_add_trade">Add trade records a buy or a sale.</string>
+    <string name="tour_end">That is the tour. Each tab has a ? button that shows its tour again. Finish deletes the practice expense.</string>
 </resources>

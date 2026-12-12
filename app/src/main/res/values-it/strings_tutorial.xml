@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tutorial_welcome_title">Benvenuto</string>
-    <string name="tutorial_welcome_text">Vedi come aggiungere una spesa e dove compare. Ne aggiungerai una di prova, che alla fine viene eliminata.</string>
+    <string name="tutorial_welcome_text">Aggiungi una spesa di prova, poi fai un breve giro di ogni scheda. La spesa di prova viene eliminata alla fine.</string>
     <string name="tutorial_start">Inizia la guida</string>
     <string name="tutorial_options_title">Le tue opzioni</string>
     <string name="tutorial_options_text">Scegli ora. Puoi cambiarle più tardi nelle Impostazioni.</string>
@@ -10,10 +10,34 @@
     <string name="tutorial_step">Passo %1$d di %2$d</string>
     <string name="tutorial_add_expense">Tocca Aggiungi spesa.</string>
     <string name="tutorial_fill_form">È una spesa di prova: viene eliminata alla fine della guida. Inserisci un importo, scegli una categoria e un conto, poi tocca Salva.</string>
-    <string name="tutorial_see_home">La spesa di prova ha abbassato il saldo. Apri Riepilogo per vederla per categoria.</string>
-    <string name="tutorial_see_spending">Il grafico mostra le spese del mese per categoria. Apri Movimenti per vedere ogni voce.</string>
-    <string name="tutorial_see_activity">Tocca una voce per modificarla o eliminarla. Fine elimina la spesa di prova. Per aggiungere conti o importare il tuo file Excel, tocca l\'ingranaggio in Home.</string>
     <string name="tutorial_finish">Fine</string>
     <string name="tutorial_done">La guida è finita. La spesa di prova è stata eliminata.</string>
     <string name="settings_tutorial">Mostra la guida</string>
+    <string name="tour_next">Avanti</string>
+    <string name="tour_back">Indietro</string>
+    <string name="tour_done">Fine</string>
+    <string name="tour_close">Chiudi</string>
+    <string name="tour_tab_open">Guida di questa scheda</string>
+    <string name="tour_home_accounts">Il saldo totale e il saldo di ogni conto. Tocca un conto per vedere i suoi movimenti.</string>
+    <string name="tour_home_buttons">Aggiungi spesa registra ciò che spendi. I pulsanti sotto registrano entrate, trasferimenti tra conti e operazioni.</string>
+    <string name="tour_home_settings">L\'ingranaggio apre Impostazioni: conti, categorie, budget mensili, saldi iniziali, importazione da Excel, backup, blocco app e la guida.</string>
+    <string name="tour_summary_kind">Passa da quanto hai speso a quanto hai guadagnato.</string>
+    <string name="tour_summary_period">Scegli un mese o un anno intero. Usa le frecce, oppure scorri la pagina a destra o a sinistra.</string>
+    <string name="tour_summary_chart">Il grafico divide il totale per categoria. Tocca una categoria nell\'elenco sotto per vedere le sue voci.</string>
+    <string name="tour_summary_methods">Sotto le categorie, la spesa di ogni conto e carta. Tocca una riga per vedere i suoi movimenti.</string>
+    <string name="tour_summary_budgets">I tuoi budget mensili: quanto ne hai usato e quanto resta. Impostali in Impostazioni, Budget mensili.</string>
+    <string name="tour_trends_view">Mostra mesi o anni, come barre o linee.</string>
+    <string name="tour_trends_accounts">Scegli un conto, oppure Carte per la spesa con carta.</string>
+    <string name="tour_trends_chart">Tocca una barra per vederne il valore. Tocca il titolo del grafico per vedere i movimenti. In vista mensile, scorri o usa le frecce per cambiare anno.</string>
+    <string name="tour_trends_category">In fondo, scegli una categoria per vedere come cambia.</string>
+    <string name="tour_activity_month">Le voci di un mese, dalla più recente. Usa le frecce o scorri per cambiare mese.</string>
+    <string name="tour_activity_search">Cerca in tutti i mesi per descrizione, categoria, conto o importo.</string>
+    <string name="tour_activity_filter">Mostra tutto, solo le spese, solo le entrate, oppure i trasferimenti.</string>
+    <string name="tour_activity_rows">Tocca una voce per modificarla o eliminarla.</string>
+    <string name="tour_inv_section">Passa tra azioni e cripto.</string>
+    <string name="tour_inv_hero">Il valore dei tuoi investimenti e il guadagno o la perdita. Tocca un titolo per vedere le sue operazioni e impostarne il prezzo.</string>
+    <string name="tour_inv_prices">Aggiorna scarica i prezzi di oggi da Yahoo Finance. Quando un ticker non ha un prezzo, una riga sotto l\'intestazione lo elenca: tocca quella riga per scegliere il simbolo giusto.</string>
+    <string name="tour_inv_prices_off">Per ottenere i prezzi da Yahoo Finance, attiva Prezzi di mercato nelle Impostazioni.</string>
+    <string name="tour_inv_add_trade">Aggiungi operazione registra un acquisto o una vendita.</string>
+    <string name="tour_end">Questa è la guida. Ogni scheda ha un pulsante ? che ne mostra la guida. Fine elimina la spesa di prova.</string>
 </resources>

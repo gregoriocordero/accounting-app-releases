@@ -313,6 +313,22 @@ class MarketPricesTest {
         assertEquals(1, fake.calls.size)
     }
 
+    /** The missing-prices status is a card that says it can be tapped; a tap on the card opens the list of tickers. */
+    @Test
+    fun missingPricesCardSaysItCanBeTapped() {
+        seedHoldings()
+        val fake = FakeFetch(mapOf("AAA" to 4_500L, "ALPHACOIN-EUR" to null))
+        show(fake, on = true)
+        openInvestments()
+        composeRule.waitUntilAtLeastOneExists(hasTestTag("price-status"), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag("price-status").assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.inv_prices_missing, "Alphacoin")).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.inv_prices_missing_action)).assertIsDisplayed()
+        composeRule.onNodeWithTag("price-status").performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_not_found)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(str(R.string.inv_prices_not_found)).assertIsDisplayed()
+    }
+
     /** Saving a symbol prices it at once: a found price is stored for the ticker, a missing one stores nothing. */
     @Test
     fun refreshOnePriceStoresFoundPriceAndNothingForMissing() = runBlocking {

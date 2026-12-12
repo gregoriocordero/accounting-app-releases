@@ -12,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -42,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -87,7 +86,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Tab(val labelRes: Int, val icon: ImageVector) {
+internal enum class Tab(val labelRes: Int, val icon: ImageVector) {
     HOME(R.string.tab_home, HomeIcon),
     SUMMARY(R.string.summary_title, PieChartIcon),
     TRENDS(R.string.trends_title, BarChartIcon),
@@ -234,6 +233,11 @@ private fun AppContent(
     // Practice rows of an interrupted tour go at every start; the tour opens only on an empty ledger.
     var tourChecked by rememberSaveable { mutableStateOf(false) }
     var tutorial by rememberSaveable { mutableStateOf<TutorialStep?>(null) }
+    // Stop shown by the first-run tour (TutorialStep.TOUR) or the open tab tour (tabTour): its index in that list.
+    var tourIndex by rememberSaveable { mutableIntStateOf(0) }
+    // The tab whose help button opened its tour; null when no tab tour runs.
+    var tabTour by rememberSaveable { mutableStateOf<Tab?>(null) }
+    val tourTargets = remember { TourTargets() }
     // True only when the tour started by itself (first start): the options dialog follows its Welcome dialog.
     var askOptions by rememberSaveable { mutableStateOf(false) }
     // null: no options dialog; true: the dialog, then the tour; false: the dialog, then nothing (the tour was skipped).
@@ -332,6 +336,33 @@ private fun AppContent(
     }
     val tabs = if (investmentsOn) Tab.entries else Tab.entries.filter { it != Tab.INVESTMENTS }
     if (!investmentsOn && tab == Tab.INVESTMENTS) tab = Tab.HOME
+    // Tab change as a tap or a tour step does it: entering Investments counts as an entry (prices are fetched once per entry).
+    val showTab = { target: Tab ->
+        if (target == Tab.INVESTMENTS && tab != Tab.INVESTMENTS) investmentsEntries++
+        tab = target
+    }
+    val goToStop = { stops: List<TourStop>, i: Int ->
+        tourIndex = i
+        showTab(stops[i].tab)
+    }
+    val fullStops = fullTourStops(tabs, marketPricesOn, budgetsOn)
+    val tabStops = tabTour?.let { tabTourStops(it, marketPricesOn, budgetsOn) }
+    val stop: TourStop? = if (tutorial == TutorialStep.TOUR) fullStops.getOrNull(tourIndex) else tabStops?.getOrNull(tourIndex)
+    // The Add expense step spotlights its button on Home; the other Home buttons are locked meanwhile (homeLocked).
+    SideEffect {
+        tourTargets.active = when {
+            stop != null -> stop.targets
+            tutorial == TutorialStep.ADD_EXPENSE -> listOf(TourKeys.HOME_ADD_EXPENSE)
+            else -> emptyList()
+        }
+    }
+    val closeTabTour = { tabTour = null; tourIndex = 0 }
+    val startTabTour = { t: Tab -> if (tutorial == null) { tabTour = t; tourIndex = 0 } }
+    // An index past the end (a setting turned a stop off): the tab tour closes, the first-run tour goes to its last stop.
+    LaunchedEffect(stop) {
+        if (stop == null && tabTour != null) closeTabTour()
+        if (stop == null && tutorial == TutorialStep.TOUR) goToStop(fullStops, fullStops.lastIndex)
+    }
     var opened by rememberSaveable { mutableStateOf(Opened.NONE) }
     // Where the open destination goes back to: NONE is the tab, SETTINGS for the pages opened from Settings.
     var returnTo by rememberSaveable { mutableStateOf(Opened.NONE) }
@@ -381,6 +412,7 @@ private fun AppContent(
             repository.deleteTutorialRows()
             Tutorial.markDone(context)
             tutorial = null
+            tourIndex = 0
             tab = Tab.HOME
             if (finished) withContext(Dispatchers.Main) { Toast.makeText(context, R.string.tutorial_done, Toast.LENGTH_LONG).show() }
         }
@@ -471,16 +503,16 @@ private fun AppContent(
                     // Only the tour moves to Home after a save; otherwise Back returns where the row was opened.
                     onSaved = {
                         if (tutorial == TutorialStep.FILL_FORM) {
-                            tutorial = TutorialStep.SEE_HOME
-                            tab = Tab.HOME
+                            tutorial = TutorialStep.TOUR
+                            summaryEarned = false
+                            goToStop(fullStops, 0)
                         }
                     },
                     banner = if (tutorial == TutorialStep.FILL_FORM) {
                         {
-                            TutorialHint(
-                                TutorialStep.FILL_FORM,
-                                onSkip = { endTour(false) },
-                                onFinish = { endTour(true) },
+                            TourCard(
+                                2, fullStops.size + 2, R.string.tutorial_fill_form,
+                                R.string.tutorial_skip, { endTour(false) }, onBack = null, nextLabel = null, onNext = null,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
@@ -562,6 +594,7 @@ private fun AppContent(
                     onAppLock = onAppLock,
                     onShowTour = {
                         opened = Opened.NONE
+                        tabTour = null
                         tutorial = TutorialStep.WELCOME
                         tab = Tab.HOME
                     },
@@ -620,124 +653,134 @@ private fun AppContent(
         )
     }
 
-    // The tour lets only its step's target respond (the rest is ignored): the bottom tabs it allows, no swipes,
-    // and on Home during Add expense only the Add expense button (the other Home callbacks are ignored below).
-    val tourLocked = tutorial == TutorialStep.ADD_EXPENSE || tutorial == TutorialStep.SEE_HOME ||
-        tutorial == TutorialStep.SEE_SPENDING || tutorial == TutorialStep.SEE_ACTIVITY
+    // While a tour runs no tab can be tapped or swiped to (the content takes no touch either, see TourSpotlight).
+    // On Home during Add expense only the Add expense button works (the other Home callbacks are ignored below).
+    val tourLocked = tutorial == TutorialStep.ADD_EXPENSE || tutorial == TutorialStep.TOUR || tabTour != null
     val homeLocked = tutorial == TutorialStep.ADD_EXPENSE
-    val allowedTabs: Set<Tab> = when {
-        !tourLocked -> tabs.toSet()
-        tutorial == TutorialStep.SEE_HOME -> setOf(Tab.SUMMARY)
-        tutorial == TutorialStep.SEE_SPENDING -> setOf(Tab.ACTIVITY)
-        else -> emptySet()
-    }
+    val allowedTabs: Set<Tab> = if (tourLocked) emptySet() else tabs.toSet()
 
-    val onSelectTab = { target: Tab ->
-        if (target in allowedTabs) {
-            if (target == Tab.INVESTMENTS && tab != Tab.INVESTMENTS) investmentsEntries++
-            tab = target
-            tutorial = when {
-                tutorial == TutorialStep.SEE_HOME && target == Tab.SUMMARY -> {
-                    // The tour explains the Spent side first.
-                    summaryEarned = false
-                    TutorialStep.SEE_SPENDING
-                }
-                tutorial == TutorialStep.SEE_SPENDING && target == Tab.ACTIVITY -> TutorialStep.SEE_ACTIVITY
-                else -> tutorial
-            }
-        }
-    }
+    val onSelectTab = { target: Tab -> if (target in allowedTabs) showTab(target) }
 
     // Swipe left goes to the next tab in the visible list, right to the previous one; no wrap-around. Off during the tour.
     val stepTab = { step: Int -> if (!tourLocked) tabs.getOrNull(tabs.indexOf(tab) + step)?.let(onSelectTab) }
 
-    Scaffold(
-        bottomBar = { BottomTabs(tabs, allowed = allowedTabs, selected = tab, onSelect = onSelectTab, onStep = stepTab) },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("tab-content")) {
-                // Every tab change slides the page, by swipe or tap; the page leaving keeps its own tab (shownTab).
-                AnimatedContent(
-                    targetState = tab,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = { slideTransform(tabs.indexOf(targetState) > tabs.indexOf(initialState)) },
-                ) { shownTab ->
-                    when (shownTab) {
-                        Tab.HOME -> HomeScreen(
-                            repository,
-                            onAddExpense = { openTransaction(null, TxKind.EXPENSE) },
-                            onAddEarning = { if (!homeLocked) openTransaction(null, TxKind.INCOME) },
-                            onAddTransfer = { if (!homeLocked) openAccountTransfer(null, Opened.NONE) },
-                            onAddTrade = { if (!homeLocked) openTrade(null, Opened.NONE, AssetClass.STOCK, "") },
-                            showInvestments = investmentsOn,
-                            onOpenInvestments = {
-                                if (!homeLocked) {
-                                    if (shownTab != Tab.INVESTMENTS) investmentsEntries++
-                                    tab = Tab.INVESTMENTS
-                                }
-                            },
-                            onOpenSettings = { if (!homeLocked) opened = Opened.SETTINGS },
-                            onOpenMovements = { target -> if (!homeLocked) openMovements(target) },
+    // Tab tour: system Back closes it. First-run tour: Back goes to the previous stop.
+    BackHandler(enabled = tabTour != null) { closeTabTour() }
+    BackHandler(enabled = tutorial == TutorialStep.TOUR && tourIndex > 0) { goToStop(fullStops, tourIndex - 1) }
+    CompositionLocalProvider(LocalTourTargets provides tourTargets) {
+        Scaffold(
+            bottomBar = { BottomTabs(tabs, allowed = allowedTabs, selected = tab, onSelect = onSelectTab, onStep = stepTab) },
+        ) { padding ->
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("tab-content")) {
+                    // Every tab change slides the page, by swipe or tap; the page leaving keeps its own tab (shownTab).
+                    AnimatedContent(
+                        targetState = tab,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = { slideTransform(tabs.indexOf(targetState) > tabs.indexOf(initialState)) },
+                    ) { shownTab ->
+                        when (shownTab) {
+                            Tab.HOME -> HomeScreen(
+                                repository,
+                                onAddExpense = { openTransaction(null, TxKind.EXPENSE) },
+                                onAddEarning = { if (!homeLocked) openTransaction(null, TxKind.INCOME) },
+                                onAddTransfer = { if (!homeLocked) openAccountTransfer(null, Opened.NONE) },
+                                onAddTrade = { if (!homeLocked) openTrade(null, Opened.NONE, AssetClass.STOCK, "") },
+                                showInvestments = investmentsOn,
+                                onOpenInvestments = {
+                                    if (!homeLocked) {
+                                        if (shownTab != Tab.INVESTMENTS) investmentsEntries++
+                                        tab = Tab.INVESTMENTS
+                                    }
+                                },
+                                onOpenSettings = { if (!homeLocked) opened = Opened.SETTINGS },
+                                onOpenMovements = { target -> if (!homeLocked) openMovements(target) },
+                                onShowTour = { startTabTour(Tab.HOME) },
+                            )
+                            Tab.SUMMARY -> SummaryScreen(
+                                repository,
+                                summaryPeriod,
+                                earned = summaryEarned,
+                                onEarned = { summaryEarned = it },
+                                onOpenEntries = openEntries,
+                                onOpenMovements = openMovements,
+                                budgetsOn = budgetsOn,
+                                onShowTour = { startTabTour(Tab.SUMMARY) },
+                            )
+                            Tab.TRENDS -> TrendsScreen(repository, trendsState, onOpenMovements = openMovements, onOpenCategoryEntries = openTrendsEntries, onShowTour = { startTabTour(Tab.TRENDS) })
+                            Tab.ACTIVITY -> ActivityScreen(repository, onOpen = { id -> openActivityRow(id, Opened.NONE) }, state = activityState, onShowTour = { startTabTour(Tab.ACTIVITY) })
+                            Tab.INVESTMENTS -> InvestmentsScreen(
+                                repository,
+                                marketPricesOn = marketPricesOn,
+                                fetchOnEntry = marketPricesOn && investmentsFetchedEntry != investmentsEntries,
+                                onEntryFetch = { investmentsFetchedEntry = investmentsEntries },
+                                fetchPrices = fetchPrices,
+                                search = search,
+                                priceStatus = priceStatus,
+                                // The new trade starts with the asset of the sub-tab: Crypto on the Crypto sub-tab.
+                                onAddTrade = {
+                                    val asset = if (investmentsSection == InvestmentsSection.CRYPTO) AssetClass.CRYPTO else AssetClass.STOCK
+                                    openTrade(null, Opened.NONE, asset, "")
+                                },
+                                section = investmentsSection,
+                                onSection = { investmentsSection = it },
+                                onOpenTrade = { id -> openTrade(id, Opened.NONE, AssetClass.STOCK, "") },
+                                onOpenStock = { ticker ->
+                                    stockTicker = ticker
+                                    stockAsset = AssetClass.STOCK
+                                    opened = Opened.STOCK_TRADES
+                                },
+                                onOpenCoin = { coin ->
+                                    stockTicker = coin
+                                    stockAsset = AssetClass.CRYPTO
+                                    opened = Opened.STOCK_TRADES
+                                },
+                                onOpenOther = { kind ->
+                                    otherKindIndex = kind.ordinal
+                                    opened = Opened.OTHER_INVESTMENTS
+                                },
+                                onOpenCryptoCash = { opened = Opened.CRYPTO_CASH },
+                                onShowTour = { startTabTour(Tab.INVESTMENTS) },
+                            )
+                        }
+                    }
+                    // A tour stop dims the content and takes its touches (the card and the bottom bar stay outside).
+                    if (stop != null) {
+                        TourSpotlight(tourTargets)
+                    } else if (tutorial == TutorialStep.ADD_EXPENSE) {
+                        // Touches pass through: the button itself works, the rest of Home is locked.
+                        TourSpotlight(tourTargets, blockTouches = false)
+                    }
+                }
+                // The card of the current stop, under the tab content and above the bottom bar: it never covers content.
+                val cardModifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                val total = fullStops.size + 2
+                when {
+                    tutorial == TutorialStep.ADD_EXPENSE -> TourCard(
+                        1, total, R.string.tutorial_add_expense, R.string.tutorial_skip, { endTour(false) },
+                        onBack = null, nextLabel = null, onNext = null, modifier = cardModifier,
+                    )
+                    tutorial == TutorialStep.TOUR && stop != null -> {
+                        val fullLast = tourIndex == fullStops.lastIndex
+                        TourCard(
+                            tourIndex + 3, total, stop.text, R.string.tutorial_skip, { endTour(false) },
+                            onBack = if (tourIndex > 0) ({ goToStop(fullStops, tourIndex - 1) }) else null,
+                            nextLabel = if (fullLast) R.string.tutorial_finish else R.string.tour_next,
+                            onNext = if (fullLast) ({ endTour(true) }) else ({ goToStop(fullStops, tourIndex + 1) }),
+                            modifier = cardModifier,
                         )
-                        Tab.SUMMARY -> SummaryScreen(
-                            repository,
-                            summaryPeriod,
-                            earned = summaryEarned,
-                            onEarned = { summaryEarned = it },
-                            onOpenEntries = openEntries,
-                            onOpenMovements = openMovements,
-                            budgetsOn = budgetsOn,
-                        )
-                        Tab.TRENDS -> TrendsScreen(repository, trendsState, onOpenMovements = openMovements, onOpenCategoryEntries = openTrendsEntries)
-                        Tab.ACTIVITY -> ActivityScreen(repository, onOpen = { id -> openActivityRow(id, Opened.NONE) }, state = activityState)
-                        Tab.INVESTMENTS -> InvestmentsScreen(
-                            repository,
-                            marketPricesOn = marketPricesOn,
-                            fetchOnEntry = marketPricesOn && investmentsFetchedEntry != investmentsEntries,
-                            onEntryFetch = { investmentsFetchedEntry = investmentsEntries },
-                            fetchPrices = fetchPrices,
-                            search = search,
-                            priceStatus = priceStatus,
-                            // The new trade starts with the asset of the sub-tab: Crypto on the Crypto sub-tab.
-                            onAddTrade = {
-                                val asset = if (investmentsSection == InvestmentsSection.CRYPTO) AssetClass.CRYPTO else AssetClass.STOCK
-                                openTrade(null, Opened.NONE, asset, "")
-                            },
-                            section = investmentsSection,
-                            onSection = { investmentsSection = it },
-                            onOpenTrade = { id -> openTrade(id, Opened.NONE, AssetClass.STOCK, "") },
-                            onOpenStock = { ticker ->
-                                stockTicker = ticker
-                                stockAsset = AssetClass.STOCK
-                                opened = Opened.STOCK_TRADES
-                            },
-                            onOpenCoin = { coin ->
-                                stockTicker = coin
-                                stockAsset = AssetClass.CRYPTO
-                                opened = Opened.STOCK_TRADES
-                            },
-                            onOpenOther = { kind ->
-                                otherKindIndex = kind.ordinal
-                                opened = Opened.OTHER_INVESTMENTS
-                            },
-                            onOpenCryptoCash = { opened = Opened.CRYPTO_CASH },
+                    }
+                    tabTour != null && stop != null && tabStops != null -> {
+                        val tabLast = tourIndex == tabStops.lastIndex
+                        TourCard(
+                            tourIndex + 1, tabStops.size, stop.text, R.string.tour_close, closeTabTour,
+                            onBack = if (tourIndex > 0) ({ goToStop(tabStops, tourIndex - 1) }) else null,
+                            nextLabel = if (tabLast) R.string.tour_done else R.string.tour_next,
+                            onNext = if (tabLast) closeTabTour else ({ goToStop(tabStops, tourIndex + 1) }),
+                            modifier = cardModifier,
                         )
                     }
                 }
-                // Steps after Add expense: the content is shown but takes no touch (the hint and the bottom bar stay outside).
-                if (tourLocked && !homeLocked) {
-                    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
-                }
-            }
-            // Hint of the current tab step, under the tab content and above the bottom bar: it never covers content.
-            val hint = tutorial
-            if (hint != null && hint != TutorialStep.WELCOME && hint != TutorialStep.FILL_FORM) {
-                TutorialHint(
-                    hint,
-                    onSkip = { endTour(false) },
-                    onFinish = { endTour(true) },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
             }
         }
     }

@@ -26,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -77,6 +79,7 @@ import app.accounting.ui.components.RefreshIcon
 import app.accounting.ui.components.SectionHeader
 import app.accounting.ui.components.Segmented
 import app.accounting.ui.components.ScreenTitle
+import app.accounting.ui.components.ChevronRightIcon
 import app.accounting.ui.components.TopBarBack
 import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
@@ -198,6 +201,8 @@ fun InvestmentsScreen(
     search: suspend (String, Boolean) -> List<SymbolMatch>? = { query, crypto -> searchSymbols(query, crypto) },
     // Kept by AppShell, so the line survives opening a stock page and Back.
     priceStatus: MutableState<PriceStatus?> = remember { mutableStateOf(null) },
+    // The help button opens the tour of this tab; no button when null.
+    onShowTour: (() -> Unit)? = null,
 ) {
     // Null until loaded: figures and the empty text wait for their flows. The other flows only fill lists.
     val holdingsOrNull by remember(repository) { repository.observeHoldings() }.collectAsState(initial = null)
@@ -279,7 +284,7 @@ fun InvestmentsScreen(
                 PillButton(
                     text = stringResource(R.string.inv_add_trade),
                     onClick = onAddTrade,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().tourTarget(TourKeys.INV_ADD_TRADE),
                 )
             }
         }
@@ -287,11 +292,12 @@ fun InvestmentsScreen(
             // The title and the sub-tab switch stay on top while the section scrolls.
             ScreenTitle(
                 stringResource(R.string.inv_title),
+                onHelp = onShowTour, helpModifier = Modifier.tourTarget(TourKeys.INV_HELP),
                 trailing = {
                     // ScreenTitle ends its slot 12 dp from the edge; the chips keep the 24 dp page margin.
                     Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (marketPricesOn) {
-                            IconButton(onClick = refreshPrices, enabled = !fetching, modifier = Modifier.size(48.dp)) {
+                            IconButton(onClick = refreshPrices, enabled = !fetching, modifier = Modifier.size(48.dp).tourTarget(TourKeys.INV_REFRESH)) {
                                 Icon(
                                     RefreshIcon,
                                     contentDescription = stringResource(R.string.inv_refresh_prices),
@@ -303,22 +309,51 @@ fun InvestmentsScreen(
                             options = listOf(stringResource(R.string.inv_section_stocks), stringResource(R.string.inv_section_crypto)),
                             selected = section.ordinal,
                             onSelect = { onSection(InvestmentsSection.entries[it]) },
+                            modifier = Modifier.tourTarget(TourKeys.INV_SECTION),
                         )
                     }
                 },
             )
             priceStatus.value?.takeIf { marketPricesOn }?.let { status ->
-                Text(
-                    text = when (status) {
-                        PriceStatus.Updating -> stringResource(R.string.inv_prices_updating)
-                        PriceStatus.Updated -> stringResource(R.string.inv_prices_updated)
-                        is PriceStatus.Missing -> stringResource(R.string.inv_prices_missing, status.items.joinToString(", ") { it.first })
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors().textSecondary,
-                    modifier = Modifier.screenPadding().padding(top = 4.dp)
-                        .clickable(enabled = status is PriceStatus.Missing, role = Role.Button) { missingOpen = true },
-                )
+                if (status is PriceStatus.Missing) {
+                    // A tappable card, so users see that the missing tickers can be fixed.
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = appColors().fill,
+                        modifier = Modifier.screenPadding().padding(top = 4.dp).fillMaxWidth().testTag("price-status")
+                            .clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { missingOpen = true }
+                            .tourTarget(TourKeys.INV_STATUS),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.inv_prices_missing, status.items.joinToString(", ") { it.first }),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = appColors().textPrimary,
+                                )
+                                Text(
+                                    text = stringResource(R.string.inv_prices_missing_action),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = appColors().textSecondary,
+                                )
+                            }
+                            Icon(ChevronRightIcon, contentDescription = null, tint = appColors().textSecondary)
+                        }
+                    }
+                } else {
+                    Text(
+                        text = when (status) {
+                            PriceStatus.Updating -> stringResource(R.string.inv_prices_updating)
+                            else -> stringResource(R.string.inv_prices_updated)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors().textSecondary,
+                        modifier = Modifier.screenPadding().padding(top = 4.dp).tourTarget(TourKeys.INV_STATUS),
+                    )
+                }
             }
             val missing = (priceStatus.value as? PriceStatus.Missing)?.items.orEmpty()
             if (missingOpen && missing.isNotEmpty()) {
@@ -348,7 +383,11 @@ fun InvestmentsScreen(
             Column(Modifier.weight(1f).verticalScroll(scroll)) {
                 Spacer(Modifier.height(16.dp))
                 if (!crypto) {
-                    HeroAmount(caption = heroCaption, amount = if (stocksLoaded) formatCents(summary.heroCents) else "")
+                    HeroAmount(
+                        caption = heroCaption,
+                        amount = if (stocksLoaded) formatCents(summary.heroCents) else "",
+                        modifier = Modifier.tourTarget(TourKeys.INV_HERO),
+                    )
                     if (stocksLoaded) PortfolioStats(summary, showInvested = summary.heroKind != HeroKind.INVESTED)
 
                     if (stocksLoaded && trades.isEmpty()) {
@@ -399,6 +438,7 @@ fun InvestmentsScreen(
                     HeroAmount(
                         caption = stringResource(if (cryptoUnpriced) R.string.inv_crypto_hero_partial else R.string.inv_crypto_hero),
                         amount = if (cryptoLoaded) formatCents(cryptoHero) else "",
+                        modifier = Modifier.tourTarget(TourKeys.INV_HERO),
                     )
                     if (cryptoLoaded) PortfolioStats(cryptoSummary, showInvested = true)
                     SectionHeader(stringResource(R.string.inv_holdings))

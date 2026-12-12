@@ -16,7 +16,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: App documentation]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.7 for Android]
+  #text(size: 12pt)[Version 2.3.0 for Android]
   #v(1.2cm)
 ]
 
@@ -33,23 +33,29 @@ You add expenses, earnings and investment trades by hand, or import the whole le
 
 == First-run tour <tour>
 
-When the app opens with no entries, a five-step tour starts by itself and guides you through a practice entry. Its welcome card offers *Start the tour* (*Inizia la guida*) and *Skip* (*Salta*).
+When the app opens with no entries, a welcome card starts by itself and guides you through a practice entry. The card offers *Start the tour* (*Inizia la guida*) and *Skip* (*Salta*).
 
 On the first start only, either button is followed by the dialog *Your options* (*Le tue opzioni*), which says "Choose now. You can change these later in Settings." It does not appear when you replay the tour from *Settings*. It holds six switches that work as in *Settings* and apply at once: *Investments tab* (on), *Budgets* (on), *Market prices* (off), *Button vibration* (on), *App lock* (off) and *Check for updates automatically* (off). Turning on *App lock* asks for the phone's unlock, so the phone needs a screen lock (see @settings). *Continue* (*Continua*) closes the dialog: after *Start the tour* the tour goes on with step 1, and after *Skip* the app opens with no tour.
 
 #shot("tutorial_options.png", [The *Your options* dialog at the first start.])
 
-The steps are:
+The tour starts with two steps on the practice entry: on *Home*, tap *Add expense* (*Aggiungi spesa*), the only button that responds; then fill in the form, an amount, a category and an account, and tap *Save* (*Salva*). After that the tour walks through every tab in order: *Home*, *Summary* (*Riepilogo*), *Trends* (*Andamento*), *Activity* (*Movimenti*) and *Investments* (*Investimenti*) when that tab is on. Each tab has one stop per main part (see @tab-tours), and the last stop is on *Home*, at the question mark. The card reads *Step x of n*: with every option on, the tour has 23 steps, and the Investments stops and the budget stop drop out when their switches are off. Each stop dims the screen except the element it explains, and the card explains that element. *Next* (*Avanti*) and *Back* (*Indietro*) move between the stops, *Finish* (*Fine*) on the last stop ends the tour, and *Skip* (*Salta*) ends it at any stop.
 
-+ On *Home*, tap *Add expense*.
-+ Fill in the form: an amount, a category and an account, then *Save*.
-+ *Home* shows the lower balance. Open *Summary* (*Riepilogo*).
-+ *Summary* shows the expense in its category. Open *Activity* (*Movimenti*).
-+ *Activity* lists the entry. Tap *Finish* (*Fine*).
+During the tour the bottom bar, the tabs, the swipes and the dimmed screen take no tap. The practice entry is deleted when the tour ends, so enter nothing personal during the tour.
 
-During the tour only the target of the current step responds: at step 1 only *Add expense* (*Aggiungi spesa*) on *Home*, in the form every field and *Save* (*Salva*), at step 3 only the *Summary* tab (*Riepilogo*), at step 4 only the *Activity* tab (*Movimenti*), and at step 5 only *Finish* (*Fine*). The other buttons, the gear, the account rows, the *Investments* row, the other tabs and swipes do nothing until the tour ends. *Skip* (*Salta*) ends the tour at any time.
+#shot("tutorial_tour.png", [A middle stop of the tour, on *Summary*: the chart is lit and the card explains it.])
 
-*Finish* and *Skip* both delete the practice entry, so the ledger is blank again, and *Finish* adds "That was the tour. Your practice expense is gone." The practice entry is deleted when the tour ends, so enter nothing personal during the tour. The tour does not start again by itself, but *Show the tour* (*Mostra la guida*) in *Settings* replays it, never touching your own entries.
+*Finish* and *Skip* both delete the practice entry, so the ledger is blank again, and *Finish* adds "That was the tour. Your practice expense is gone." The tour does not start again by itself, but *Show the tour* (*Mostra la guida*) in *Settings* replays it, never touching your own entries.
+
+== Tab tours <tab-tours>
+
+Every tab has a question mark (?) button that shows the tour of that tab alone, *Tour of this tab* (*Guida di questa scheda*). It is at the top right: on *Home* it sits to the left of the gear, and on the other tabs it sits in its own row above the title. The card shows *Step x of n*, *Back* (*Indietro*) and *Next* (*Avanti*), and *Close* (*Chiudi*) at any stop. On the last stop the button reads *Done* (*Fine*). The phone's Back button closes the tour. While it runs, the tabs and the content take no tap. The stops are:
+
+- *Home*: the account balances (tap an account to see its movements), the buttons *Add expense* and, under it, *Earning*, *Transfer* and *Trade*, and the gear, which opens *Settings*.
+- *Summary* (*Riepilogo*): the *Spent* and *Earned* switch, the period (arrows or swipe), the chart with its legend, the rows *By payment method*, and *Budgets* when the *Budgets* switch is on.
+- *Trends* (*Andamento*): the view (months or years, bars or lines), the account choice or *Cards* (*Carte*), the chart (tap a bar for its value, tap the chart title for its movements, and in the monthly view swipe or use the arrows for another year), and the category at the bottom.
+- *Activity* (*Movimenti*): the month (arrows or swipe), the search, the filters *All* (*Tutti*), *Spent* (*Spese*), *Earned* and *Transfers* (*Trasferimenti*), and the entries, where a tap changes or deletes one.
+- *Investments* (*Investimenti*): the *Stocks* (*Azioni*) and *Crypto* (*Cripto*) chips, the value and the holdings, the price status with *Refresh prices* when *Market prices* is on (or the note to turn it on when it is off), and *Add trade* (*Aggiungi operazione*).
 
 // ---------------------------------------------------------------- 2. Navigation
 = Navigation
@@ -74,7 +80,7 @@ Three terms recur in this guide:
   caption: [The Home tab: the total balance, the store balances, the *Investments* row and the add buttons.],
 ) <fig-home>
 
-*Home* has no title. The *Total balance* (*Saldo totale*) is the sum of all accounts and includes every movement, transfers too, but not your investments. Below it, *Bank account*, *Cash* and each account you added show one balance each, in the order you created them, and tapping one lists its movements (see @movements). A closed account is listed only while its balance is not zero.
+*Home* has no title. At its top right, the question mark (?) opens the tour of *Home* (see @tab-tours), and the gear opens *Settings*. The *Total balance* (*Saldo totale*) is the sum of all accounts and includes every movement, transfers too, but not your investments. Below it, *Bank account*, *Cash* and each account you added show one balance each, in the order you created them, and tapping one lists its movements (see @movements). A closed account is listed only while its balance is not zero.
 
 The *Investments* row (*Investimenti*) shows the market value of your open investments, using the latest price, typed or fetched (see @market), and the cost of a holding with no price. It is empty when no holding is open, and it opens the *Investments* tab (see @investments). Buying a stock lowers the balance of the account you chose, and the stock's value appears here instead.
 
@@ -317,7 +323,7 @@ Each kind shows *Paid in* (*Versato*), the money that left the accounts, and *Ta
 The *Market prices* switch in *Settings*, *Investments* (see @settings) is off by default. Its note says "Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent." When it is on:
 
 - The *Investments* tab fetches the prices of your open holdings each time you enter the tab, and when you tap *Refresh prices* (*Aggiorna prezzi*), the refresh icon beside the title. Nothing is fetched in the background.
-- A status line under the title shows *Updating prices…* (*Aggiornamento prezzi…*), then *Prices updated* (*Prezzi aggiornati*), or *No price for:* (*Nessun prezzo per:*) with the tickers that got none. The line stays when you open a stock or coin page and come back. Tap that line to open *Prices not found* (*Prezzi non trovati*), which lists the tickers. Tap a ticker to open the dialog *Choose the Yahoo Finance symbol for [ticker]* (*Scegli il simbolo Yahoo Finance per [ticker]*). Its field starts with the ticker. Type a ticker, a name or an ISIN, then tap *Search* (*Cerca*). Each result shows its symbol, name and exchange. Tap the result you want: it is saved as the *Market symbol* (*Simbolo di mercato*) of the holding, and the prices are fetched again. Nothing is chosen for you.
+- A status line under the title shows *Updating prices…* (*Aggiornamento prezzi…*), then *Prices updated* (*Prezzi aggiornati*). When some tickers got no price, a grey card under the title reads *No price for:* (*Nessun prezzo per:*) with those tickers, then *Tap here to choose the right symbol.* (*Tocca qui per scegliere il simbolo giusto.*), with a chevron on the right. The card stays when you open a stock or coin page and come back. Tap it to open *Prices not found* (*Prezzi non trovati*), which lists the tickers. Tap a ticker to open the dialog *Choose the Yahoo Finance symbol for [ticker]* (*Scegli il simbolo Yahoo Finance per [ticker]*). Its field starts with the ticker. Type a ticker, a name or an ISIN, then tap *Search* (*Cerca*). Each result shows its symbol, name and exchange. Tap the result you want: it is saved as the *Market symbol* (*Simbolo di mercato*) of the holding, and the prices are fetched again. Nothing is chosen for you.
 - Each price found is saved like a typed one, dated today, and the latest price counts. A typed price still works, and the next fetch replaces it.
 - Prices in other currencies are converted to euro with Yahoo's exchange rates. London prices, quoted in pence, are divided by 100 first.
 - Each stock page and coin page has the row *Market symbol* (*Simbolo di mercato*). Its default is the ticker for a stock and `COIN-EUR` for a coin. Tap the row to type another symbol; an empty field uses the default. The dialog *Market symbol of [ticker]* says "Default: [symbol]. Leave empty to use it." The symbols are stored in the app settings, not in the backup. The *Market symbol* dialog has the button *Search Yahoo Finance* (*Cerca su Yahoo Finance*), with the same search. After you save a symbol there, the page fetches its price at once and shows *No price found for this symbol* (*Nessun prezzo trovato per questo simbolo*) when Yahoo has none.
@@ -328,7 +334,7 @@ The *Market prices* switch in *Settings*, *Investments* (see @settings) is off b
   gutter: 1cm,
   [#figure(
     image("screenshots/investments_prices.png", width: 95%),
-    caption: [The *Stocks* sub-tab with *Market prices* on: the status line and the market value.],
+    caption: [The *Stocks* sub-tab with *Market prices* on: the grey card for a ticker with no price, and the market value.],
   ) <fig-investments-prices>],
   [#figure(
     image("screenshots/stock_market_symbol.png", width: 95%),
@@ -395,7 +401,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help* (*Aiuto*) has three rows. *Show the tour* (*Mostra la guida*) replays the first-run tour (see @tour). *User manual* (*Manuale d'uso*) and *App documentation* (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.7*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About* (*Informazioni*) shows the app name and its version, for example *Version 2.3.0*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>

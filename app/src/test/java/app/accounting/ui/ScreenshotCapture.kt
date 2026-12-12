@@ -516,7 +516,7 @@ class ScreenshotCapture {
 
     /**
      * Tour shots on an empty database: the welcome dialog, the options dialog after Start, step 1 on Home,
-     * step 2 in the form, step 5 on Activity.
+     * step 2 in the form, the Summary chart stop, the end stop.
      */
     @Test
     fun captureTutorial() {
@@ -550,18 +550,17 @@ class ScreenshotCapture {
             typeInto(0, "12.50")
             capture(outDir, "tutorial_form.png")
 
-            // Save, then steps 3 to 5 through the tabs.
+            // Save, then Next through every tab's tour stops; shots at the Summary chart and the end stop.
             composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.edit_save)) and isEnabled(), timeoutMillis = 10_000)
             composeRule.onNodeWithText(str(R.string.edit_save)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-            awaitText(str(R.string.tutorial_see_home))
-            composeRule.onNode(hasText(str(R.string.summary_title)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
-            composeRule.waitForIdle()
-            awaitText(str(R.string.tutorial_see_spending))
-            composeRule.onNode(hasText(str(R.string.activity_title)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
-            composeRule.waitForIdle()
-            awaitText(str(R.string.tutorial_see_activity))
-            // The practice row loads after the title: wait for its category.
+            // After Save the tour walks every tab: Next until the Summary chart, then on to the last stop.
+            awaitText(str(R.string.tour_home_accounts))
+            tourNextUntil(R.string.tour_summary_chart)
+            // The practice row loads after the title: wait for its category in the legend.
             awaitText("Other")
+            capture(outDir, "tutorial_tour.png")
+            tourNextUntil(R.string.tour_end)
+            composeRule.waitForIdle()
             capture(outDir, "tutorial_finish.png")
         } finally {
             Tutorial.autoStartEnabled = false
@@ -685,6 +684,15 @@ class ScreenshotCapture {
     private fun back() {
         composeRule.onNodeWithContentDescription(str(R.string.edit_back)).performClick()
         composeRule.waitForIdle()
+    }
+
+    /** Presses Next until the card shows [stopText]. */
+    private fun tourNextUntil(stopText: Int) {
+        while (composeRule.onAllNodes(hasText(str(stopText))).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithText(str(R.string.tour_next)).performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitForIdle()
+        }
+        awaitText(str(stopText))
     }
 
     private fun awaitText(text: String) {

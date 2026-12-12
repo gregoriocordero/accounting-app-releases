@@ -34,6 +34,7 @@ import app.accounting.ui.components.HeroAmount
 import app.accounting.ui.components.PillButton
 import app.accounting.ui.components.commonLabelSize
 import app.accounting.ui.components.SettingsIcon
+import app.accounting.ui.components.HelpIcon
 import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
 
@@ -48,6 +49,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenMovements: (MovementsTarget) -> Unit,
     showInvestments: Boolean = true,
+    // The help button opens the tour of this tab; no button when null.
+    onShowTour: (() -> Unit)? = null,
 ) {
     val accounts = rememberAccounts(repository)
     // Null until the database answers: the figures stay blank instead of showing a false zero.
@@ -70,44 +73,57 @@ fun HomeScreen(
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp), contentAlignment = Alignment.CenterEnd) {
-                IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        SettingsIcon,
-                        contentDescription = stringResource(R.string.tab_settings),
-                        tint = appColors().textPrimary,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onShowTour != null) {
+                        IconButton(onClick = onShowTour, modifier = Modifier.size(48.dp).tourTarget(TourKeys.HOME_HELP)) {
+                            Icon(
+                                HelpIcon,
+                                contentDescription = stringResource(R.string.tour_tab_open),
+                                tint = appColors().textPrimary,
+                            )
+                        }
+                    }
+                    IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp).tourTarget(TourKeys.HOME_SETTINGS)) {
+                        Icon(
+                            SettingsIcon,
+                            contentDescription = stringResource(R.string.tab_settings),
+                            tint = appColors().textPrimary,
+                        )
+                    }
                 }
             }
             // Landscape phones have little height: the gap is small on wide screens.
             BoxWithConstraints { Spacer(Modifier.height(if (maxWidth >= 600.dp) 8.dp else 56.dp)) }
-            HeroAmount(
-                caption = stringResource(R.string.home_total),
-                amount = if (loaded) formatCents(balances.values.sum()) else "",
-            )
-            Spacer(Modifier.height(32.dp))
-            shown.forEach { account ->
-                val store = account.store
-                val label = storeLabel(store, accounts)
-                ValueRow(
-                    label = label,
-                    value = if (loaded) formatCents(balances[store] ?: 0L) else "",
-                    onClick = {
-                        onOpenMovements(
-                            MovementsTarget(label, "", MovementsTarget.FIRST_DAY, MovementsTarget.LAST_DAY, store, false, emptyList(), balanceLabel),
-                        )
-                    },
+            Column(Modifier.fillMaxWidth().tourTarget(TourKeys.HOME_ACCOUNTS)) {
+                HeroAmount(
+                    caption = stringResource(R.string.home_total),
+                    amount = if (loaded) formatCents(balances.values.sum()) else "",
                 )
-            }
-            if (showInvestments) {
-                ValueRow(
-                    label = stringResource(R.string.home_investments),
-                    value = portfolio?.let { investmentsValue(it) }.orEmpty(),
-                    onClick = onOpenInvestments,
-                )
+                Spacer(Modifier.height(32.dp))
+                shown.forEach { account ->
+                    val store = account.store
+                    val label = storeLabel(store, accounts)
+                    ValueRow(
+                        label = label,
+                        value = if (loaded) formatCents(balances[store] ?: 0L) else "",
+                        onClick = {
+                            onOpenMovements(
+                                MovementsTarget(label, "", MovementsTarget.FIRST_DAY, MovementsTarget.LAST_DAY, store, false, emptyList(), balanceLabel),
+                            )
+                        },
+                    )
+                }
+                if (showInvestments) {
+                    ValueRow(
+                        label = stringResource(R.string.home_investments),
+                        value = portfolio?.let { investmentsValue(it) }.orEmpty(),
+                        onClick = onOpenInvestments,
+                    )
+                }
             }
         }
         // Fixed at the bottom. Wide screens (landscape) put all buttons in one row; the width is the screen's, before the margins.
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).tourTarget(TourKeys.HOME_BUTTONS)) {
             val expense = stringResource(R.string.add_expense)
             val wide = maxWidth >= 600.dp
             val n = quiet.size
@@ -120,14 +136,14 @@ fun HomeScreen(
             val labelSize = commonLabelSize(quiet, MaterialTheme.typography.titleMedium, cell)
             if (wide) {
                 Row(Modifier.screenPadding().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PillButton(expense, onAddExpense, Modifier.weight(2f))
+                    PillButton(expense, onAddExpense, Modifier.weight(2f).tourTarget(TourKeys.HOME_ADD_EXPENSE))
                     QuietButton(earning, earningName, labelSize, onAddEarning, Modifier.weight(1f))
                     QuietButton(transfer, transferName, labelSize, onAddTransfer, Modifier.weight(1f))
                     if (showInvestments) QuietButton(trade, tradeName, labelSize, onAddTrade, Modifier.weight(1f))
                 }
             } else {
                 Column(Modifier.screenPadding().fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton(expense, onAddExpense, Modifier.fillMaxWidth())
+                    PillButton(expense, onAddExpense, Modifier.fillMaxWidth().tourTarget(TourKeys.HOME_ADD_EXPENSE))
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         QuietButton(earning, earningName, labelSize, onAddEarning, Modifier.weight(1f))
                         QuietButton(transfer, transferName, labelSize, onAddTransfer, Modifier.weight(1f))

@@ -17,7 +17,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.7 for Android]
+  #text(size: 12pt)[Version 2.3.0 for Android]
   #v(1.2cm)
 ]
 
@@ -53,11 +53,11 @@ The app needs Android 8.0 or later.
 
 == The first-start tour <howto-tour>
 
-The tour teaches the main steps with a practice entry. It starts by itself the first time you open the app. A Welcome card explains it: tap *Start the tour* (*Inizia la guida*) to begin or *Skip* (*Salta*) to close it.
+The tour teaches the main steps with a practice entry, then shows you every tab. It starts by itself the first time you open the app. A Welcome card explains it: tap *Start the tour* (*Inizia la guida*) to begin or *Skip* (*Salta*) to close it.
 
 #pair(
   shot("tutorial_welcome.png", [The Welcome card, with *Start the tour* and *Skip*.]),
-  shot("tutorial_home.png", [Step 1 of 5 on the *Home* tab, with the hint card at the bottom.]),
+  shot("tutorial_home.png", [Step 1 of 23 on the *Home* tab, with *Add expense* lit and the hint card at the bottom.]),
 )
 
 Either button leads to *Your options* (*Le tue opzioni*), shown only at the first start. Its six switches are the ones in *Settings*, and they take effect at once:
@@ -73,20 +73,34 @@ Either button leads to *Your options* (*Le tue opzioni*), shown only at the firs
 
 Tap *Continue* (*Continua*). After *Start the tour*, the tour goes on with step 1. After *Skip*, the app opens without it.
 
-A card at the bottom of the screen tells you what to do at each of the five steps. During the tour only the target of the current step responds: at step 1 only *Add expense* (*Aggiungi spesa*) on *Home*, in the form every field and *Save* (*Salva*), at step 3 only the *Summary* tab (*Riepilogo*), at step 4 only the *Activity* tab (*Movimenti*), and at step 5 only *Finish* (*Fine*). The other buttons, the gear, the account rows, the *Investments* row, the other tabs and swipes do nothing until the tour ends. You can leave at any point with *Skip* (*Salta*), which ends the tour and deletes the practice entry. The practice entry is deleted when the tour ends, so enter nothing personal during the tour.
+The tour has two steps with the practice entry, then one or more stops for each tab, and a last stop on *Home*. The first card reads *Step 1 of 23* when every option is on. The number of stops depends on the switches: without the *Investments* tab there are no Investments stops, and without *Budgets* there is no budget stop. Each stop dims the screen except the part it explains, and a card at the bottom says what that part is for.
 
-+ On *Home*, tap *Add expense*.
++ On *Home*, tap *Add expense* (*Aggiungi spesa*). Only this button responds.
 + In the form, type an amount such as `12.50`, choose a category and an account, then tap *Save* (*Salva*). The date is today; tap it to change it.
-+ *Home* shows the new balance. Tap *Summary* (*Riepilogo*).
-+ *Summary* shows the expense in its category. Tap *Activity* (*Movimenti*).
-+ *Activity* lists the practice entry. Tap *Finish*.
++ Read each stop. Tap *Next* (*Avanti*) to go on, and *Back* (*Indietro*) to go back one stop. The stops go through *Home*, *Summary* (*Riepilogo*), *Trends* (*Andamento*), *Activity* (*Movimenti*) and *Investments* (*Investimenti*), in that order, and the tabs cannot be tapped while the tour runs.
++ On the last stop, which is on *Home* at the question mark (see *Tour of a tab*), tap *Finish* (*Fine*).
+
+#shot("tutorial_tour.png", [A middle stop of the tour, on *Summary*: the chart is lit and the card says what it is.])
 
 #pair(
-  shot("tutorial_form.png", [Step 2 of 5, with the hint above the form.]),
-  shot("tutorial_finish.png", [Step 5 of 5, with *Finish*.]),
+  shot("tutorial_form.png", [Step 2 of 23, with the hint above the form.]),
+  shot("tutorial_finish.png", [The last stop, with *Finish*.]),
 )
 
-*Finish* and *Skip* both delete the practice entry, so you start with a blank sheet. *Finish* ends with "That was the tour. Your practice expense is gone." and the tour does not start by itself again. To replay it, tap the gear at the top right of *Home*, open *Settings* (*Impostazioni*) and tap *Show the tour* (*Mostra la guida*). Replaying skips *Your options* and never touches your own entries.
+During the tour the bottom bar, the tabs, the swipes and the screen behind the dimming take no tap. You can leave at any stop with *Skip* (*Salta*), which ends the tour and deletes the practice entry. *Finish* does the same. The practice entry is deleted when the tour ends, so enter nothing personal during the tour.
+
+*Result:* the practice entry is gone and you start with a blank sheet. *Finish* ends with "That was the tour. Your practice expense is gone." and the tour does not start by itself again. To replay it, tap the gear at the top right of *Home*, open *Settings* (*Impostazioni*) and tap *Show the tour* (*Mostra la guida*). Replaying skips *Your options* and never touches your own entries.
+
+== Tour of a tab <howto-tab-tour>
+
+Each tab has a short tour of its own parts. Its button is a question mark (?), at the top right of the tab: on *Home* it sits to the left of the gear, and on the other tabs it sits above the title.
+
++ Open the tab, for example *Trends* (*Andamento*).
++ Tap the question mark. The card at the bottom shows *Step 1 of 4* (the number of stops of that tab) and the first explanation.
++ Tap *Next* (*Avanti*) and *Back* (*Indietro*) to move between the stops. On the last stop the button reads *Done* (*Fine*).
++ Tap *Close* (*Chiudi*) to end the tour at any stop. The phone's Back button ends it too.
+
+*Result:* the tour shows only that tab, and the tabs and the content take no tap while it is open. When it closes, the tab works as before.
 
 == Find your way around <howto-tabs>
 
@@ -515,9 +529,9 @@ Fetch the current prices of your holdings from the internet, instead of typing t
 + Read its note: "Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent." (*I prezzi arrivano da Yahoo Finance quando apri Investimenti o tocchi Aggiorna prezzi. Vengono inviati solo i simboli dei titoli.*)
 + Open *Investments*. The app fetches the prices. To fetch them again, tap the refresh icon at the top right, named *Refresh prices* (*Aggiorna prezzi*).
 
-Under the title, a line shows the status: *Updating prices…* (*Aggiornamento prezzi…*) while the app works, *Prices updated* (*Prezzi aggiornati*) when it is done, or "No price for:" (*Nessun prezzo per:*) followed by the tickers that had no price. Tap that line to fix the tickers that have no price (see *Fix a stock without a price*).
+Under the title, a line shows the status: *Updating prices…* (*Aggiornamento prezzi…*) while the app works, and *Prices updated* (*Prezzi aggiornati*) when it is done. When some tickers have no price, a grey card replaces the line: "No price for:" (*Nessun prezzo per:*) followed by those tickers, and under them "Tap here to choose the right symbol." (*Tocca qui per scegliere il simbolo giusto.*), with a chevron on the right. Tap the card to fix the tickers that have no price (see *Fix a stock without a price*).
 
-#shot("investments_prices.png", [The *Investments* tab with *Market prices* on, and the refresh icon at the top right.])
+#shot("investments_prices.png", [The *Investments* tab with *Market prices* on: the grey card for a ticker with no price, and the refresh icon at the top right.])
 
 *Result:* prices are fetched only when you open *Investments* or tap *Refresh prices*, never in the background. While the switch is off, nothing is sent. Typing a price still works (see *Update the price of a stock*).
 
@@ -562,7 +576,7 @@ The dialog also has the button *Search Yahoo Finance* (*Cerca su Yahoo Finance*)
 
 Find the Yahoo Finance symbol of a holding that has no price, and save it.
 
-+ Open *Investments* (*Investimenti*) and tap the line "No price for:" (*Nessun prezzo per:*) under the title. The screen *Prices not found* (*Prezzi non trovati*) opens with the tickers that had no price.
++ Open *Investments* (*Investimenti*) and tap the grey card under the title, the one that reads "No price for:" (*Nessun prezzo per:*) and "Tap here to choose the right symbol." (*Tocca qui per scegliere il simbolo giusto.*). The screen *Prices not found* (*Prezzi non trovati*) opens with the tickers that had no price.
 + Tap a ticker. The dialog "Choose the Yahoo Finance symbol for" the ticker opens, with the ticker in the field.
 + Change the text if you want. Type a ticker such as `AAA.DE`, a name or an ISIN, then tap *Search* (*Cerca*).
 + Read the results. Each one shows its symbol, its name and its exchange. Tap the one that matches your holding. The app saves it as the *Market symbol* (*Simbolo di mercato*) and fetches the prices again.

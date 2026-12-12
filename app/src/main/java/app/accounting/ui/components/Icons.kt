@@ -87,6 +87,14 @@ val SearchIcon: ImageVector = lineIcon("Search", "M10.5 4.5a6 6 0 1 0 0 12a6 6 0
 
 /** Cross of two strokes. */
 val CloseIcon: ImageVector = lineIcon("Close", "M6 6l12 12M18 6L6 18")
+
+/** Circle with a question mark: help. */
+val HelpIcon: ImageVector = lineIcon(
+    "Help",
+    "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0",
+    "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7",
+    "M12 17h.01",
+)
 /** Two arrows chasing each other around a circle: refresh. */
 val RefreshIcon: ImageVector = lineIcon(
     "Refresh",

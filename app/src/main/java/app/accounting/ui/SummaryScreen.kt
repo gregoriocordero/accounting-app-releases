@@ -43,6 +43,7 @@ fun SummaryScreen(
     onOpenEntries: (CategoryEntriesTarget) -> Unit,
     onOpenMovements: (MovementsTarget) -> Unit,
     budgetsOn: Boolean = false,
+    onShowTour: (() -> Unit)? = null,
 ) {
     CategoryBreakdownScreen(
         repository = repository,
@@ -59,12 +60,17 @@ fun SummaryScreen(
                 options = listOf(stringResource(R.string.spent_label), stringResource(R.string.earned_label)),
                 selected = if (earned) 1 else 0,
                 onSelect = { onEarned(it == 1) },
-                modifier = Modifier.padding(end = 12.dp),
+                modifier = Modifier.padding(end = 12.dp).tourTarget(TourKeys.SUMMARY_KIND),
             )
         },
-        footer = if (earned) null else { range -> PaymentMethodSection(repository, range, period, onOpenMovements) },
+        footer = if (earned) null else { range ->
+            Column(Modifier.fillMaxWidth().tourTarget(TourKeys.SUMMARY_METHODS)) {
+                PaymentMethodSection(repository, range, period, onOpenMovements)
+            }
+        },
         // Budgets are a month's figure: the Spent side only, and not in Year mode.
         budgets = if (!budgetsOn || earned || period.yearly) null else { range -> BudgetSection(repository, range) },
+        onShowTour = onShowTour,
     )
 }
 
@@ -76,8 +82,11 @@ private fun BudgetSection(repository: AccountingRepository, range: ClosedRange<L
         .collectAsState(initial = null)
     val usage = budgetUsageOf(totals ?: return, categories ?: return)
     if (usage.isEmpty()) return
-    SectionHeader(stringResource(R.string.budgets_section))
-    usage.forEach { BudgetRow(it) }
+    // The tour's budgets stop targets this section only while it has rows.
+    Column(Modifier.fillMaxWidth().tourTarget(TourKeys.SUMMARY_BUDGETS)) {
+        SectionHeader(stringResource(R.string.budgets_section))
+        usage.forEach { BudgetRow(it) }
+    }
 }
 
 /** Name, "€spent of €budget", a thin bar (spent over budget, capped at full), then "€x left" or "€x over" in the error colour. */

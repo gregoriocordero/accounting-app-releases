@@ -86,8 +86,9 @@ fun CategoryBreakdownScreen(
     trailing: (@Composable () -> Unit)? = null,
     footer: (@Composable (ClosedRange<LocalDate>) -> Unit)? = null,
     budgets: (@Composable (ClosedRange<LocalDate>) -> Unit)? = null,
+    onShowTour: (() -> Unit)? = null,
 ) {
-    CategoryBreakdownPage(repository, kind, period, titleRes, centerRes, otherRes, emptyRes, onOpenEntries, trailing, footer, budgets)
+    CategoryBreakdownPage(repository, kind, period, titleRes, centerRes, otherRes, emptyRes, onOpenEntries, trailing, footer, budgets, onShowTour)
 }
 
 @Composable
@@ -103,6 +104,7 @@ private fun CategoryBreakdownPage(
     trailing: (@Composable () -> Unit)?,
     footer: (@Composable (ClosedRange<LocalDate>) -> Unit)?,
     budgets: (@Composable (ClosedRange<LocalDate>) -> Unit)?,
+    onShowTour: (() -> Unit)?,
 ) {
     val range = spendingRange(period.yearly, period.month, period.year)
     val from = range.start
@@ -145,14 +147,18 @@ private fun CategoryBreakdownPage(
         }
     }
     Column(Modifier.fillMaxSize().horizontalSwipe(onSwipeLeft = { stepPeriod(1) }, onSwipeRight = { stepPeriod(-1) })) {
-        ScreenTitle(stringResource(titleRes), trailing = trailing)
+        ScreenTitle(
+            stringResource(titleRes), trailing = trailing,
+            onHelp = onShowTour, helpModifier = Modifier.tourTarget(TourKeys.SUMMARY_HELP),
+        )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).animateContentSize().padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
             // The period: Month or Year on the left, the selector on the right (it wraps when the width is short).
             FlowRow(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 12.dp),
+                    .padding(start = 24.dp, end = 12.dp)
+                    .tourTarget(TourKeys.SUMMARY_PERIOD),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -170,7 +176,7 @@ private fun CategoryBreakdownPage(
             // Nothing but the controls until the totals and categories of this kind have arrived. Until the new
             // period loads, the last figures stay (the flows keep their last value), so the page never blanks.
             if (loaded) {
-                Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(top = 24.dp).tourTarget(TourKeys.SUMMARY_CHART), contentAlignment = Alignment.Center) {
                     DonutChart(
                         slices = slices,
                         centerTop = stringResource(centerRes),
@@ -182,10 +188,12 @@ private fun CategoryBreakdownPage(
                 if (rows.isEmpty()) {
                     EmptyState(stringResource(emptyRes))
                 } else {
-                    slices.forEachIndexed { i, slice ->
-                        SliceRow(slice, total, onClick = {
-                            onOpenEntries(CategoryEntriesTarget(kind, slice.label, groups[i].map { it.id }))
-                        })
+                    Column(Modifier.tourTarget(TourKeys.SUMMARY_LEGEND)) {
+                        slices.forEachIndexed { i, slice ->
+                            SliceRow(slice, total, onClick = {
+                                onOpenEntries(CategoryEntriesTarget(kind, slice.label, groups[i].map { it.id }))
+                            })
+                        }
                     }
                     footer?.invoke(range)
                 }

@@ -138,6 +138,8 @@ fun TrendsScreen(
     state: TrendsState = rememberSaveable(saver = TrendsState.Saver) { TrendsState() },
     onOpenMovements: (MovementsTarget) -> Unit = {},
     onOpenCategoryEntries: (CategoryEntriesTarget, BreakdownPeriod) -> Unit = { _, _ -> },
+    // The help button opens the tour of this tab; no button when null.
+    onShowTour: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -187,10 +189,11 @@ fun TrendsScreen(
         ScreenTitle(
             stringResource(R.string.trends_title),
             trailing = if (state.yearly) null else yearSelector,
+            onHelp = onShowTour, helpModifier = Modifier.tourTarget(TourKeys.TRENDS_HELP),
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
-            FlowRow(Modifier.screenPadding().fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            FlowRow(Modifier.screenPadding().fillMaxWidth().tourTarget(TourKeys.TRENDS_VIEW), horizontalArrangement = Arrangement.SpaceBetween) {
                 Segmented(
                     options = listOf(stringResource(R.string.tab_month), stringResource(R.string.tab_year)),
                     selected = if (state.yearly) 1 else 0,
@@ -217,7 +220,7 @@ fun TrendsScreen(
                         else -> { state.store = loadedAccounts[i - 1].store; state.cards = false }
                     }
                 },
-                modifier = Modifier.screenPadding(),
+                modifier = Modifier.screenPadding().tourTarget(TourKeys.TRENDS_ACCOUNTS),
             )
             // A change of year slides only the charts and the By category section below; the header rows stay put.
             AnimatedContent(
@@ -363,7 +366,7 @@ private fun TrendsCharts(
                 series = listOf(BarSeries(stringResource(R.string.trends_balance), colors.barPair[0])),
                 formatValue = { formatCents(it) },
                 title = stringResource(R.string.trends_balance),
-                modifier = Modifier.screenPadding(),
+                modifier = Modifier.screenPadding().tourTarget(TourKeys.TRENDS_CHART),
                 style = style,
                 lastPointIndex = lineEndIndex(ledgerTag.yearly, ledgerTag.year, today),
                 openLabel = seeMovements,
@@ -406,7 +409,7 @@ private fun TrendsCharts(
             ExposedDropdownMenuBox(
                 expanded = menuOpen,
                 onExpandedChange = { menuOpen = it },
-                modifier = Modifier.screenPadding(),
+                modifier = Modifier.screenPadding().tourTarget(TourKeys.TRENDS_CATEGORY),
             ) {
                 FormField(
                     value = categoryNames[chosen.id].orEmpty(),

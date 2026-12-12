@@ -137,8 +137,14 @@ class TutorialTest {
         composeRule.waitForIdle()
     }
 
-    /** Fresh first start, Add expense, the practice row saved: the tour is on step 3 (Home, Summary hint). */
-    private fun tourToSeeHome() {
+    /** The stops of the first-run tour with every tab on, budgets on and market prices off (the defaults of a first start). */
+    private fun tourStops(): List<TourStop> = fullTourStops(Tab.entries, marketPricesOn = false, budgetsOn = true)
+
+    /** The card counts the Add expense and Fill form steps too: "Step x of N" with N = stops + 2. */
+    private fun tourTotal(): Int = tourStops().size + 2
+
+    /** Fresh first start, Add expense, the practice row saved: the tour is on its first stop (Home). */
+    private fun tourToStopOne() {
         launch()
         awaitText(str(R.string.tutorial_start))
         composeRule.onNodeWithText(str(R.string.tutorial_start)).performSemanticsAction(SemanticsActions.OnClick)
@@ -147,7 +153,42 @@ class TutorialTest {
         composeRule.onNodeWithText(str(R.string.add_expense)).performSemanticsAction(SemanticsActions.OnClick)
         awaitText(str(R.string.tutorial_fill_form))
         typeAndSave("12,50")
-        awaitText(str(R.string.tutorial_see_home))
+        assertStop(0)
+    }
+
+    /** The card shows stop [i]: its text, "Step i+3 of N", and the tab of the stop selected. */
+    private fun assertStop(i: Int) {
+        val stop = tourStops()[i]
+        awaitText(str(stop.text))
+        assertPresent(strf(R.string.tutorial_step, i + 3, tourTotal()))
+        assertSelectedTab(stop.tab.labelRes)
+    }
+
+    private fun tourNext() {
+        composeRule.onNodeWithText(str(R.string.tour_next)).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    private fun tourBack() {
+        composeRule.onNodeWithText(str(R.string.tour_back)).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    /** From stop 0, Next to stop [i], checking each stop on the way. */
+    private fun tourNextTo(i: Int) {
+        for (k in 1..i) {
+            tourNext()
+            assertStop(k)
+        }
+    }
+
+    /** Next to the last stop, then Finish: the tour is marked done (the practice rows are gone by then). */
+    private fun finishTour() {
+        tourNextTo(tourStops().lastIndex)
+        composeRule.onNodeWithText(str(R.string.tutorial_finish)).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(timeoutMillis = 10_000) { Tutorial.isDone(context) }
+        composeRule.waitUntilDoesNotExist(hasText(str(R.string.tour_end)), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
     }
 
     private fun tab(labelId: Int) {
@@ -185,39 +226,43 @@ class TutorialTest {
 
     @Test
     fun tourAddsPracticeExpenseAndEndsWithBlankSheet() {
-        launch()
-        awaitText(str(R.string.tutorial_start))
-        composeRule.onNodeWithText(str(R.string.tutorial_start)).performSemanticsAction(SemanticsActions.OnClick)
-
-        continueOptions()
-        // Step 1 on Home, step 2 in the form.
-        awaitText(str(R.string.tutorial_add_expense))
-        composeRule.onNodeWithText(str(R.string.add_expense)).performSemanticsAction(SemanticsActions.OnClick)
-        awaitText(str(R.string.tutorial_fill_form))
-        typeAndSave("12,50")
-
-        // Step 3 on Home: the practice row is there, tagged as TUTORIAL.
-        awaitText(str(R.string.tutorial_see_home))
-        assertTrue(composeRule.onAllNodes(hasText(strf(R.string.tutorial_step, 3, 5))).fetchSemanticsNodes().isNotEmpty())
+        tourToStopOne()
+        // Stop 1 on Home: the practice row is there, tagged as TUTORIAL.
         assertEquals(listOf(Source.TUTORIAL), rows().map { it.source })
 
-        // Steps 4 and 5 through the tabs.
-        tab(R.string.summary_title)
-        awaitText(str(R.string.tutorial_see_spending))
-        tab(R.string.activity_title)
-        awaitText(str(R.string.tutorial_see_activity))
-        composeRule.onNodeWithText(str(R.string.tutorial_finish)).performSemanticsAction(SemanticsActions.OnClick)
+        // Every stop, Next by Next, then Finish.
+        finishTour()
 
         // Blank sheet, tour done.
-        composeRule.waitUntil(timeoutMillis = 10_000) { rows().isEmpty() }
-        // endTour deletes the rows before it marks the tour done: wait for the flag too.
-        composeRule.waitUntil(timeoutMillis = 10_000) { Tutorial.isDone(context) }
-        composeRule.waitUntilDoesNotExist(hasText(str(R.string.tutorial_see_activity)), timeoutMillis = 10_000)
+        assertTrue(rows().isEmpty())
 
         // A relaunch starts without the welcome.
         launch()
         awaitText(str(R.string.home_total))
         assertAbsent(str(R.string.tutorial_start))
+    }
+
+    /** Back returns one stop; the first stop offers no Back. */
+    @Test
+    fun nextAndBackMoveOneStopAtATime() {
+        tourToStopOne()
+        tourNextTo(1)
+        tourBack()
+        assertStop(0)
+        assertTrue(composeRule.onAllNodes(hasText(str(R.string.tour_back))).fetchSemanticsNodes().isEmpty())
+        tourNextTo(2)
+    }
+
+    /** Skip ends the tour at any stop: the practice rows go and the tour never opens again. */
+    @Test
+    fun skipEndsTheTourAtAnyStop() {
+        tourToStopOne()
+        tourNextTo(7)
+        composeRule.onNodeWithText(str(R.string.tutorial_skip)).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(timeoutMillis = 10_000) { Tutorial.isDone(context) }
+        composeRule.waitUntil(timeoutMillis = 10_000) { rows().isEmpty() }
+        composeRule.waitUntilDoesNotExist(hasText(str(R.string.tour_summary_budgets)), timeoutMillis = 10_000)
+        assertAbsent(str(R.string.tutorial_add_expense))
     }
 
     @Test
@@ -260,11 +305,8 @@ class TutorialTest {
         composeRule.onNodeWithText(str(R.string.add_expense)).performSemanticsAction(SemanticsActions.OnClick)
         awaitText(str(R.string.tutorial_fill_form))
         typeAndSave("3,00")
-        awaitText(str(R.string.tutorial_see_home))
-        tab(R.string.summary_title)
-        tab(R.string.activity_title)
-        awaitText(str(R.string.tutorial_see_activity))
-        composeRule.onNodeWithText(str(R.string.tutorial_finish)).performSemanticsAction(SemanticsActions.OnClick)
+        assertStop(0)
+        finishTour()
 
         // The real row stays; only the practice row is gone.
         composeRule.waitUntil(timeoutMillis = 10_000) { rows().size == 1 }
@@ -429,45 +471,36 @@ class TutorialTest {
         assertTrue(rows().isEmpty())
     }
 
-    /** Step 3 (Summary hint): only the Summary tab responds; Activity, Trends and bar swipes do nothing. */
+    /** The Add expense step lights its button and lets a real touch through: the form opens, the other Home buttons do not. */
     @Test
-    fun seeHomeStepOnlyOpensSummary() {
-        tourToSeeHome()
+    fun addExpenseStepTouchOpensTheForm() {
+        launch()
+        awaitText(str(R.string.tutorial_start))
+        composeRule.onNodeWithText(str(R.string.tutorial_start)).performSemanticsAction(SemanticsActions.OnClick)
+        continueOptions()
+        awaitText(str(R.string.tutorial_add_expense))
+        composeRule.onNodeWithText(str(R.string.add_expense)).performClick()
+        awaitText(str(R.string.tutorial_fill_form))
+    }
 
+    /** During the tour the bottom tabs, the swipes and the content take no touch; only the card answers. */
+    @Test
+    fun tourTakesNoTabSwipeOrTouch() {
+        tourToStopOne()
+        touchTab(R.string.summary_title)
         touchTab(R.string.activity_title)
-        touchTab(R.string.trends_title)
         swipeBar(left = true)
+        swipeBar(left = false)
         composeRule.onNodeWithText(str(R.string.add_expense)).performClick()
         settle()
-        assertPresent(str(R.string.tutorial_see_home))
+        assertStop(0)
         assertAbsent(str(R.string.tutorial_fill_form))
-        assertAbsent(str(R.string.tutorial_see_spending))
-
-        touchTab(R.string.summary_title)
-        awaitText(str(R.string.tutorial_see_spending))
     }
 
-    /** Step 4 (Spending hint): only the Activity tab responds; Home, Trends and bar swipes do nothing. */
+    /** A tap on an entry in Activity opens nothing while its stop is shown. */
     @Test
-    fun seeSpendingStepOnlyOpensActivity() {
-        tourToSeeHome()
-        touchTab(R.string.summary_title)
-        awaitText(str(R.string.tutorial_see_spending))
-
-        touchTab(R.string.tab_home)
-        touchTab(R.string.trends_title)
-        assertSelectedTab(R.string.summary_title)
-        assertPresent(str(R.string.tutorial_see_spending))
-        assertAbsent(str(R.string.tutorial_see_activity))
-
-        touchTab(R.string.activity_title)
-        awaitText(str(R.string.tutorial_see_activity))
-    }
-
-    /** Step 5 (Activity hint): a tap on an entry opens nothing; only Finish responds. */
-    @Test
-    fun seeActivityStepOpensNoRow() {
-        // A real row makes the Activity list show an entry to tap.
+    fun tourTapOnAnEntryOpensNothing() {
+        // A real row makes the Activity list show an entry to tap; the ledger is not empty, so the tour is replayed.
         seed(Source.MANUAL)
         Tutorial.markDone(context)
         launch()
@@ -480,35 +513,27 @@ class TutorialTest {
         composeRule.onNodeWithText(str(R.string.add_expense)).performSemanticsAction(SemanticsActions.OnClick)
         awaitText(str(R.string.tutorial_fill_form))
         typeAndSave("3,00")
-        awaitText(str(R.string.tutorial_see_home))
-        touchTab(R.string.summary_title)
-        awaitText(str(R.string.tutorial_see_spending))
-        touchTab(R.string.activity_title)
-        awaitText(str(R.string.tutorial_see_activity))
+        assertStop(0)
+        val activityStop = tourStops().indexOfFirst { it.tab == Tab.ACTIVITY }
+        tourNextTo(activityStop)
 
         awaitText("Synthetic")
         composeRule.onNodeWithText("Synthetic").performClick()
         settle()
-        // The entry did not open: the hint is still on the Activity tab.
-        assertPresent(str(R.string.tutorial_see_activity))
-        composeRule.onNodeWithTag("tutorial_hint").assertExists()
-        // The manual row and the practice row are both still there.
+        // The entry did not open: the same stop is still shown, and both rows are there.
+        assertStop(activityStop)
         assertEquals(2, rows().size)
     }
 
     /** After Finish every tab, swipe and button works again. */
     @Test
     fun afterTheTourEveryTabAndButtonWorksAgain() {
-        tourToSeeHome()
-        touchTab(R.string.summary_title)
-        awaitText(str(R.string.tutorial_see_spending))
-        touchTab(R.string.activity_title)
-        awaitText(str(R.string.tutorial_see_activity))
-        composeRule.onNodeWithText(str(R.string.tutorial_finish)).performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitUntil(timeoutMillis = 10_000) { Tutorial.isDone(context) }
-        composeRule.waitUntilDoesNotExist(hasText(str(R.string.tutorial_see_activity)), timeoutMillis = 10_000)
+        tourToStopOne()
+        finishTour()
+        assertTrue(rows().isEmpty())
 
         touchTab(R.string.trends_title)
+        assertSelectedTab(R.string.trends_title)
         swipeBar(left = false)
         swipeBar(left = false)
         assertPresent(str(R.string.add_expense))
