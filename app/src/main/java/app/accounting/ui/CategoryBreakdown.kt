@@ -1,6 +1,6 @@
 package app.accounting.ui
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,10 +30,8 @@ import app.accounting.ui.charts.DonutChart
 import app.accounting.ui.charts.DonutSlice
 import app.accounting.ui.charts.donutSlices
 import app.accounting.ui.components.EmptyState
-import app.accounting.ui.components.fadeTransform
 import app.accounting.ui.components.horizontalSwipe
 import app.accounting.ui.components.ScreenTitle
-import app.accounting.ui.components.slideTransform
 import app.accounting.ui.components.Segmented
 import app.accounting.ui.components.ValueRow
 import androidx.compose.runtime.saveable.listSaver
@@ -89,25 +87,7 @@ fun CategoryBreakdownScreen(
     footer: (@Composable (ClosedRange<LocalDate>) -> Unit)? = null,
     budgets: (@Composable (ClosedRange<LocalDate>) -> Unit)? = null,
 ) {
-    // A change of period slides the page; the page on its way out keeps the period it showed (a copy), the live one is period.
-    AnimatedContent(
-        targetState = Triple(period.yearly, period.month, period.year),
-        modifier = Modifier.fillMaxSize(),
-        transitionSpec = {
-            when {
-                initialState.first != targetState.first -> fadeTransform()
-                targetState.first -> slideTransform(targetState.third > initialState.third)
-                else -> slideTransform(targetState.second > initialState.second)
-            }
-        },
-    ) { (yearly, month, year) ->
-        val shown = remember(yearly, month, year) { BreakdownPeriod(yearly, month, year) }
-        val live = yearly == period.yearly && month == period.month && year == period.year
-        CategoryBreakdownPage(
-            repository, kind, if (live) period else shown, titleRes, centerRes, otherRes, emptyRes,
-            onOpenEntries, trailing, footer, budgets,
-        )
-    }
+    CategoryBreakdownPage(repository, kind, period, titleRes, centerRes, otherRes, emptyRes, onOpenEntries, trailing, footer, budgets)
 }
 
 @Composable
@@ -166,7 +146,7 @@ private fun CategoryBreakdownPage(
     }
     Column(Modifier.fillMaxSize().horizontalSwipe(onSwipeLeft = { stepPeriod(1) }, onSwipeRight = { stepPeriod(-1) })) {
         ScreenTitle(stringResource(titleRes), trailing = trailing)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).animateContentSize().padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
             // The period: Month or Year on the left, the selector on the right (it wraps when the width is short).
             FlowRow(
@@ -187,26 +167,30 @@ private fun CategoryBreakdownPage(
                     MonthSelector(period.month, onChange = { period.month = it })
                 }
             }
-            // Nothing but the controls until the totals and categories of this kind have arrived.
-            if (loaded && rows.isEmpty()) {
-                EmptyState(stringResource(emptyRes))
-            } else if (loaded) {
+            // Nothing but the controls until the totals and categories of this kind have arrived. Until the new
+            // period loads, the last figures stay (the flows keep their last value), so the page never blanks.
+            if (loaded) {
                 Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
                     DonutChart(
                         slices = slices,
                         centerTop = stringResource(centerRes),
                         centerValue = formatCents(total),
+                        centerCents = total,
                     )
                 }
                 Spacer(Modifier.height(24.dp))
-                slices.forEachIndexed { i, slice ->
-                    SliceRow(slice, total, onClick = {
-                        onOpenEntries(CategoryEntriesTarget(kind, slice.label, groups[i].map { it.id }))
-                    })
+                if (rows.isEmpty()) {
+                    EmptyState(stringResource(emptyRes))
+                } else {
+                    slices.forEachIndexed { i, slice ->
+                        SliceRow(slice, total, onClick = {
+                            onOpenEntries(CategoryEntriesTarget(kind, slice.label, groups[i].map { it.id }))
+                        })
+                    }
+                    footer?.invoke(range)
                 }
-                footer?.invoke(range)
+                budgets?.invoke(range)
             }
-            if (loaded) budgets?.invoke(range)
         }
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import app.accounting.R
 import app.accounting.data.AccountEntity
 import app.accounting.data.AccountingRepository
+import app.accounting.data.CategoryEntity
 import app.accounting.data.ExpenseEntity
 import app.accounting.model.PaymentMethod
 import app.accounting.model.Store
@@ -139,26 +141,6 @@ fun ActivityScreen(
     onOpen: (Long) -> Unit,
     state: ActivityState = rememberSaveable(saver = ActivityState.Saver) { ActivityState() },
 ) {
-    // A change of month slides the page; the page on its way out keeps the month it showed. Search is open: no month change, no slide.
-    AnimatedContent(
-        targetState = state.month,
-        modifier = Modifier.fillMaxSize(),
-        transitionSpec = {
-            if (state.searchOpen) EnterTransition.None togetherWith ExitTransition.None
-            else slideTransform(targetState > initialState)
-        },
-    ) { month ->
-        val shown = remember(month) { ActivityState(month, state.filterIndex, state.query, state.searchOpen) }
-        ActivityPage(repository, onOpen, if (month == state.month) state else shown)
-    }
-}
-
-@Composable
-private fun ActivityPage(
-    repository: AccountingRepository,
-    onOpen: (Long) -> Unit,
-    state: ActivityState,
-) {
     val t = appColors()
     val month = state.month
     val filter = ActivityFilter.entries[state.filterIndex]
@@ -170,24 +152,17 @@ private fun ActivityPage(
     var focusOnOpen by remember { mutableStateOf(false) }
 
     val categories by remember { repository.observeCategories() }.collectAsState(initial = emptyList())
-    // Null until loaded: the empty text waits for the rows, and transfer rows wait for their accounts and other account.
-    val rowsOrNull by remember(month) {
-        repository.observeMonthRows(month.year, month.monthValue)
-    }.collectAsState(initial = null)
     // Every month's rows, collected only while a query is typed.
     val allRowsOrNull by remember(searching) {
         if (searching) repository.observeAllRows() else flowOf<List<ExpenseEntity>?>(null)
     }.collectAsState(initial = null)
     val accountsOrNull by remember { repository.observeAccounts() }.collectAsState(initial = null)
     val peersOrNull by remember { repository.observeTransferPeers() }.collectAsState(initial = null)
-    val loaded = rowsOrNull != null && accountsOrNull != null && peersOrNull != null
-    val rows = if (loaded) rowsOrNull.orEmpty() else emptyList()
+    val accountsReady = accountsOrNull != null && peersOrNull != null
     val accounts = accountsOrNull.orEmpty()
     val peers = peersOrNull.orEmpty()
     val categoriesById = remember(categories) { categories.associateBy { it.id } }
-    // groupBy keeps the newest-first order of the query, so days are newest first too.
-    val groups = remember(rows, filter) { rows.filter { filter.matches(it.kind) }.groupBy { it.date } }
-    val searchLoaded = allRowsOrNull != null && accountsOrNull != null && peersOrNull != null
+    val searchLoaded = allRowsOrNull != null && accountsReady
     // Matched on the labels the rows show, which need the string resources, so this runs in composition.
     val hits = if (searching && searchLoaded) {
         allRowsOrNull.orEmpty().filter { e ->
@@ -205,7 +180,6 @@ private fun ActivityPage(
     } else {
         emptyList()
     }
-    val dayFormat = remember { DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()) }
     val searchDayFormat = remember { DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault()) }
     val filterNames = listOf(
         stringResource(R.string.activity_filter_all),
@@ -292,18 +266,52 @@ private fun ActivityPage(
                 }
             }
         } else {
-            LazyColumn(Modifier.weight(1f)) {
-                if (loaded && groups.isEmpty()) {
-                    item { EmptyState(stringResource(R.string.activity_empty)) }
-                }
-                groups.forEach { (day, dayRows) ->
-                    item(key = "day-$day") {
-                        SectionHeader(day.format(dayFormat).replaceFirstChar { it.uppercaseChar() }, top = 20.dp)
-                    }
-                    items(dayRows, key = { it.id }) { e ->
-                        ActivityRow(e, categoriesById[e.categoryId]?.let { categoryLabel(it) }, onOpen, accounts, peers[e.id])
-                    }
-                }
+            // A change of month slides only the list; the title, search and filters stay. No slide while search is open.
+            AnimatedContent(
+                targetState = month,
+                modifier = Modifier.weight(1f).clipToBounds(),
+                transitionSpec = {
+                    if (state.searchOpen) EnterTransition.None togetherWith ExitTransition.None
+                    else slideTransform(targetState > initialState)
+                },
+            ) { shownMonth ->
+                ActivityMonthRows(repository, shownMonth, filter, accountsReady, accounts, peers, categoriesById, onOpen)
+            }
+        }
+    }
+}
+
+/** The rows of one month, filtered. Its rows are loaded for [month] itself, so the copy on its way out keeps its rows. */
+@Composable
+private fun ActivityMonthRows(
+    repository: AccountingRepository,
+    month: YearMonth,
+    filter: ActivityFilter,
+    accountsReady: Boolean,
+    accounts: List<AccountEntity>,
+    peers: Map<Long, Store>,
+    categoriesById: Map<Long, CategoryEntity>,
+    onOpen: (Long) -> Unit,
+) {
+    // Null until loaded: the empty text waits for the rows, and transfer rows wait for their accounts and other account.
+    val rowsOrNull by remember(month) {
+        repository.observeMonthRows(month.year, month.monthValue)
+    }.collectAsState(initial = null)
+    val loaded = rowsOrNull != null && accountsReady
+    val rows = if (loaded) rowsOrNull.orEmpty() else emptyList()
+    // groupBy keeps the newest-first order of the query, so days are newest first too.
+    val groups = remember(rows, filter) { rows.filter { filter.matches(it.kind) }.groupBy { it.date } }
+    val dayFormat = remember { DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()) }
+    LazyColumn(Modifier.fillMaxSize()) {
+        if (loaded && groups.isEmpty()) {
+            item { EmptyState(stringResource(R.string.activity_empty)) }
+        }
+        groups.forEach { (day, dayRows) ->
+            item(key = "day-$day") {
+                SectionHeader(day.format(dayFormat).replaceFirstChar { it.uppercaseChar() }, top = 20.dp)
+            }
+            items(dayRows, key = { it.id }) { e ->
+                ActivityRow(e, categoriesById[e.categoryId]?.let { categoryLabel(it) }, onOpen, accounts, peers[e.id])
             }
         }
     }

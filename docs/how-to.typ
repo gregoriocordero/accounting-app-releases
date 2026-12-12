@@ -17,7 +17,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.6 for Android]
+  #text(size: 12pt)[Version 2.2.7 for Android]
   #v(1.2cm)
 ]
 
@@ -122,7 +122,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 + On *Summary* (*Riepilogo*), on *Trends* (*Andamento*, in the month view) and on *Activity* (*Movimenti*), swipe left or right anywhere on the page, to move to the previous or next period.
 + The arrows next to the month or year still work as before.
 
-*Result:* the tab or the period changes at once. The pages slide along with the swipe, and the title row shows the new month or year.
+*Result:* the tab or the period changes at once. A tab change slides the whole page. A new month or year slides only the period name and its figures; the title row and the chips stay where they are.
 
 == Update the app <howto-update>
 

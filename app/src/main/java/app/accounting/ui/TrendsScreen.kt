@@ -22,6 +22,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,10 +33,12 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.accounting.R
+import app.accounting.data.AccountEntity
 import app.accounting.data.AccountingRepository
 import app.accounting.data.CardTotals
 import app.accounting.data.CategoryEntity
@@ -136,30 +139,11 @@ fun TrendsScreen(
     onOpenMovements: (MovementsTarget) -> Unit = {},
     onOpenCategoryEntries: (CategoryEntriesTarget, BreakdownPeriod) -> Unit = { _, _ -> },
 ) {
-    // A change of year slides the page; the page on its way out keeps the year it showed. The yearly view has no year to change.
-    AnimatedContent(
-        targetState = state.year,
-        modifier = Modifier.fillMaxSize(),
-        transitionSpec = { slideTransform(targetState > initialState) },
-    ) { year ->
-        val shown = remember(year) { TrendsState(state.yearly, state.store, state.cards, year, state.categoryId) }
-        TrendsPage(repository, if (year == state.year) state else shown, onOpenMovements, onOpenCategoryEntries)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TrendsPage(
-    repository: AccountingRepository,
-    state: TrendsState,
-    onOpenMovements: (MovementsTarget) -> Unit,
-    onOpenCategoryEntries: (CategoryEntriesTarget, BreakdownPeriod) -> Unit,
-) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var lines by remember { mutableStateOf(prefs.getBoolean(KEY_LINES, false)) }
     val style = if (lines) ChartStyle.LINES else ChartStyle.BARS
-    val today = LocalDate.now()
+
     val years by remember { repository.observeYears() }.collectAsState(initial = emptyList())
     // Null until loaded: no account is judged gone before the accounts are known. Until then the chips use startingAccounts.
     val accounts by remember { repository.observeAccounts() }.collectAsState(initial = null)
@@ -169,57 +153,6 @@ private fun TrendsPage(
         val chosen = state.store
         if (chosen != null && known.none { it.store == chosen }) state.store = null
     }
-    val isCards = state.cards
-
-    // Each list is tagged with the period and account it was loaded for. While new data loads, the old list keeps
-    // its own tag, so its name, title and target stay those of the old data.
-    val viewTag = ChartTag(state.yearly, state.year, state.store, state.cards)
-    val ledgerState by remember(viewTag) {
-        when {
-            isCards -> flowOf(viewTag to emptyList<PeriodTotals>())
-            viewTag.yearly -> repository.observeYearlyLedger(viewTag.store).map { viewTag to it }
-            else -> repository.observeMonthlyLedger(viewTag.year, viewTag.store).map { viewTag to it }
-        }
-    }.collectAsState(initial = null)
-    val cardsState by remember(viewTag) {
-        when {
-            !isCards -> flowOf(viewTag to emptyList<CardTotals>())
-            viewTag.yearly -> repository.observeYearlyCardSpending().map { viewTag to it }
-            else -> repository.observeMonthlyCardSpending(viewTag.year).map { viewTag to it }
-        }
-    }.collectAsState(initial = null)
-    // Only the data of the view on screen: the other view's list is never drawn.
-    val ledgerShown = ledgerState?.takeIf { !it.first.cards }
-    val cardsShown = cardsState?.takeIf { it.first.cards }
-    // The charts wait for the accounts too: their names come from them.
-    val chartsReady = accounts != null && (if (isCards) cardsShown != null else ledgerShown != null)
-    val (ledgerTag, ledger) = ledgerShown ?: (viewTag to emptyList<PeriodTotals>())
-    val (cardsTag, cards) = cardsShown ?: (viewTag to emptyList<CardTotals>())
-
-    // By category: the dropdown lists expenses, then income, each sorted by name. Nothing chosen means the expense
-    // with the most spending in the year shown, else the first one.
-    val categories by remember { repository.observeCategories() }.collectAsState(initial = emptyList())
-    val categoryNames = categories.associate { it.id to categoryLabel(it) }
-    val expenseCategories = categories.filter { it.kind == CategoryKind.EXPENSE }.sortedBy { categoryNames[it.id].orEmpty() }
-    val incomeCategories = categories.filter { it.kind == CategoryKind.INCOME }.sortedBy { categoryNames[it.id].orEmpty() }
-    val yearSpend by remember(state.year) {
-        repository.observeTotalsByCategory(LocalDate.of(state.year, 1, 1), LocalDate.of(state.year, 12, 31))
-    }.collectAsState(initial = emptyList())
-    val spendByCategory = yearSpend.associate { it.categoryId to it.total }
-    val topSpend = expenseCategories.maxByOrNull { spendByCategory[it.id] ?: 0L }?.takeIf { (spendByCategory[it.id] ?: 0L) > 0L }
-    val chosen = (expenseCategories + incomeCategories).let { all ->
-        all.firstOrNull { it.id == state.categoryId } ?: topSpend ?: all.firstOrNull()
-    }
-    // The category chart is tagged with the category it was loaded for, like the others.
-    val categoryTag = ChartTag(state.yearly, state.year, category = chosen)
-    val categoryState by remember(categoryTag) {
-        val category = categoryTag.category
-        if (category == null) {
-            flowOf<Pair<ChartTag, List<CategoryPeriodTotal>>?>(null)
-        } else {
-            repository.observeCategoryTrend(category.id, categoryTag.yearly, categoryTag.year).map { categoryTag to it }
-        }
-    }.collectAsState(initial = null)
 
     val allLabel = stringResource(R.string.trends_all)
     val cardsLabel = stringResource(R.string.trends_cards)
@@ -231,33 +164,6 @@ private fun TrendsPage(
         state.cards -> segmentLabels.lastIndex
         state.store == null -> 0
         else -> loadedAccounts.indexOfFirst { it.store == state.store }.let { if (it < 0) -1 else it + 1 }
-    }
-    fun accountName(store: Store?): String = if (store == null) allLabel else accountNames[store].orEmpty()
-    val seeMovements = stringResource(R.string.trends_see_movements)
-    val movementsChange = stringResource(R.string.movements_change)
-    val spentLabel = stringResource(R.string.spent_label)
-    // Targets of a chart group (its period number): the account's rows, or the card spending of the group.
-    val accountTarget = { tag: ChartTag, period: Int ->
-        val range = trendPeriodRange(tag.yearly, tag.year, period)
-        MovementsTarget(
-            trendPeriodTitle(tag.yearly, tag.year, period), accountName(tag.store),
-            range.start, range.endInclusive, tag.store, false, emptyList(), movementsChange,
-        )
-    }
-    val cardsTarget = { tag: ChartTag, period: Int ->
-        val range = trendPeriodRange(tag.yearly, tag.year, period)
-        MovementsTarget(
-            trendPeriodTitle(tag.yearly, tag.year, period), cardsLabel,
-            range.start, range.endInclusive, null, true,
-            listOf(PaymentMethod.CREDIT_CARD, PaymentMethod.CORPORATE_CARD), spentLabel,
-        )
-    }
-
-    val colors = appColors()
-    val hasData = if (isCards) {
-        hasAnyValue(cards.flatMap { listOf(it.creditCardCents, it.corporateCardCents) })
-    } else {
-        hasAnyValue(ledger.flatMap { listOf(it.earnedCents, it.spentCents, it.endBalanceCents) })
     }
 
     // The year selector sits in the title row for the monthly view. A swipe on that row uses the same bounds as the arrows.
@@ -313,168 +219,277 @@ private fun TrendsPage(
                 },
                 modifier = Modifier.screenPadding(),
             )
+            // A change of year slides only the charts and the By category section below; the header rows stay put.
+            AnimatedContent(
+                targetState = state.year,
+                modifier = Modifier.clipToBounds(),
+                transitionSpec = { slideTransform(targetState > initialState) using SizeTransform(clip = true) },
+            ) { shownYear ->
+                TrendsCharts(repository, state, shownYear, accounts, style, onOpenMovements, onOpenCategoryEntries)
+            }
+        }
+    }
+}
 
-            if (!chartsReady) {
-                // The view's first data is still loading: no chart and no empty text yet.
-            } else if (!hasData) {
-                EmptyState(stringResource(R.string.trends_empty))
-            } else if (isCards) {
-                Spacer(Modifier.height(16.dp))
-                BarChart(
-                    groups = cards.map {
-                        BarGroup(
-                            trendGroupLabel(it.period, cardsTag.yearly),
-                            listOf(it.creditCardCents, it.corporateCardCents),
-                            trendGroupName(it.period, cardsTag.yearly, cardsTag.year),
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrendsCharts(
+    repository: AccountingRepository,
+    state: TrendsState,
+    year: Int,
+    accounts: List<AccountEntity>?,
+    style: ChartStyle,
+    onOpenMovements: (MovementsTarget) -> Unit,
+    onOpenCategoryEntries: (CategoryEntriesTarget, BreakdownPeriod) -> Unit,
+) {
+    val today = LocalDate.now()
+    val loadedAccounts = accounts ?: startingAccounts
+    val isCards = state.cards
+
+    // Each list is tagged with the period and account it was loaded for. While new data loads, the old list keeps
+    // its own tag, so its name, title and target stay those of the old data.
+    val viewTag = ChartTag(state.yearly, year, state.store, state.cards)
+    val ledgerState by remember(viewTag) {
+        when {
+            isCards -> flowOf(viewTag to emptyList<PeriodTotals>())
+            viewTag.yearly -> repository.observeYearlyLedger(viewTag.store).map { viewTag to it }
+            else -> repository.observeMonthlyLedger(viewTag.year, viewTag.store).map { viewTag to it }
+        }
+    }.collectAsState(initial = null)
+    val cardsState by remember(viewTag) {
+        when {
+            !isCards -> flowOf(viewTag to emptyList<CardTotals>())
+            viewTag.yearly -> repository.observeYearlyCardSpending().map { viewTag to it }
+            else -> repository.observeMonthlyCardSpending(viewTag.year).map { viewTag to it }
+        }
+    }.collectAsState(initial = null)
+    // Only the data of the view on screen: the other view's list is never drawn.
+    val ledgerShown = ledgerState?.takeIf { !it.first.cards }
+    val cardsShown = cardsState?.takeIf { it.first.cards }
+    // The charts wait for the accounts too: their names come from them.
+    val chartsReady = accounts != null && (if (isCards) cardsShown != null else ledgerShown != null)
+    val (ledgerTag, ledger) = ledgerShown ?: (viewTag to emptyList<PeriodTotals>())
+    val (cardsTag, cards) = cardsShown ?: (viewTag to emptyList<CardTotals>())
+
+    // By category: the dropdown lists expenses, then income, each sorted by name. Nothing chosen means the expense
+    // with the most spending in the year shown, else the first one.
+    val categories by remember { repository.observeCategories() }.collectAsState(initial = emptyList())
+    val categoryNames = categories.associate { it.id to categoryLabel(it) }
+    val expenseCategories = categories.filter { it.kind == CategoryKind.EXPENSE }.sortedBy { categoryNames[it.id].orEmpty() }
+    val incomeCategories = categories.filter { it.kind == CategoryKind.INCOME }.sortedBy { categoryNames[it.id].orEmpty() }
+    val yearSpend by remember(year) {
+        repository.observeTotalsByCategory(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))
+    }.collectAsState(initial = emptyList())
+    val spendByCategory = yearSpend.associate { it.categoryId to it.total }
+    val topSpend = expenseCategories.maxByOrNull { spendByCategory[it.id] ?: 0L }?.takeIf { (spendByCategory[it.id] ?: 0L) > 0L }
+    val chosen = (expenseCategories + incomeCategories).let { all ->
+        all.firstOrNull { it.id == state.categoryId } ?: topSpend ?: all.firstOrNull()
+    }
+    // The category chart is tagged with the category it was loaded for, like the others.
+    val categoryTag = ChartTag(state.yearly, year, category = chosen)
+    val categoryState by remember(categoryTag) {
+        val category = categoryTag.category
+        if (category == null) {
+            flowOf<Pair<ChartTag, List<CategoryPeriodTotal>>?>(null)
+        } else {
+            repository.observeCategoryTrend(category.id, categoryTag.yearly, categoryTag.year).map { categoryTag to it }
+        }
+    }.collectAsState(initial = null)
+
+    val allLabel = stringResource(R.string.trends_all)
+    val cardsLabel = stringResource(R.string.trends_cards)
+    // Chip and chart names of the accounts, short as in the chips.
+    val accountNames = loadedAccounts.associate { it.store to storeLabel(it.store, loadedAccounts, short = true) }
+
+    fun accountName(store: Store?): String = if (store == null) allLabel else accountNames[store].orEmpty()
+    val seeMovements = stringResource(R.string.trends_see_movements)
+    val movementsChange = stringResource(R.string.movements_change)
+    val spentLabel = stringResource(R.string.spent_label)
+    // Targets of a chart group (its period number): the account's rows, or the card spending of the group.
+    val accountTarget = { tag: ChartTag, period: Int ->
+        val range = trendPeriodRange(tag.yearly, tag.year, period)
+        MovementsTarget(
+            trendPeriodTitle(tag.yearly, tag.year, period), accountName(tag.store),
+            range.start, range.endInclusive, tag.store, false, emptyList(), movementsChange,
+        )
+    }
+    val cardsTarget = { tag: ChartTag, period: Int ->
+        val range = trendPeriodRange(tag.yearly, tag.year, period)
+        MovementsTarget(
+            trendPeriodTitle(tag.yearly, tag.year, period), cardsLabel,
+            range.start, range.endInclusive, null, true,
+            listOf(PaymentMethod.CREDIT_CARD, PaymentMethod.CORPORATE_CARD), spentLabel,
+        )
+    }
+
+    val colors = appColors()
+    val hasData = if (isCards) {
+        hasAnyValue(cards.flatMap { listOf(it.creditCardCents, it.corporateCardCents) })
+    } else {
+        hasAnyValue(ledger.flatMap { listOf(it.earnedCents, it.spentCents, it.endBalanceCents) })
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        if (!chartsReady) {
+            // The view's first data is still loading: no chart and no empty text yet.
+        } else if (!hasData) {
+            EmptyState(stringResource(R.string.trends_empty))
+        } else if (isCards) {
+            Spacer(Modifier.height(16.dp))
+            BarChart(
+                groups = cards.map {
+                    BarGroup(
+                        trendGroupLabel(it.period, cardsTag.yearly),
+                        listOf(it.creditCardCents, it.corporateCardCents),
+                        trendGroupName(it.period, cardsTag.yearly, cardsTag.year),
+                    )
+                },
+                series = listOf(
+                    BarSeries(stringResource(R.string.payment_credit_card), colors.barPair[0]),
+                    BarSeries(stringResource(R.string.payment_corporate_card), colors.barPair[1]),
+                ),
+                formatValue = { formatCents(it) },
+                title = stringResource(R.string.trends_cards_header),
+                modifier = Modifier.screenPadding(),
+                style = style,
+                lastPointIndex = lineEndIndex(cardsTag.yearly, cardsTag.year, today),
+                openLabel = seeMovements,
+                onOpen = { i -> onOpenMovements(cardsTarget(cardsTag, cards[i].period)) },
+            )
+        } else {
+            Spacer(Modifier.height(16.dp))
+            BarChart(
+                groups = ledger.map { BarGroup(trendGroupLabel(it.period, ledgerTag.yearly), listOf(it.endBalanceCents), trendGroupName(it.period, ledgerTag.yearly, ledgerTag.year)) },
+                series = listOf(BarSeries(stringResource(R.string.trends_balance), colors.barPair[0])),
+                formatValue = { formatCents(it) },
+                title = stringResource(R.string.trends_balance),
+                modifier = Modifier.screenPadding(),
+                style = style,
+                lastPointIndex = lineEndIndex(ledgerTag.yearly, ledgerTag.year, today),
+                openLabel = seeMovements,
+                onOpen = { i -> onOpenMovements(accountTarget(ledgerTag, ledger[i].period)) },
+            )
+            Spacer(Modifier.height(40.dp))
+            BarChart(
+                groups = ledger.map {
+                    BarGroup(trendGroupLabel(it.period, ledgerTag.yearly), listOf(it.earnedCents, it.spentCents), trendGroupName(it.period, ledgerTag.yearly, ledgerTag.year))
+                },
+                series = listOf(
+                    BarSeries(stringResource(R.string.earned_label), colors.barPair[0]),
+                    BarSeries(stringResource(R.string.spent_label), colors.barPair[1]),
+                ),
+                formatValue = { formatCents(it) },
+                title = stringResource(R.string.trends_flow),
+                modifier = Modifier.screenPadding(),
+                style = style,
+                lastPointIndex = lineEndIndex(ledgerTag.yearly, ledgerTag.year, today),
+                openLabel = seeMovements,
+                onOpen = { i -> onOpenMovements(accountTarget(ledgerTag, ledger[i].period)) },
+            )
+            Spacer(Modifier.height(40.dp))
+            BarChart(
+                groups = ledger.map { BarGroup(trendGroupLabel(it.period, ledgerTag.yearly), listOf(it.savedCents()), trendGroupName(it.period, ledgerTag.yearly, ledgerTag.year)) },
+                series = listOf(BarSeries(stringResource(R.string.trends_saved), colors.barPair[0])),
+                formatValue = { formatCents(it) },
+                title = stringResource(R.string.trends_saved),
+                modifier = Modifier.screenPadding(),
+                style = style,
+                lastPointIndex = lineEndIndex(ledgerTag.yearly, ledgerTag.year, today),
+                openLabel = seeMovements,
+                onOpen = { i -> onOpenMovements(accountTarget(ledgerTag, ledger[i].period)) },
+            )
+        }
+
+        if (chosen != null) {
+            SectionHeader(stringResource(R.string.trends_by_category))
+            var menuOpen by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = menuOpen,
+                onExpandedChange = { menuOpen = it },
+                modifier = Modifier.screenPadding(),
+            ) {
+                FormField(
+                    value = categoryNames[chosen.id].orEmpty(),
+                    onValueChange = {},
+                    label = stringResource(R.string.trends_category),
+                    readOnly = true,
+                    trailingIcon = {
+                        Icon(
+                            ChevronRightIcon, contentDescription = null, tint = colors.textSecondary,
+                            modifier = Modifier.size(20.dp).rotate(if (menuOpen) 270f else 90f),
                         )
                     },
-                    series = listOf(
-                        BarSeries(stringResource(R.string.payment_credit_card), colors.barPair[0]),
-                        BarSeries(stringResource(R.string.payment_corporate_card), colors.barPair[1]),
-                    ),
-                    formatValue = { formatCents(it) },
-                    title = stringResource(R.string.trends_cards_header),
-                    modifier = Modifier.screenPadding(),
-                    style = style,
-                    lastPointIndex = lineEndIndex(cardsTag.yearly, cardsTag.year, today),
-                    openLabel = seeMovements,
-                    onOpen = { i -> onOpenMovements(cardsTarget(cardsTag, cards[i].period)) },
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                 )
-            } else {
-                Spacer(Modifier.height(16.dp))
-                BarChart(
-                    groups = ledger.map { BarGroup(trendGroupLabel(it.period, ledgerTag.yearly), listOf(it.endBalanceCents), trendGroupName(it.period, ledgerTag.yearly, ledgerTag.year)) },
-                    series = listOf(BarSeries(stringResource(R.string.trends_balance), colors.barPair[0])),
-                    formatValue = { formatCents(it) },
-                    title = stringResource(R.string.trends_balance),
-                    modifier = Modifier.screenPadding(),
-                    style = style,
-                    lastPointIndex = lineEndIndex(ledgerTag.yearly, ledgerTag.year, today),
-                    openLabel = seeMovements,
-                    onOpen = { i -> onOpenMovements(accountTarget(ledgerTag, ledger[i].period)) },
-                )
-                Spacer(Modifier.height(40.dp))
-                BarChart(
-                    groups = ledger.map {
-                        BarGroup(trendGroupLabel(it.period, ledgerTag.yearly), listOf(it.earnedCents, it.spentCents), trendGroupName(it.period, ledgerTag.yearly, ledgerTag.year))
-                    },
-                    series = listOf(
-                        BarSeries(stringResource(R.string.earned_label), colors.barPair[0]),
-                        BarSeries(stringResource(R.string.spent_label), colors.barPair[1]),
-                    ),
-                    formatValue = { formatCents(it) },
-                    title = stringResource(R.string.trends_flow),
-                    modifier = Modifier.screenPadding(),
-                    style = style,
-                    lastPointIndex = lineEndIndex(ledgerTag.yearly, ledgerTag.year, today),
-                    openLabel = seeMovements,
-                    onOpen = { i -> onOpenMovements(accountTarget(ledgerTag, ledger[i].period)) },
-                )
-                Spacer(Modifier.height(40.dp))
-                BarChart(
-                    groups = ledger.map { BarGroup(trendGroupLabel(it.period, ledgerTag.yearly), listOf(it.savedCents()), trendGroupName(it.period, ledgerTag.yearly, ledgerTag.year)) },
-                    series = listOf(BarSeries(stringResource(R.string.trends_saved), colors.barPair[0])),
-                    formatValue = { formatCents(it) },
-                    title = stringResource(R.string.trends_saved),
-                    modifier = Modifier.screenPadding(),
-                    style = style,
-                    lastPointIndex = lineEndIndex(ledgerTag.yearly, ledgerTag.year, today),
-                    openLabel = seeMovements,
-                    onOpen = { i -> onOpenMovements(accountTarget(ledgerTag, ledger[i].period)) },
-                )
-            }
-
-            if (chosen != null) {
-                SectionHeader(stringResource(R.string.trends_by_category))
-                var menuOpen by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
+                ExposedDropdownMenu(
                     expanded = menuOpen,
-                    onExpandedChange = { menuOpen = it },
-                    modifier = Modifier.screenPadding(),
+                    onDismissRequest = { menuOpen = false },
+                    modifier = Modifier.tapHaptics(),
                 ) {
-                    FormField(
-                        value = categoryNames[chosen.id].orEmpty(),
-                        onValueChange = {},
-                        label = stringResource(R.string.trends_category),
-                        readOnly = true,
-                        trailingIcon = {
-                            Icon(
-                                ChevronRightIcon, contentDescription = null, tint = colors.textSecondary,
-                                modifier = Modifier.size(20.dp).rotate(if (menuOpen) 270f else 90f),
-                            )
-                        },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = menuOpen,
-                        onDismissRequest = { menuOpen = false },
-                        modifier = Modifier.tapHaptics(),
-                    ) {
-                        if (expenseCategories.isNotEmpty()) {
-                            Text(
-                                stringResource(R.string.spending_title),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                        }
-                        expenseCategories.forEach { c ->
-                            DropdownMenuItem(
-                                text = { Text(categoryNames[c.id].orEmpty()) },
-                                onClick = { state.categoryId = c.id; menuOpen = false },
-                            )
-                        }
-                        if (incomeCategories.isNotEmpty()) {
-                            Text(
-                                stringResource(R.string.earnings_title),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                        }
-                        incomeCategories.forEach { c ->
-                            DropdownMenuItem(
-                                text = { Text(categoryNames[c.id].orEmpty()) },
-                                onClick = { state.categoryId = c.id; menuOpen = false },
-                            )
-                        }
+                    if (expenseCategories.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.spending_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    expenseCategories.forEach { c ->
+                        DropdownMenuItem(
+                            text = { Text(categoryNames[c.id].orEmpty()) },
+                            onClick = { state.categoryId = c.id; menuOpen = false },
+                        )
+                    }
+                    if (incomeCategories.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.earnings_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    incomeCategories.forEach { c ->
+                        DropdownMenuItem(
+                            text = { Text(categoryNames[c.id].orEmpty()) },
+                            onClick = { state.categoryId = c.id; menuOpen = false },
+                        )
                     }
                 }
-                // The chart keeps the category, name and period it was loaded for until the new ones arrive.
-                categoryState?.let { (tag, categoryTotals) ->
-                    val category = tag.category ?: return@let
-                    val categoryName = categoryLabel(category)
-                    if (!hasAnyValue(categoryTotals.map { it.totalCents })) {
-                        EmptyState(stringResource(R.string.trends_category_empty))
-                    } else {
-                        Spacer(Modifier.height(16.dp))
-                        BarChart(
-                            groups = categoryTotals.map {
-                                BarGroup(trendGroupLabel(it.period, tag.yearly), listOf(it.totalCents), trendGroupName(it.period, tag.yearly, tag.year))
-                            },
-                            series = listOf(
-                                BarSeries(categoryName, if (category.kind == CategoryKind.INCOME) colors.barPair[0] else colors.barPair[1]),
-                            ),
-                            formatValue = { formatCents(it) },
-                            title = categoryName,
-                            modifier = Modifier.screenPadding(),
-                            style = style,
-                            lastPointIndex = lineEndIndex(tag.yearly, tag.year, today),
-                            openLabel = seeMovements,
-                            onOpen = { i ->
-                                val period = categoryTotals[i].period
-                                val yearly = tag.yearly
-                                onOpenCategoryEntries(
-                                    CategoryEntriesTarget(category.kind, categoryName, listOf(category.id)),
-                                    BreakdownPeriod(
-                                        yearly = yearly,
-                                        month = YearMonth.of(if (yearly) period else tag.year, if (yearly) 1 else period),
-                                        year = if (yearly) period else tag.year,
-                                    ),
-                                )
-                            },
-                        )
-                    }
+            }
+            // The chart keeps the category, name and period it was loaded for until the new ones arrive.
+            categoryState?.let { (tag, categoryTotals) ->
+                val category = tag.category ?: return@let
+                val categoryName = categoryLabel(category)
+                if (!hasAnyValue(categoryTotals.map { it.totalCents })) {
+                    EmptyState(stringResource(R.string.trends_category_empty))
+                } else {
+                    Spacer(Modifier.height(16.dp))
+                    BarChart(
+                        groups = categoryTotals.map {
+                            BarGroup(trendGroupLabel(it.period, tag.yearly), listOf(it.totalCents), trendGroupName(it.period, tag.yearly, tag.year))
+                        },
+                        series = listOf(
+                            BarSeries(categoryName, if (category.kind == CategoryKind.INCOME) colors.barPair[0] else colors.barPair[1]),
+                        ),
+                        formatValue = { formatCents(it) },
+                        title = categoryName,
+                        modifier = Modifier.screenPadding(),
+                        style = style,
+                        lastPointIndex = lineEndIndex(tag.yearly, tag.year, today),
+                        openLabel = seeMovements,
+                        onOpen = { i ->
+                            val period = categoryTotals[i].period
+                            val yearly = tag.yearly
+                            onOpenCategoryEntries(
+                                CategoryEntriesTarget(category.kind, categoryName, listOf(category.id)),
+                                BreakdownPeriod(
+                                    yearly = yearly,
+                                    month = YearMonth.of(if (yearly) period else tag.year, if (yearly) 1 else period),
+                                    year = if (yearly) period else tag.year,
+                                ),
+                            )
+                        },
+                    )
                 }
             }
         }

@@ -146,6 +146,6 @@ class BudgetsSwitchTest {
         awaitHome()
         composeRule.onNode(hasText(str(R.string.summary_title)) and hasClickAction()).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.budgets_section)), timeoutMillis = 10_000)
-        composeRule.onAllNodesWithText(str(R.string.budgets_section)).onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText(str(R.string.budgets_section)).onFirst().performScrollTo().assertIsDisplayed()
     }
 }

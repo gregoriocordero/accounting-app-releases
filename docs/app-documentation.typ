@@ -16,7 +16,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: App documentation]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.2.6 for Android]
+  #text(size: 12pt)[Version 2.2.7 for Android]
   #v(1.2cm)
 ]
 
@@ -56,7 +56,7 @@ During the tour only the target of the current step responds: at step 1 only *Ad
 
 The *bottom bar* has five tabs: *Home*, *Summary* (*Riepilogo*), *Trends* (*Andamento*), *Activity* (*Movimenti*) and *Investments* (*Investimenti*). With the *Investments tab* switch off in *Settings*, it has four. Each tab has its own section below (see @home, @summary, @trends, @activity and @investments). *Settings* (*Impostazioni*) is not a tab: the gear at the top right of *Home* opens it (see @settings).
 
-Every total shown in a tab opens the entries behind it (see @movements). *Swipe.* On the bottom bar, swipe left for the next tab and right for the previous one, in the order of the bar. There is no wrap-around, and the *Investments* tab is skipped when it is off. A swipe needs a drag longer than 48 dp. On *Summary*, *Trends* (monthly view) and *Activity*, a swipe anywhere on the page changes the period instead (see those sections). The pages slide along with the finger: the next tab comes in from the right, and a new month or year slides in the same way.
+Every total shown in a tab opens the entries behind it (see @movements). *Swipe.* On the bottom bar, swipe left for the next tab and right for the previous one, in the order of the bar. There is no wrap-around, and the *Investments* tab is skipped when it is off. A swipe needs a drag longer than 48 dp. On *Summary*, *Trends* (monthly view) and *Activity*, a swipe anywhere on the page changes the period instead (see those sections). The whole page slides along with the finger when the tab changes: the next tab comes in from the right. A change of month or year moves only the period name and the data (the *Activity* list, the *Trends* charts); the title, the switches and the arrows stay still. On *Summary* the chart changes shape to the figures of the new period, and the total in its centre counts to the new value.
 
 Forms, *Settings* and its pages, and the stock, coin, other-investments and cash pages are full-screen with no bottom bar. The back arrow, the back gesture and the phone's back button return you to the previous screen.
 
@@ -96,7 +96,7 @@ At the bottom, *Add expense* (*Aggiungi spesa*) is the main button. Under it, th
   ) <fig-earnings-month>],
 )
 
-The *Summary* tab (*Riepilogo*) shows where your money went or where it came from. Two chips in the title row choose the side, *Spent* (*Speso*) or *Earned* (*Entrate*), and both share one period, so switching keeps the month or year you are looking at. The next row holds the chips *Month* (*Mese*) and *Year* (*Anno*) and the period selector, which shows a label such as "Nov 2026" between arrows announced as "Previous month" and "Next month" (or year). A swipe anywhere on the page changes the period too, with the same limits as the arrows.
+The *Summary* tab (*Riepilogo*) shows where your money went or where it came from. Two chips in the title row choose the side, *Spent* (*Speso*) or *Earned* (*Entrate*), and both share one period, so switching keeps the month or year you are looking at. The next row holds the chips *Month* (*Mese*) and *Year* (*Anno*) and the period selector, which shows a label such as "Nov 2026" between arrows announced as "Previous month" and "Next month" (or year). A swipe anywhere on the page changes the period too, with the same limits as the arrows. Only the period name and the donut and legend move; the title row and the chips stay still. The donut morphs to the new slices over about half a second, and a category that appears grows from nothing.
 
 The donut shows the total of the period in its centre. The five largest categories get a slice each, and any further ones with amounts are added together into *Other categories* (*Altre categorie*) for spending or *Other earnings* (*Altre entrate*) for earnings. The legend has a row for each slice, with its amount and its share of the total.
 
@@ -104,7 +104,7 @@ Tap a legend row to list the entries of that category in the period, a refund ma
 
 Under the spending legend only, *By payment method* (*Per metodo di pagamento*) has rows in a fixed order: *Bank account – direct*, *Credit card*, *Corporate credit card*, *Cash*, then one row for each other account, named after it. A closed account has a row only while its total is not zero, and the postal account only if you have one. A row with no spending shows zero, and tapping one lists the expenses paid that way (see @movements).
 
-*Spent* counts spending only, leaving out earnings, transfers, investments, loans and opening balances. A refund, which is a negative expense, lowers the spending of its own month and category, and a category whose spending is zero or less is not shown. An empty period says "Nothing spent in this period." or "Nothing earned in this period."
+*Spent* counts spending only, leaving out earnings, transfers, investments, loans and opening balances. A refund, which is a negative expense, lowers the spending of its own month and category, and a category whose spending is zero or less is not shown. An empty period shows a grey ring in place of the donut, above the text "Nothing spent in this period." or "Nothing earned in this period."
 
 *Budgets* (*Budget*) is a section under the legend, shown only in *Spent* with *Month* selected, when the *Budgets* switch is on and a category has a budget (see @budgets). Each budgeted category has its spending of the month, the budget, a thin bar, and then *€x left* or, in red, *€x over*. The category that has used the largest share of its budget comes first. Refunds lower the spending. It is not shown in *Year* mode or in *Earned*.
 
@@ -148,7 +148,7 @@ One period is always selected: the current month in the current year, otherwise 
 
 Each chart has a header with its title on the left and the selected period and its value on the right (a month shows only its short name, such as Dec, because the year is in the title row). A chart with two series lists them on a second line, each with a colour dot, name and value. Tap the header to open the movements of that period for the chosen account (see @movements). The charts have no gridlines or axis labels, only a line at zero, and unselected periods are paler.
 
-In the *Month* view, a swipe anywhere on the page changes the year, with the same limits as the year selector. A horizontal drag on a chart that scrolls sideways scrolls the chart and does not change the tab.
+In the *Month* view, a swipe anywhere on the page changes the year, with the same limits as the year selector. Only the charts move; the title row and the chips stay still. A horizontal drag on a chart that scrolls sideways scrolls the chart and does not change the tab.
 
 *By category* (*Per categoria*) at the bottom follows one category over time. Its read-only field *Category* (*Categoria*) lists the spending categories under *Spending* (*Spese*), then the earning categories under *Earnings* (*Entrate*), each sorted by name. Until you choose, it shows the spending category with the most spending in the displayed year, or the first category when nothing was spent.
 
@@ -164,7 +164,7 @@ The chart shows that category per month or per year, as bars or lines like the o
   caption: [The *Activity* tab: the month, the filter chips and the entries grouped by day.],
 ) <fig-activity>
 
-The *Activity* tab (*Movimenti*) lists every entry of one month, newest first, under day headings such as "Sat 28". The month selector is in the title row. Four chips filter the list: *All* (*Tutti*), *Spent* (*Spese*) for expenses including refunds, *Earned* (*Entrate*) for earnings, and *Transfers* (*Trasferimenti*) for transfers, investment and loan movements and opening balances. A swipe anywhere on the page changes the month, as the arrows do.
+The *Activity* tab (*Movimenti*) lists every entry of one month, newest first, under day headings such as "Sat 28". The month selector is in the title row. Four chips filter the list: *All* (*Tutti*), *Spent* (*Spese*) for expenses including refunds, *Earned* (*Entrate*) for earnings, and *Transfers* (*Trasferimenti*) for transfers, investment and loan movements and opening balances. A swipe anywhere on the page changes the month, as the arrows do. Only the list moves; the title row, the chips and the search stay still.
 
 *Search.* The search icon in the title row replaces that row with the field *Search entries* (*Cerca movimenti*). The search covers every month, newest first, under day headings with the year, such as "Tue 1 Dec 2026". It matches the description, the category, the account or payment method, the other account of a transfer, ignoring capitals and accents, or an amount equal to the typed one, such as `12.50`. The four filter chips still apply. The text is kept when you open an entry and come back. The X button closes the search and returns to the month. A search with no match says "No results" (*Nessun risultato*).
 
@@ -395,7 +395,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help* (*Aiuto*) has three rows. *Show the tour* (*Mostra la guida*) replays the first-run tour (see @tour). *User manual* (*Manuale d'uso*) and *App documentation* (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.6*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About* (*Informazioni*) shows the app name and its version, for example *Version 2.2.7*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>

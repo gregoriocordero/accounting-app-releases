@@ -84,7 +84,7 @@ class AppSmokeTest {
         composeRule.onNodeWithText(str(R.string.tab_month)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.earned_label)).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.earnings_empty)), timeoutMillis = 10_000)
-        composeRule.onNodeWithText(str(R.string.earnings_empty)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.earnings_empty)).performScrollTo().assertIsDisplayed()
         tab(R.string.trends_title)
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.trends_empty)), timeoutMillis = 10_000)
         composeRule.onNodeWithText(str(R.string.trends_empty)).assertIsDisplayed()

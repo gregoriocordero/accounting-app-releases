@@ -1,6 +1,7 @@
 package app.accounting.ui.charts
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -91,5 +92,33 @@ class ChartMathTest {
         assertEquals(0L to 1500L, axisRange(listOf(120L, 1234L, 0L)))
         assertEquals(-500L to 120L, axisRange(listOf(-420L, 101L)))
         assertEquals(0L to 100L, axisRange(listOf(0L, 0L)))
+    }
+
+    @Test
+    fun interpolateSlicesShrinksAGoneCategoryToZero() {
+        val from = listOf(DonutSlice("Food", 6_000, Color.Red), DonutSlice("Gone", 4_000, Color.Blue))
+        val to = listOf(DonutSlice("Food", 2_000, Color.Red))
+        assertEquals(listOf(6_000L, 4_000L), values(interpolateSlices(from, to, 0f)))
+        assertEquals(listOf(4_000L, 2_000L), values(interpolateSlices(from, to, 0.5f)))
+        assertEquals(listOf(2_000L, 0L), values(interpolateSlices(from, to, 1f)))
+    }
+
+    @Test
+    fun interpolateSlicesGrowsANewCategoryFromZero() {
+        val from = listOf(DonutSlice("Food", 6_000, Color.Red))
+        val to = listOf(DonutSlice("Food", 2_000, Color.Red), DonutSlice("New", 8_000, Color.Green))
+        assertEquals(listOf(6_000L, 0L), values(interpolateSlices(from, to, 0f)))
+        assertEquals(listOf(4_000L, 4_000L), values(interpolateSlices(from, to, 0.5f)))
+        assertEquals(listOf(2_000L, 8_000L), values(interpolateSlices(from, to, 1f)))
+    }
+
+    @Test
+    fun interpolateSlicesKeepsSlotColoursAndMorphsThem() {
+        val from = listOf(DonutSlice("Food", 6_000, Color.Red))
+        val to = listOf(DonutSlice("Food", 2_000, Color.Blue), DonutSlice("New", 8_000, Color.Green))
+        assertEquals(Color.Red.toArgb(), interpolateSlices(from, to, 0f)[0].color.toArgb())
+        assertEquals(Color.Blue.toArgb(), interpolateSlices(from, to, 1f)[0].color.toArgb())
+        // The new slot has no colour on the old side: it takes its own colour at every step.
+        assertEquals(Color.Green.toArgb(), interpolateSlices(from, to, 0.5f)[1].color.toArgb())
     }
 }

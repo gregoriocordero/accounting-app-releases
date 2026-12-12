@@ -4,6 +4,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
@@ -116,16 +119,34 @@ class SwipeNavigationTest {
         assertTrue("$text is shown", composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty())
     }
 
+    /**
+     * Room loads a new page's rows on another thread, and with the clock paused they reach the screen only as frames run.
+     * Advances in short steps, so the slide (280 ms) is still running when the check is made.
+     */
+    private fun showUntilLoaded(text: String) {
+        repeat(8) {
+            if (composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(15)
+            composeRule.mainClock.advanceTimeBy(16)
+        }
+    }
+
+    /** The screen title is fixed: one node with its text, not the tab label (a selectable node). */
+    private fun assertOnlyTheTitle(id: Int) {
+        val shown = composeRule.onAllNodes(hasText(str(id)) and !isSelectable()).fetchSemanticsNodes().size
+        assertTrue("${str(id)} is shown $shown times", shown == 1)
+    }
+
     /** A synthetic expense of [date] in the Other category, saved before the app starts. */
-    private fun seed(date: LocalDate) = runBlocking {
+    private fun seed(date: LocalDate, description: String = "Synthetic", cents: Long = 1_000) = runBlocking {
         val repo = AccountingRepository(AppDatabase.get(context))
         repo.ensureDefaultCategories()
         val other = checkNotNull(AppDatabase.get(context).categoryDao().findByKey(OTHER_CATEGORY_KEY))
         repo.addExpense(
             ExpenseEntity(
                 date = date,
-                amountCents = 1_000,
-                description = "Synthetic",
+                amountCents = cents,
+                description = description,
                 categoryId = other.id,
                 store = Store.BANK,
                 method = PaymentMethod.DIRECT,
@@ -262,23 +283,32 @@ class SwipeNavigationTest {
     }
 
     @Test
-    fun monthSwipeOnSummarySlidesBothPagesThenOnlyTheNewOne() {
+    fun monthSwipeOnSummaryKeepsTheTitleFixedAndUpdatesTheChart() {
+        val now = YearMonth.now()
+        seed(now.atDay(1), cents = 1_000)
+        seed(now.minusMonths(1).atDay(1), cents = 7_000)
         awaitHome()
         composeRule.onNode(hasText(str(R.string.summary_title)) and isSelectable()).performClick()
         composeRule.waitForIdle()
-        val now = YearMonth.now()
         val current = monthShortLabel(now)
         val previous = monthShortLabel(now.minusMonths(1))
         composeRule.waitUntilAtLeastOneExists(hasText(current), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(formatCents(1_000)), timeoutMillis = 10_000)
         composeRule.mainClock.autoAdvance = false
         swipePage(left = false)
         composeRule.mainClock.advanceTimeBy(100)
-        assertPresent(current)
-        assertPresent(previous)
+        // The title row is fixed: the Summary title is on the page once (the tab label is not counted).
+        composeRule.onAllNodes(hasText(str(R.string.summary_title)) and hasAnyAncestor(hasTestTag("tab-content")))
+            .assertCountEquals(1)
         composeRule.mainClock.autoAdvance = true
+        composeRule.waitUntilAtLeastOneExists(hasText(formatCents(7_000)), timeoutMillis = 10_000)
         composeRule.waitForIdle()
-        assertAbsent(current)
+        // The legend and the donut show the new month only.
         assertPresent(previous)
+        assertAbsent(current)
+        assertAbsent(formatCents(1_000))
+        composeRule.onNode(hasContentDescription("${str(R.string.spent_label)} ${formatCents(7_000)}", substring = true))
+            .assertExists()
         assertSelected(R.string.summary_title)
     }
 
@@ -306,6 +336,60 @@ class SwipeNavigationTest {
         composeRule.onNode(hasText(str(R.string.tab_month)) and isSelectable()).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText(year), timeoutMillis = 10_000)
         assertAbsent(lastYear)
+        assertSelected(R.string.trends_title)
+    }
+
+    @Test
+    fun activityMonthSwipeSlidesOnlyTheListThenOnlyTheNewOne() {
+        val now = YearMonth.now()
+        seed(LocalDate.now(), "Synthetic this month")
+        seed(now.plusMonths(1).atDay(1), "Synthetic next month")
+        awaitHome()
+        composeRule.onNode(hasText(str(R.string.activity_title)) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        val current = monthShortLabel(now)
+        val next = monthShortLabel(now.plusMonths(1))
+        composeRule.waitUntilAtLeastOneExists(hasText("Synthetic this month"), timeoutMillis = 10_000)
+        composeRule.mainClock.autoAdvance = false
+        swipePage(left = true)
+        composeRule.mainClock.advanceTimeBy(100)
+        showUntilLoaded("Synthetic next month")
+        assertOnlyTheTitle(R.string.activity_title)
+        assertPresent(current)
+        assertPresent(next)
+        assertPresent("Synthetic this month")
+        assertPresent("Synthetic next month")
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertOnlyTheTitle(R.string.activity_title)
+        assertAbsent(current)
+        assertPresent(next)
+        assertAbsent("Synthetic this month")
+        assertPresent("Synthetic next month")
+        assertSelected(R.string.activity_title)
+    }
+
+    @Test
+    fun trendsYearSwipeSlidesOnlyTheYearThenOnlyTheNewOne() {
+        seed(LocalDate.now())
+        seed(LocalDate.now().minusYears(1))
+        awaitHome()
+        composeRule.onNode(hasText(str(R.string.trends_title)) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        val year = LocalDate.now().year.toString()
+        val lastYear = LocalDate.now().minusYears(1).year.toString()
+        composeRule.waitUntilAtLeastOneExists(hasText(year), timeoutMillis = 10_000)
+        composeRule.mainClock.autoAdvance = false
+        swipePage(left = false)
+        composeRule.mainClock.advanceTimeBy(100)
+        assertOnlyTheTitle(R.string.trends_title)
+        assertPresent(year)
+        assertPresent(lastYear)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertOnlyTheTitle(R.string.trends_title)
+        assertAbsent(year)
+        assertPresent(lastYear)
         assertSelected(R.string.trends_title)
     }
 }
