@@ -33,10 +33,14 @@ private fun parseQuote(json: String): Quote? {
     }
 }
 
-private fun chartUrl(symbol: String): String {
-    val encoded = URLEncoder.encode(symbol, "UTF-8").replace("+", "%20")
-    return "https://query1.finance.yahoo.com/v8/finance/chart/$encoded?range=1d&interval=1d"
-}
+/** A symbol in a URL path: "^" and "=" are percent-encoded, spaces are %20. */
+private fun encodeSymbol(symbol: String): String = URLEncoder.encode(symbol, "UTF-8").replace("+", "%20")
+
+private fun chartUrl(symbol: String): String =
+    "https://query1.finance.yahoo.com/v8/finance/chart/${encodeSymbol(symbol)}?range=1d&interval=1d"
+
+/** The Yahoo Finance quote page of [symbol], opened in the browser. */
+fun quotePageUrl(symbol: String): String = "https://finance.yahoo.com/quote/${encodeSymbol(symbol)}/"
 
 /** FX rate of [currency] into EUR (symbol "<CUR>EUR=X"), or null when it cannot be read. */
 private suspend fun fxRate(currency: String, get: suspend (String) -> String?): BigDecimal? =
@@ -107,8 +111,7 @@ private fun parseMatches(json: String, crypto: Boolean): List<SymbolMatch>? {
 suspend fun searchSymbols(query: String, crypto: Boolean, get: suspend (String) -> String? = ::httpGet): List<SymbolMatch>? {
     val trimmed = query.trim()
     if (trimmed.isEmpty()) return emptyList()
-    val encoded = URLEncoder.encode(trimmed, "UTF-8").replace("+", "%20")
-    val body = get("https://query1.finance.yahoo.com/v1/finance/search?q=$encoded&quotesCount=10&newsCount=0") ?: return null
+    val body = get("https://query1.finance.yahoo.com/v1/finance/search?q=${encodeSymbol(trimmed)}&quotesCount=10&newsCount=0") ?: return null
     return parseMatches(body, crypto)
 }
 

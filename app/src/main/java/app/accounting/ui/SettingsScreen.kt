@@ -40,6 +40,7 @@ fun SettingsScreen(
     onMonthlyBudgets: () -> Unit = {},
     onOpeningBalances: () -> Unit,
     onImport: () -> Unit,
+    onImportCashew: () -> Unit,
     onBackup: () -> Unit,
     onCheckUpdates: () -> Unit,
     updateCheck: Boolean = false,
@@ -71,6 +72,7 @@ fun SettingsScreen(
             if (budgets) ValueRow(label = stringResource(R.string.budgets_title), value = "", chevron = true, onClick = onMonthlyBudgets)
             ValueRow(label = stringResource(R.string.opening_title), value = "", chevron = true, onClick = onOpeningBalances)
             ValueRow(label = stringResource(R.string.import_from_excel), value = "", chevron = true, onClick = onImport)
+            ValueRow(label = stringResource(R.string.cashew_title), value = "", chevron = true, onClick = onImportCashew)
             ValueRow(label = stringResource(R.string.backup_title), value = "", chevron = true, onClick = onBackup)
 
             SectionHeader(stringResource(R.string.inv_title))

@@ -122,6 +122,7 @@ class AppLockScreenTest {
                     onCategories = {},
                     onOpeningBalances = {},
                     onImport = {},
+                    onImportCashew = {},
                     onBackup = {},
                     onCheckUpdates = {},
                     investmentsTab = true,

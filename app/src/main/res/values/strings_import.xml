@@ -35,4 +35,21 @@
     </plurals>
     <string name="import_error_open">Cannot open the selected file</string>
     <string name="import_failed">Import failed</string>
+    <string name="cashew_default_name">Cashew</string>
+    <string name="cashew_title">Import from Cashew</string>
+    <string name="cashew_intro">In Cashew, use Export CSV File and choose all time. Then choose that file here. Importing replaces the entries of an earlier Cashew import. Entries added by hand or from Excel stay.</string>
+    <string name="cashew_choose">Choose Cashew file</string>
+    <string name="cashew_accounts">Cashew accounts</string>
+    <string name="cashew_new_account">New account</string>
+    <string name="cashew_count_transfers">Transfers, balance corrections and loans: %1$d</string>
+    <string name="cashew_new_categories">New categories: %1$s</string>
+    <string name="cashew_bad_dates">Unreadable dates</string>
+    <string name="cashew_other_currency">Not in euro (%1$s)</string>
+    <string name="cashew_empty">No entries to import in this file.</string>
+    <string name="cashew_not_cashew">This is not a Cashew CSV export. Missing columns: %1$s</string>
+    <string name="cashew_confirm">Entries of an earlier Cashew import will be replaced. Entries added by hand or from Excel stay.</string>
+    <plurals name="cashew_done">
+        <item quantity="one">%1$d entry imported</item>
+        <item quantity="other">%1$d entries imported</item>
+    </plurals>
 </resources>

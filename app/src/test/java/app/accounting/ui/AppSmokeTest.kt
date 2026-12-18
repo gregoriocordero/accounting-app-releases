@@ -184,6 +184,12 @@ class AppSmokeTest {
         composeRule.onNodeWithContentDescription(str(R.string.edit_back)).performClick()
         composeRule.onNodeWithText(str(R.string.opening_title)).assertIsDisplayed()
 
+        // Import from Cashew, below Import from Excel, then back to Settings.
+        composeRule.onNodeWithText(str(R.string.cashew_title)).performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.cashew_intro)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(str(R.string.edit_back)).performClick()
+        composeRule.onNodeWithText(str(R.string.opening_title)).assertIsDisplayed()
+
         // Export and restore, then back to Settings.
         composeRule.onNodeWithText(str(R.string.backup_title)).performScrollTo().performClick()
         composeRule.onNodeWithText(str(R.string.backup_restore)).assertIsDisplayed()

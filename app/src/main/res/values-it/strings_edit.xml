@@ -3,6 +3,7 @@
     <string name="edit_title_add">Aggiungi spesa</string>
     <string name="edit_title_edit">Modifica spesa</string>
     <string name="edit_back">Indietro</string>
+    <string name="edit_cashew_note">Importata da Cashew. La prossima importazione da Cashew la sostituirà.</string>
     <string name="edit_import_note">Spesa importata. La prossima importazione la sostituirà.</string>
     <string name="edit_amount_label">Importo (€)</string>
     <string name="edit_amount_invalid">Inserisci un importo, ad esempio 12,50</string>
@@ -12,6 +13,7 @@
     <string name="edit_date">Data</string>
     <string name="edit_save">Salva</string>
     <string name="edit_delete">Elimina</string>
+    <string name="edit_duplicate">Duplica</string>
     <string name="edit_delete_title">Eliminare la voce?</string>
     <string name="edit_delete_message">Questa voce verrà eliminata definitivamente.</string>
     <string name="edit_cancel">Annulla</string>

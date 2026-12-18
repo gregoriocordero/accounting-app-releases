@@ -1,3 +1,4 @@
+#import "index.typ": *
 #set document(title: "Accounting App: User manual")
 #set page(paper: "a4", margin: 2cm, numbering: "1")
 #set text(size: 11pt, lang: "en")
@@ -17,7 +18,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.3.0 for Android]
+  #text(size: 12pt)[Version 2.4.0 for Android]
   #v(1.2cm)
 ]
 
@@ -34,16 +35,16 @@ Bold words are the buttons, tabs and titles on the screen, written as in the Eng
 
 == What the app does <howto-overview>
 
-Accounting tracks your money on your Android phone: the balance of each account (your bank account, your cash and any other account you add, such as savings), what you spent and earned by category, month and year, your refunds, your stock and crypto investments, and charts of how it all changes. You type your entries by hand or import them from your Excel workbook.
+Accounting tracks your money on your Android phone: the balance of each account (your bank account, your cash and any other account you add, such as savings), what you spent and earned by category, month and year, your refunds, your stock and crypto investments, and charts of how it all changes. You type your entries by hand, or import them from your Excel workbook or from a Cashew export.
 
-Your data stays on the phone. The app needs no account and no internet connection, apart from the check for a new version, which runs only when you ask or, if you turn it on, once a day (see *Update the app*), the two manuals in *Help*, which open online (see *Settings and language*), and the prices of your holdings if you turn on *Market prices* (*Prezzi di mercato*) (see *Turn on market prices*).
+Your data stays on the phone. The app needs no account and no internet connection, apart from the check for a new version, which runs only when you ask or, if you turn it on, once a day (see *Update the app*), the two manuals in *Help*, which open online (see *Settings and language*), and the prices of your holdings if you turn on *Market prices* (*Prezzi di mercato*) (see *Turn on market prices*), and the Yahoo Finance page of a holding, which opens in the browser when you tap *Open on Yahoo Finance* (*Apri su Yahoo Finance*) (see *Open a stock on Yahoo Finance*).
 
 == Install the app <howto-install>
 
 + On the phone, open the releases page at #link("https://github.com/gregoriocordero/accounting-app-releases/releases")[github.com/gregoriocordero/accounting-app-releases/releases] in the browser.
 + Under the latest release, tap the file `accounting-<version>.apk` to download it.
 + If Android asks whether this browser may install apps, allow it, then open the downloaded file.
-+ Tap *Install*, then open *Accounting* from the list of apps.
++ Tap *Install*#idx("Install the app"), then open *Accounting* from the list of apps.
 
 The app needs Android 8.0 or later.
 
@@ -53,14 +54,14 @@ The app needs Android 8.0 or later.
 
 == The first-start tour <howto-tour>
 
-The tour teaches the main steps with a practice entry, then shows you every tab. It starts by itself the first time you open the app. A Welcome card explains it: tap *Start the tour* (*Inizia la guida*) to begin or *Skip* (*Salta*) to close it.
+The tour#idx("Tour") teaches the main steps with a practice entry, then shows you every tab. It starts by itself the first time you open the app. A Welcome card explains it: tap *Start the tour* (*Inizia la guida*) to begin or *Skip* (*Salta*) to close it.
 
 #pair(
   shot("tutorial_welcome.png", [The Welcome card, with *Start the tour* and *Skip*.]),
   shot("tutorial_home.png", [Step 1 of 23 on the *Home* tab, with *Add expense* lit and the hint card at the bottom.]),
 )
 
-Either button leads to *Your options* (*Le tue opzioni*), shown only at the first start. Its six switches are the ones in *Settings*, and they take effect at once:
+Either button leads to *Your options* (*Le tue opzioni*)#idx("Your options"), shown only at the first start. Its six switches are the ones in *Settings*, and they take effect at once:
 
 - *Investments tab* (*Scheda Investimenti*), on: shows the *Investments* tab (see *Settings and language*).
 - *Budgets* (*Budget*), on: shows the monthly budgets on *Summary* (see *Set a monthly budget*).
@@ -87,13 +88,13 @@ The tour has two steps with the practice entry, then one or more stops for each 
   shot("tutorial_finish.png", [The last stop, with *Finish*.]),
 )
 
-During the tour the bottom bar, the tabs, the swipes and the screen behind the dimming take no tap. You can leave at any stop with *Skip* (*Salta*), which ends the tour and deletes the practice entry. *Finish* does the same. The practice entry is deleted when the tour ends, so enter nothing personal during the tour.
+During the tour the bottom bar, the tabs, the swipes and the screen behind the dimming take no tap. You can leave at any stop with *Skip* (*Salta*), which ends the tour and deletes the practice entry. *Finish* does the same. The practice entry#idx("Tour", "practice entry") is deleted when the tour ends, so enter nothing personal during the tour.
 
 *Result:* the practice entry is gone and you start with a blank sheet. *Finish* ends with "That was the tour. Your practice expense is gone." and the tour does not start by itself again. To replay it, tap the gear at the top right of *Home*, open *Settings* (*Impostazioni*) and tap *Show the tour* (*Mostra la guida*). Replaying skips *Your options* and never touches your own entries.
 
 == Tour of a tab <howto-tab-tour>
 
-Each tab has a short tour of its own parts. Its button is a question mark (?), at the top right of the tab: on *Home* it sits to the left of the gear, and on the other tabs it sits above the title.
+Each tab has a short tour#idx("Tab tour") of its own parts. Its button is a question mark (?), at the top right of the tab: on *Home* it sits to the left of the gear, and on the other tabs it sits above the title.
 
 + Open the tab, for example *Trends* (*Andamento*).
 + Tap the question mark. The card at the bottom shows *Step 1 of 4* (the number of stops of that tab) and the first explanation.
@@ -104,12 +105,12 @@ Each tab has a short tour of its own parts. Its button is a question mark (?), a
 
 == Find your way around <howto-tabs>
 
-The five tabs at the bottom of the screen are *Home* (*Home*), *Summary*, *Trends* (*Andamento*), *Activity* and *Investments* (*Investimenti*). If you do not invest, turn off the *Investments* tab in *Settings* and the bar shows four.
+The five tabs at the bottom of the screen are *Home* (*Home*), *Summary*, *Trends* (*Andamento*), *Activity* and *Investments* (*Investimenti*). If you do not invest, turn off the *Investments* tab#idx("Investments tab") in *Settings* and the bar shows four.
 
 *Settings* is not a tab. It opens from the gear at the top right of *Home* and has five groups, *Data*, *Investments*, *App*, *Help* and *About* (see *Settings and language*). Many totals are buttons: tap one to see the entries behind it (see *See the movements behind a total*).
 
 - *Home* shows the total balance and the balance of each account: *Bank account* (*Conto corrente*), *Cash* (*Contanti*) and the accounts you added. At the bottom are *Add expense* (*Aggiungi spesa*) and, under it, *Earning* (*Entrata*), *Transfer* (*Trasferimento*) and *Trade* (*Operazione*), in one row.
-- *Summary* is a donut chart of what you spent or earned, by category. *Spent* (*Speso*) and *Earned* (*Entrate*) beside the title switch between the two, and *Month* (*Mese*) and *Year* (*Anno*) set the period.
+- *Summary* is a donut chart of what you spent or earned, by category. *Spent* (*Speso*) and *Earned* (*Entrate*) beside the title switch between the two, and *Month* (*Mese*) and *Year* (*Anno*) set the period.#idx("Period")
 - *Trends* charts balance, earnings, spending and savings over time.
 - *Activity* lists the entries of one month, with the filters *All* (*Tutti*), *Spent* (*Spese*), *Earned* and *Transfers* (*Trasferimenti*).
 - *Investments* has the chips *Stocks* (*Azioni*) and *Crypto* (*Cripto*) beside its title. The *Investments* row on *Home* opens it, and with its switch off the tab, *Trade* and that row are hidden.
@@ -126,13 +127,13 @@ The five tabs at the bottom of the screen are *Home* (*Home*), *Summary*, *Trend
   shot("activity.png", [The *Activity* tab, with its filters.]),
 )
 
-The entry form, the transfer form, *Settings*, *Accounts*, *Categories*, *Opening balances*, *Import from Excel* and the trade form cover the whole screen. A back arrow at the top left closes them, and so does the Android Back button. *Accounts*, *Categories*, *Opening balances* and *Import from Excel* return to *Settings*.
+The entry form, the transfer form, *Settings*, *Accounts*, *Categories*, *Opening balances*, *Import from Excel*, *Import from Cashew* and the trade form cover the whole screen. A back arrow at the top left closes them, and so does the Android Back button. *Accounts*, *Categories*, *Opening balances*, *Import from Excel* and *Import from Cashew* return to *Settings*.
 
 == Swipe between tabs and periods <howto-swipe>
 
 Move to the next or previous tab, or to another month or year, with a swipe instead of a tap.
 
-+ Swipe left or right on the bottom bar, the row of tabs at the foot of the screen, to move to the next or previous tab.
++ Swipe#idx("Swipe") left or right on the bottom bar, the row of tabs at the foot of the screen, to move to the next or previous tab.
 + On *Summary* (*Riepilogo*), on *Trends* (*Andamento*, in the month view) and on *Activity* (*Movimenti*), swipe left or right anywhere on the page, to move to the previous or next period.
 + The arrows next to the month or year still work as before.
 
@@ -140,7 +141,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 
 == Update the app <howto-update>
 
-+ To check for a newer release, tap the gear at the top right of *Home*, then *Check for updates* (*Controlla aggiornamenti*). If there is one, the dialog *Update available* (*Aggiornamento disponibile*) shows the new version and yours. The app answers "You have the latest version" when there is none, or "Could not check for updates. Check your connection." when the check fails.
++ To check for a newer release#idx("Update the app"), tap the gear at the top right of *Home*, then *Check for updates* (*Controlla aggiornamenti*). If there is one, the dialog *Update available* (*Aggiornamento disponibile*) shows the new version and yours. The app answers "You have the latest version" when there is none, or "Could not check for updates. Check your connection." when the check fails.
 + Tap *Download* (*Scarica*), open the downloaded file and tap *Update* in the Android installer.
 
 *Later* (*Più tardi*) in that dialog skips this version, and the app offers a newer one later.
@@ -152,13 +153,13 @@ The switch *Check for updates automatically* (*Controlla gli aggiornamenti autom
 *Result:* the update keeps your data. Before each update the app saves a copy of its database in its own folder, and keeps the three most recent copies. The check reads only the public list of releases and sends no personal data.
 
 // ---------------------------------------------------------------- 2 Workbook
-= Bring in your Excel workbook
+= Bring in your data
 
-If your money is already in an Excel workbook, you can bring the whole ledger into the app. The import reads the year sheets, the opening balances and the investment sheet, and never changes your workbook.
+Your money can come into the app from an Excel workbook#idx("Excel workbook") or from a Cashew export. The Excel import reads the year sheets, the opening balances and the investment sheet, and never changes your workbook. The Cashew import reads the CSV file that Cashew saves, and does not change it either. Both are in *Settings*, under *Data*.
 
 == Start from the example <howto-example>
 
-Every release on the releases page has the file `workbook-example.xlsx` under *Assets*, next to `rules-example.csv`. It is a small workbook of made-up amounts: year sheets *2025* and *2026*, ETF trades linked to the sheet *Titoli*, and a sheet *Kraken* with two deposits and six trades of three made-up coins (*Alphacoin*, *Betacoin* and *Gammacoin*).
+Every release on the releases page has the file `workbook-example.xlsx`#idx("Example files") under *Assets*, next to `rules-example.csv`. It is a small workbook of made-up amounts: year sheets *2025* and *2026*, ETF trades linked to the sheet *Titoli*, and a sheet *Kraken* with two deposits and six trades of three made-up coins (*Alphacoin*, *Betacoin* and *Gammacoin*).
 
 + Download `workbook-example.xlsx` and open it in a spreadsheet program to see the layout.
 + To try the app with it, copy it to the phone together with `rules-example.csv` (see *Copy the files to the phone*) and import it with that rules file (see *Import step by step*).
@@ -169,13 +170,13 @@ Every release on the releases page has the file `workbook-example.xlsx` under *A
 
 Check your file against this list before you import.
 
-- *Year sheets.* A year sheet is named with exactly four digits, for example `2024`. The importer reads them from the oldest to the newest and ignores other sheets, except *Titoli* and *Kraken*.
+- *Year sheets.* A year sheet#idx("Year sheet") is named with exactly four digits, for example `2024`. The importer reads them from the oldest to the newest and ignores other sheets, except *Titoli* and *Kraken*.
 - *Column headers.* The headers are in row 1. Capitals and spaces at the start or end do not matter. The importer uses `Conto Corrente` (bank account), `Contanti` (cash), `Libretto Postale` (postal account) and `Conto Investimento` (bank account, for investment movements). The description of an amount is the cell right next to it, on its right. If the workbook has amounts under `Libretto Postale`, the app creates a postal account for them, unless you already have one.
 - *Rows.* Rows start at row 2, with the date in column A. A row whose column A holds text, such as a totals row labelled `totali`, is not an entry.
 - *Amounts.* Negative is money out, positive is money in. Empty cells and zeros are skipped, and so is a text cell, which is counted as "Not a number".
-- *Opening balances.* When the description next to an amount says exactly `saldo iniziale`, that amount is the balance of its account at the start of the year, and the importer adds an opening balance row dated 1 January.
-- *Sheet Titoli.* It lists your investment trades in two blocks: purchases with the headers `Data`, `Ticker`, `Investito` and `Quantità`, then below them sales with `Data`, `Ticker`, `Importo` and `Quantità`. Each row with a date and a ticker becomes a trade. Prices are not imported: type them in *Investments* (see *Update the price of a stock*).
-- *Sheet Kraken.* This optional sheet lists your crypto exchange movements. Row 1 holds the headers `Data`, `Movimento`, `Importo` and `Corrispettivo`, other columns are ignored, and rows are read until the first empty `Movimento`.
+- *Opening balances.* When the description next to an amount says exactly `saldo iniziale`#idx("Opening balance", "from the workbook"), that amount is the balance of its account at the start of the year, and the importer adds an opening balance row dated 1 January.
+- *Sheet Titoli.*#idx("Titoli sheet") It lists your investment trades in two blocks: purchases with the headers `Data`, `Ticker`, `Investito` and `Quantità`, then below them sales with `Data`, `Ticker`, `Importo` and `Quantità`. Each row with a date and a ticker becomes a trade. Prices are not imported: type them in *Investments* (see *Update the price of a stock*).
+- *Sheet Kraken.*#idx("Kraken sheet") This optional sheet lists your crypto exchange movements. Row 1 holds the headers `Data`, `Movimento`, `Importo` and `Corrispettivo`, other columns are ignored, and rows are read until the first empty `Movimento`.
   - `Deposito` or `Prelievo` is a deposit or a withdrawal, and a positive `Importo` is money into the exchange.
   - Any other `Movimento` is the name of a coin, for example `Alphacoin`. A negative `Importo` is a purchase and a positive one a sale. `Corrispettivo` is the number of coins, negative for a sale.
   - A row without a date takes the date of the row above, and the preview counts these rows.
@@ -192,11 +193,11 @@ The importer checks these rules in order, and the first one that applies wins. W
 
 In a bank column only, a description with `carta di credito` is stored with the payment method *Credit card* and those words are removed from it, and one with the word `amex` is stored as *Corporate credit card*.
 
-If a date falls in a different year from its sheet, the importer keeps the day and month and uses the year of the sheet. If a date is empty or not a date, it uses the date of the row above. The preview lists each corrected date.
+If a date#idx("Dates") falls in a different year from its sheet, the importer keeps the day and month and uses the year of the sheet. If a date is empty or not a date, it uses the date of the row above. The preview lists each corrected date.
 
 == The rules file <howto-rules>
 
-The rules file decides the category of each kind of row, so that fewer rows land in *Other*. It is an optional text file with one rule per line, a pattern and a category separated by a semicolon. This is a synthetic example:
+The rules file#idx("Rules file") decides the category of each kind of row, so that fewer rows land in *Other*. It is an optional text file with one rule per line, a pattern and a category separated by a semicolon. This is a synthetic example:
 
 ```text
 pattern;category
@@ -207,7 +208,7 @@ gym;SPORT
 ```
 
 - The first line, `pattern;category`, is optional. Lines that start with `#` and blank lines are ignored.
-- A pattern is a piece of text that matches any description containing it, whatever the capitals. If several match, the longest wins, and between equal lengths the one written first.
+- A pattern#idx("Rules file", "pattern") is a piece of text that matches any description containing it, whatever the capitals. If several match, the longest wins, and between equal lengths the one written first.
 - The category is a default key from the list in the chapter *Categories*, in capitals as listed (`GROCERIES`; a key such as `SALARY` applies the rule to earnings), or `TRANSFER`, which makes the matching rows transfers. Any other text is a custom category with that name, created if it does not exist, and a custom earning category makes the rule apply to earnings.
 - A line in the wrong format stops the analysis, and the message names it, for example "Line 7: expected 'pattern;target'".
 
@@ -222,65 +223,98 @@ If the picker does not show a file, check its extension: `.xlsx` for the workboo
 
 == Import step by step <howto-import-steps>
 
-+ Open *Settings* (the gear at the top right of *Home*) and tap *Import from Excel* (*Importa da Excel*).
++ Open *Settings* (the gear at the top right of *Home*) and tap *Import from Excel* (*Importa da Excel*).#idx("Import from Excel")
 + Tap *Choose Excel file* (*Scegli file Excel*) and select the workbook.
 + Optional: tap *Choose rules file (optional)* (*Scegli file regole (facoltativo)*) and select the rules file.
-+ Tap *Analyze* (*Analizza*). The app reads the workbook and shows a preview. Nothing is stored yet, and choosing another file clears the preview.
++ Tap *Analyze* (*Analizza*).#idx("Analyze") The app reads the workbook and shows a preview. Nothing is stored yet, and choosing another file clears the preview.
 + Read the preview (explained below).
-+ Tap *Import* (*Importa*). A dialog says "Rows imported before will be replaced. Rows you added by hand stay." Tap *Import* again to confirm, or *Cancel* (*Annulla*) to stop.
++ Tap *Import* (*Importa*).#idx("Import") A dialog says "Rows imported before will be replaced. Rows you added by hand stay." Tap *Import* again to confirm, or *Cancel* (*Annulla*) to stop.
 
 #pair(
   shot("settings.png", [The *Settings* page, with *Import from Excel*.]),
   shot("import.png", [The *Import from Excel* page.]),
 )
 
-Each line of the preview appears only when it applies:
+Each line of the preview#idx("Import", "preview") appears only when it applies:
 
 - *Rows to import*, *Expenses* (with how many are refunds), *Earnings* and *Transfers, investments and loans*: the counts of what will be stored.
 - *Investments*: the trades, with purchases and sales. *Trades linked to account rows* counts those with a matching account row, which moves with its trade. *Investment rows skipped* gives the cell references of *Titoli* rows that could not be read.
 - *Crypto (Kraken sheet)*: the crypto trades and deposits or withdrawals, and the rows that took the date of the row above. Unreadable rows are under *Kraken rows skipped*.
 - *Opening balance adjustments*: the opening balance rows the import creates, and each account whose hand-typed balance the workbook will replace.
-- *Skipped rows*, by reason ("Not a number", "Zero amounts (no money moved)"), and *Dates corrected*, with sheet and cell, for example `2024!A12`.
-- *Rows without a matching rule*: the rows that went to *Other* or *Other income*. *Rules*: how many, from the chosen file or from the last import.
+- *Skipped rows*#idx("Skipped rows"), by reason ("Not a number", "Zero amounts (no money moved)"), and *Dates corrected*#idx("Dates", "corrected"), with sheet and cell, for example `2024!A12`.
+- *Rows without a matching rule*#idx("Rules file", "no matching rule"): the rows that went to *Other* or *Other income*. *Rules*: how many, from the chosen file or from the last import.
 
 *Result:* a message such as "40 expenses imported" appears. Check *Home* and *Activity*. If the file cannot be opened you see "Cannot open the selected file", and if the import fails "Import failed". Nothing changes in either case.
 
 == What an import replaces and what it keeps <howto-import-keeps>
 
-An import replaces what came from an earlier import and keeps what you typed by hand.
+An import#idx("Import", "what it replaces") replaces what came from an earlier import of the same kind and keeps what you typed by hand. The Excel import and the Cashew import are separate: each replaces only its own entries.
 
-- *Replaced:* all entries of the earlier import (spending, earnings, transfers and opening balances) and all its trades with their account rows, including any you edited afterwards.
+- *Replaced:* all entries of the earlier Excel import (spending, earnings, transfers and opening balances) and all its trades with their account rows, including any you edited afterwards.
 - *Kept:* every entry and trade you added by hand, and all your categories, even if no entry uses them.
 - *Opening balances:* if the workbook sets the opening balance of an account, it replaces the one you typed for that account. The preview shows which.
-- *Rules:* the rules of the chosen file are stored for the next import.
+- *Rules:* the rules of the chosen file are stored for the next Excel import.
 
 Import again whenever you update the workbook. The import is a single step: either all of it is stored or nothing changes.
 
+== Import from Cashew <howto-cashew>
+
+Cashew is another budget app. It can save your entries as a CSV file, and the app reads that file on the phone. Nothing is sent anywhere.#idx("Cashew")
+
++ In Cashew, open *Settings & Customization* (*Impostazioni e personalizzazione*), then *Import & Export* (*Importazione ed esportazione*), then *Export CSV File* (*Esporta file CSV*).
++ Choose *All Time* (*Sempre*) as the period, so that the file holds every entry. With several accounts, Cashew asks which of them go in the file: select the ones you want to bring in.
++ Keep the file on the phone, in *Downloads* or in another folder.
++ In the app, open *Settings* (the gear at the top right of *Home*) and tap *Import from Cashew* (*Importa da Cashew*).#idx("Import from Cashew")
++ Tap *Choose Cashew file* (*Scegli il file di Cashew*) and select the file. The preview appears at once. Nothing is stored yet, and choosing another file clears it.
++ Under *Cashew accounts* (*Conti di Cashew*)#idx("Cashew", "accounts") there is one row for each Cashew account. Each goes to the account with the same name, or to a new one. Tap a row to choose another account. *New account* (*Nuovo conto*) creates an account with that name, or uses the account that already has it.
++ If the app already holds entries, export a backup first (see *Back up and restore your data*): an import cannot be undone with one tap.
++ Tap *Import* (*Importa*). A dialog says that the entries of an earlier Cashew import are replaced and that the entries you added by hand or from Excel stay. Tap *Import* again to confirm, or *Cancel* (*Annulla*) to stop.
+
+#shot("import_cashew.png", [The *Import from Cashew* page: the file, the preview and the account rows.])
+
+The preview shows, when they apply: the rows to import, the expenses (with how many are refunds), the earnings, *Transfers, balance corrections and loans*, one row for each Cashew account, the *New categories* that will be created, and *Skipped rows*: rows whose amount is not a number, zero amounts, unreadable dates, and rows in another currency, shown as *Not in euro*.
+
+How the rows are read:
+
+- *Expenses and earnings.* Money out is an expense. Money in is an earning, unless its category has more rows of money out than of money in: then it is a refund#idx("Cashew", "refunds") and lowers the spending of that category. The rule looks at the whole file, not at each month.
+- *Transfers.* Transfers between your accounts, balance corrections and loans marked as lent or borrowed change only the balances. Long-term loans cannot be told apart from other entries, so they count as expenses or earnings.
+- *Descriptions.* The title, the subcategory and the note become the description, separated by " · ".
+- *Categories.* A Cashew category with the same name as a category of the app, in the language of the phone, uses that category. Other names become new categories.
+- *Currency.* Only euro accounts are imported. Rows in another currency are counted under *Skipped rows*.
+- *Not read.* Budgets, goals, and unpaid or future entries are not in the CSV file, so they are not imported.
+
+*Starting balance.*#idx("Cashew", "starting balance") Cashew saves the starting amount of a new account as a balance correction (*Balance Correction*, or *Correzione saldo* in Italian). The import brings it in as a balance change, so no opening balance is needed. After the import, compare the balance of each account with Cashew. If you typed an opening balance for that account in the app, set it to zero (see *Set the opening balances*).
+
+*What a Cashew import replaces.*#idx("Cashew", "replaces") A new Cashew import replaces all the entries of the earlier Cashew import, including any you edited afterwards. So export *All Time* each time. Entries you added by hand, Excel entries, trades, rules and opening balances stay. An Excel import does not touch the Cashew entries.
+
+*Result:* a message such as "12 entries imported" appears. Check *Home* and *Activity*, and compare the balances as described above. The entries from Cashew show the note "Imported from Cashew. The next Cashew import replaces it."
+
+
 == Back up and restore your data <howto-backup>
 
-A backup keeps all your data in one file that you can load again on the same phone or on a new one.
+A backup#idx("Backup") keeps all your data in one file that you can load again on the same phone or on a new one.
 
 *Export*
 
-+ In *Settings* (*Impostazioni*), tap *Export and restore* (*Esporta e ripristina*).
-+ Tap *Export* (*Esporta*). The save dialog of the phone opens with the name `accounting-backup-<date>.zip`.
++ In *Settings* (*Impostazioni*), tap *Export and restore* (*Esporta e ripristina*).#idx("Export and restore")
++ Tap *Export* (*Esporta*).#idx("Backup", "export") The save dialog of the phone opens with the name `accounting-backup-<date>.zip`.
 + Choose the folder and name, then tap *Save*. A message such as "Saved: 40 rows, 6 trades, 2 deposits or withdrawals." tells you what was saved.
 
-The zip holds `accounting-backup.xlsx`, a workbook with every row, your accounts (with their names and whether they are closed), the categories, the rules, the trades, the prices and the crypto data, and `rules.csv`, your rules in the form *Import from Excel* reads.
+The zip holds#idx("Backup", "contents") `accounting-backup.xlsx`, a workbook with every row, your accounts (with their names and whether they are closed), the categories, the rules, the trades, the prices and the crypto data, and `rules.csv`, your rules in the form *Import from Excel* reads.
 
 *Warning:* the file holds your whole financial history and is not encrypted. Keep it private, and never send it to anyone you do not trust.
 
 *Restore.* Use it on a new phone, after you reset the app, or to go back to an earlier copy.
 
 + Install the app (see *Install the app*) and open it. It starts empty.
-+ In *Settings*, tap *Export and restore*, then *Restore from a file* (*Ripristina da un file*).
++ In *Settings*, tap *Export and restore*, then *Restore from a file* (*Ripristina da un file*).#idx("Restore from a file")
 + Select the `.zip` you saved with *Export*. A backup from an older version of the app is accepted, and so is a `.xlsx` file.
 + The dialog "Replace all your data?" (*Sostituire tutti i tuoi dati?*) shows the date of the backup, the version of the app that made it, and its numbers of rows, trades, deposits or withdrawals and categories. It warns that this cannot be undone, so export first if you may still need your current data.
 + Tap *Restore* (*Ripristina*) to replace all the data in the app, or *Cancel* to stop.
 
 *Result:* "Restored: 40 rows." appears, and *Home* and *Activity* show the restored data. The restore is a single step: either all the data is replaced or nothing changes.
 
-The settings of the app are not in the file: the switches *Investments tab*, *Budgets*, *Market prices*, *Button vibration* and *App lock*, the chart style (*Bars* or *Lines*) and the first-start tour. Set them again after a restore if you need them. The monthly budgets of your categories are in the file, so they come back with the restore.
+The settings of the app are not in the file#idx("Backup", "settings not included"): the switches *Investments tab*, *Budgets*, *Market prices*, *Button vibration* and *App lock*, the chart style (*Bars* or *Lines*) and the first-start tour. Set them again after a restore if you need them. The monthly budgets of your categories are in the file, so they come back with the restore.
 
 The app refuses a file that is not a backup of this app or is damaged, and a file saved by a newer version ("Update the app and try again"). Your data stays as it was. A workbook from *Import from Excel* is not a backup either. A backup saved by this version cannot be restored in an older version of the app, which refuses it with the same message about a newer version. Restore it with this version, or update the older app first.
 
@@ -288,7 +322,7 @@ The app refuses a file that is not a backup of this app or is damaged, and a fil
 
 == Back up automatically <howto-auto-backup>
 
-The app can save a backup by itself every day, week or month, into one file that you choose.
+The app can save a backup by itself#idx("Backup", "automatic") every day, week or month, into one file that you choose.
 
 + In *Export and restore*, go to the section *Automatic backup* (*Backup automatico*).
 + Tap how often you want it: *Every day* (*Ogni giorno*), *Every week* (*Ogni settimana*) or *Every month* (*Ogni mese*). The Android file picker opens with the name `accounting-backup.zip`.
@@ -314,23 +348,23 @@ If a backup fails, for example because the file was moved or the storage app too
 
 == Add an account <howto-add-account>
 
-Your *Bank account* (*Conto corrente*) and *Cash* (*Contanti*) are always there. Add any other account you use, such as a savings account or a prepaid card, and give it its own name.
+Your *Bank account* (*Conto corrente*)#idx("Bank account") and *Cash* (*Contanti*)#idx("Cash") are always there. Add any other account#idx("Account") you use, such as a savings account or a prepaid card, and give it its own name.
 
-+ Open *Settings* (the gear at the top right of *Home*) and tap *Accounts* (*Conti*).
++ Open *Settings* (the gear at the top right of *Home*) and tap *Accounts* (*Conti*)#idx("Accounts page").
 + Tap *Add account* (*Aggiungi conto*) at the bottom, type a *Name* (*Nome*) and tap *Save*.
-+ To change the name later, tap the account, type the new name in the dialog *Rename account* (*Rinomina conto*) and tap *Save*.
++ To change the name later#idx("Account", "renaming"), tap the account, type the new name in the dialog *Rename account* (*Rinomina conto*) and tap *Save*.
 
 A name cannot be empty, and it can have up to 30 characters. It also cannot match the name of another account, whatever the capitals, including the short names *Bank* and *Cash*. "You already have an account with this name." appears in that case.
 
 #shot("accounts.png", [The *Accounts* page, with the bank account, cash and *Savings*, and the closed *Prepaid card* under *Closed* (*Chiusi*), with *Reopen*.])
 
-A *Postal account* (*Conto postale*) is listed there only if you already had one: it had entries before this version, or your workbook has amounts under `Libretto Postale` (see *Import step by step*). Otherwise it does not appear.
+A *Postal account* (*Conto postale*)#idx("Postal account") is listed there only if you already had one: it had entries before this version, or your workbook has amounts under `Libretto Postale` (see *Import step by step*). Otherwise it does not appear.
 
 *Result:* the new account appears in *Accounts*, on *Home* with a balance of zero, and in the forms under *Account* (*Conto*). Give it its starting amount in *Opening balances*, or move money into it with a transfer (see *Move money between accounts*).
 
 == Close, reopen or delete an account <howto-close-account>
 
-Close an account you no longer use. Once its balance is zero, a closed account disappears from *Home* and from the forms, but its entries stay in *Activity*, *Summary* and *Trends*, and you can reopen it. The app closes an account only when its balance is zero, so that the total on *Home* stays right. If a later change, such as an import or an edited old entry, gives a closed account a balance again, it comes back on *Home* until its balance is zero.
+Close an account#idx("Account", "closing") you no longer use. Once its balance is zero, a closed account disappears from *Home* and from the forms, but its entries stay in *Activity*, *Summary* and *Trends*, and you can reopen it. The app closes an account only when its balance is zero, so that the total on *Home* stays right. If a later change, such as an import or an edited old entry, gives a closed account a balance again, it comes back on *Home* until its balance is zero.
 
 + Open *Settings*, tap *Accounts* (*Conti*), and find the account in the list.
 + Tap *Close* (*Chiudi*) at the end of its row.
@@ -338,13 +372,13 @@ Close an account you no longer use. Once its balance is zero, a closed account d
 + If its balance is zero, the dialog "Close *Name*?" appears. Confirm with *Close* (*Chiudi*). The account moves to the *Closed* (*Chiusi*) section.
 + To use a closed account again, tap *Reopen* (*Riapri*) in its row. There is no dialog.
 
-*Delete* (*Elimina*) replaces *Close* at the end of a row when the account has no entries at all. The dialog "Delete *Name*?" says "It has no entries.", and confirming with *Delete* removes the account for good. An account with entries can only be closed, so its history is never lost.
+*Delete* (*Elimina*) replaces *Close* at the end of a row#idx("Account", "deleting") when the account has no entries at all. The dialog "Delete *Name*?" says "It has no entries.", and confirming with *Delete* removes the account for good. An account with entries can only be closed, so its history is never lost.
 
 *Result:* a closed account is hidden from *Home* and the forms and can be reopened at any time. A deleted account is gone from the app. The bank account and cash cannot be renamed, closed or deleted.
 
 == Set the opening balances <howto-opening>
 
-Use this when you do not import a workbook, to record the money each account held before your first entry.
+Use this when you do not import a workbook, to record the money each account held before your first entry.#idx("Opening balance")
 
 + In *Settings*, tap *Opening balances* (*Saldi iniziali*).
 + Type the amount for each account listed: *Bank account*, *Cash* and each account you added, with a minus sign for a negative balance. An empty amount counts as zero.
@@ -355,19 +389,19 @@ Use this when you do not import a workbook, to record the money each account hel
   shot("howto_opening_filled.png", [The same page with three amounts and dates.]),
 )
 
-*Result:* the balances on *Home* start from these amounts. A new account starts at zero, and its starting amount is typed here. Each account has one opening balance: saving a new value replaces the old one, and zero removes it. An import replaces the opening balance of any account the workbook sets (see *What an import replaces and what it keeps*).
+*Result:* the balances on *Home*#idx("Home", "account balances") start from these amounts. A new account starts at zero, and its starting amount is typed here. Each account has one opening balance: saving a new value replaces the old one, and zero removes it. An import replaces the opening balance of any account the workbook sets (see *What an import replaces and what it keeps*).
 
 // ---------------------------------------------------------------- 4 Everyday entries
 = Everyday entries
 
 == Add an expense <howto-expense>
 
-+ On *Home*, tap *Add expense* (*Aggiungi spesa*). The form opens with *Expense* (*Spesa*) selected.
-+ Tap *Amount (€)* (*Importo (€)*) and type the amount, for example `12.50`. A comma works too (`12,50`).
++ On *Home*#idx("Home"), tap *Add expense* (*Aggiungi spesa*)#idx("Home", "add an expense"). The form opens with *Expense* (*Spesa*)#idx("Expense") selected.#idx("Add expense")
++ Tap *Amount (€)* (*Importo (€)*) and type the amount#idx("Amount"), for example `12.50`. A comma works too (`12,50`).#idx("Amount", "decimal separator")
 + Optional: tap *Description* (*Descrizione*) and type a short text, for example `Supermarket`.
-+ Tap *Category* (*Categoria*) and choose one. If you choose none, the entry goes to *Other* (*Altro*).
++ Tap *Category* (*Categoria*)#idx("Category") and choose one. If you choose none, the entry goes to *Other* (*Altro*).#idx("Other category")
 + Under *Account* (*Conto*), choose *Bank* (*Banca*), *Cash* (*Contanti*) or one of your other accounts, shown under its own name. *Postal* (*Posta*) is there only if you have a postal account.
-+ For *Bank*, choose a *Payment method* (*Metodo di pagamento*): *Direct* (*Diretto*), *Credit card* (*Carta di credito*) or *Corporate card* (*Carta aziendale*). Only the bank account has payment methods: entries on any other account are always *Direct*, and the choice is hidden.
++ For *Bank*, choose a *Payment method* (*Metodo di pagamento*)#idx("Payment method"): *Direct* (*Diretto*), *Credit card* (*Carta di credito*)#idx("Credit card") or *Corporate card* (*Carta aziendale*). Only the bank account has payment methods: entries on any other account are always *Direct*, and the choice is hidden.
 + Tap *Date* (*Data*), choose the day in the calendar and confirm with *OK*. It starts as today.
 + Tap *Save*.
 
@@ -387,10 +421,10 @@ Categories are sorted by name, with *Other* last. *Activity* shows the descripti
 
 == Record a refund <howto-refund>
 
-A refund is money you got back on a purchase. It is not an earning: it lowers your spending.
+A refund#idx("Refund") is money you got back on a purchase. It is not an earning: it lowers your spending.
 
 + Open the entry form as in *Add an expense*, or open the expense the refund belongs to (see *Edit or delete an entry*).
-+ Above the amount, tap *Refund* (*Rimborso*). The amount field becomes *Refund (€)* (*Rimborso (€)*).
++ Above the amount, tap *Refund* (*Rimborso*).#idx("Refund") The amount field becomes *Refund (€)* (*Rimborso (€)*).
 + Type the amount, and set *Category*, *Account*, *Payment method* and *Date* as they were for the purchase.
 + Tap *Save*.
 
@@ -400,9 +434,9 @@ A refund is money you got back on a purchase. It is not an earning: it lowers yo
 
 == Add an earning <howto-earning>
 
-+ On *Home*, tap *Earning* (*Entrata*), below *Add expense*.
++ On *Home*, tap *Earning* (*Entrata*)#idx("Earning")#idx("Home", "earning"), below *Add expense*.
 + Type the *Amount (€)*, and a *Description* if you like.
-+ Tap *Category* and choose one. With none, the earning goes to *Other income* (*Altre entrate*).
++ Tap *Category* and choose one. With none, the earning goes to *Other income* (*Altre entrate*)#idx("Other income").
 + Under *Account*, choose *Bank* (selected at first), *Cash* or one of your other accounts.
 + Check the *Date* and tap *Save*.
 
@@ -411,16 +445,16 @@ A refund is money you got back on a purchase. It is not an earning: it lowers yo
   shot("howto_earning_filled.png", [The form filled in, with a salary category.]),
 )
 
-*Result:* the earning counts as *Earned* in *Summary* and in the *Earned* filter of *Activity*, and the balance of its account goes up.
+*Result:* the earning counts as *Earned*#idx("Earned") in *Summary* and in the *Earned* filter of *Activity*, and the balance of its account goes up.
 
 == Edit or delete an entry <howto-edit>
 
 This works for an expense, a refund, an earning or a transfer. A transfer between two of your accounts is changed in its own form (see *Move money between accounts*).
 
 + Open *Activity*, move to the month with the arrows, and optionally pick a filter.
-+ Tap the entry. Its form opens with the saved values, titled *Edit expense* (*Modifica spesa*), *Edit earning* (*Modifica entrata*), *Edit transfer* (*Modifica trasferimento*) or *Edit movement* (*Modifica movimento*).
++ Tap the entry#idx("Edit")#idx("Activity", "editing"). Its form opens with the saved values, titled *Edit expense* (*Modifica spesa*), *Edit earning* (*Modifica entrata*), *Edit transfer* (*Modifica trasferimento*) or *Edit movement* (*Modifica movimento*).
 + To change it, edit the fields and tap *Save*. You return to the list you came from.
-+ To delete it, tap *Delete* (*Elimina*) under *Save*, then *Delete* again in the dialog "Delete entry?" (*Eliminare la voce?*). *Cancel* keeps the entry.
++ To delete it, tap *Delete* (*Elimina*)#idx("Delete") under *Save*, then *Delete* again in the dialog "Delete entry?" (*Eliminare la voce?*). *Cancel* keeps the entry.
 
 #pair(
   shot("activity.png", [The *Activity* tab with its filters.]),
@@ -431,13 +465,23 @@ This works for an expense, a refund, an earning or a transfer. A transfer betwee
 
 Two kinds of entry are special. The bank row of an investment trade changes only through its trade: tap it in *Activity* and the trade opens in *Investments*. An imported trade without a bank row is read-only, so you can see it and delete it but not change its fields. Entries from an import can be edited, but the next import replaces them.
 
+== Repeat an entry you already made <howto-duplicate>
+
+Use this for an expense, a refund or an earning that you make again, for example a regular purchase. The copy is a new entry, and the original does not change.
+
++ Open *Activity* (*Movimenti*), move to the month, and tap the entry you want to repeat. Its form opens with the saved values, titled *Edit expense* (*Modifica spesa*) or *Edit earning* (*Modifica entrata*).
++ Tap *Duplicate* (*Duplica*)#idx("Duplicate"), between *Save* and *Delete*. A new form opens, titled *Add expense* (*Aggiungi spesa*) or *Add earning* (*Aggiungi entrata*), with the same amount, type, category, account, payment method and description as the original, and with today's date.
++ Change what is different, for example the date or the amount, and tap *Save*.
+
+*Result:* the new entry appears in *Activity* and counts like any other entry. Nothing is stored until you tap *Save*, and the original stays as it was. Changes you typed in the original form and did not save are not copied. A refund is copied as a refund. Transfers, trades and opening balances have no *Duplicate* button. If the account of the original is closed, the copy starts on *Bank* (*Banca*).
+
 == Search for an entry <howto-search>
 
 Find an entry by its words or its amount, whatever its month.
 
-+ Open *Activity* (*Movimenti*) and tap the search icon, at the top right, next to the month. Its name is *Search* (*Cerca*).
++ Open *Activity*#idx("Activity") (*Movimenti*) and tap the search icon, at the top right, next to the month. Its name is *Search* (*Cerca*).#idx("Search")#idx("Activity", "search")
 + In the field *Search entries* (*Cerca movimenti*), type some words or an amount. The results come from all months, newest first.
-+ Optional: tap *All* (*Tutti*), *Spent* (*Spese*), *Earned* (*Entrate*) or *Transfers* (*Trasferimenti*). The filter still applies to the results.
++ Optional: tap *All* (*Tutti*), *Spent* (*Spese*), *Earned* (*Entrate*) or *Transfers* (*Trasferimenti*). The filter still applies to the results.#idx("Activity", "filters")
 + Tap a result to open its form (see *Edit or delete an entry*).
 + To leave the search, tap the X, named *Close search* (*Chiudi ricerca*).
 
@@ -447,7 +491,7 @@ Find an entry by its words or its amount, whatever its month.
 
 == See the movements behind a total <howto-movements>
 
-You can open the entries behind a total on *Home*, *Summary* or *Trends*, and edit any of them.
+You can open the entries behind a total#idx("Movements")#idx("Movements", "behind a total") on *Home*, *Summary* or *Trends*, and edit any of them.
 
 + *Home:* tap an account, such as *Bank account* or *Cash*. The list shows every movement of that account, newest first, with its balance at the top.
 + *Summary:* scroll to *By payment method* and tap a row, for example *Credit card*. The list shows the expenses paid that way in the period you chose, with their total at the top.
@@ -460,9 +504,9 @@ You can open the entries behind a total on *Home*, *Summary* or *Trends*, and ed
 
 == Move money between accounts <howto-move>
 
-A transfer moves money from one of your accounts to another, for example from the bank account to cash when you withdraw cash, or to a savings account. It changes two balances, and it is neither spending nor earning.
+A transfer#idx("Transfer") moves money from one of your accounts to another, for example from the bank account to cash when you withdraw cash, or to a savings account. It changes two balances, and it is neither spending nor earning.
 
-+ On *Home*, tap *Transfer* (*Trasferimento*).
++ On *Home*, tap *Transfer* (*Trasferimento*)#idx("Transfer", "between accounts")#idx("Home", "transfer").
 + Type the *Amount (€)* (*Importo (€)*). A *Description* (*Descrizione*) is optional.
 + Under *From* (*Da*), tap the account the money leaves. Under *To* (*A*), tap the account it goes to. A new transfer starts from *Bank* (*Banca*) to *Cash* (*Contanti*).
 + If you choose as *To* the account that is already *From*, the two swap, so both accounts are never the same.
@@ -472,7 +516,7 @@ A transfer moves money from one of your accounts to another, for example from th
 
 *Result:* the *From* account goes down by the amount, and the *To* account goes up. In *Activity*, the transfer shows as two rows, one on each account, under *Transfers* (*Trasferimenti*). Each row is titled with the description, or with *Transfer to* (*Trasferimento a*) and the account name for money out, *Transfer from* (*Trasferimento da*) for money in, when you left the description empty.
 
-*Changing or deleting a transfer.*
+*Changing or deleting a transfer.*#idx("Transfer", "changing or deleting")
 
 + Open *Activity*, move to the month, and tap either row of the transfer. The transfer form opens with the saved values, titled *Edit transfer* (*Modifica trasferimento*).
 + To change it, edit the fields and tap *Save*. Both rows change together.
@@ -485,14 +529,14 @@ Transfers that come from your workbook and the money of investment trades are li
 // ---------------------------------------------------------------- 5 Investments
 = Investments
 
-The *Investments* tab has two chips beside its title, *Stocks* (*Azioni*) and *Crypto* (*Cripto*). *Stocks* holds your shares and other investments. *Crypto* holds your coins, the cash on the exchange and your crypto trades. The app remembers the chip you chose while you open a page.
+The *Investments*#idx("Investments") tab has two chips beside its title, *Stocks* (*Azioni*) and *Crypto* (*Cripto*)#idx("Stocks")#idx("Investments", "stocks and crypto"). *Stocks* holds your shares and other investments. *Crypto* holds your coins, the cash on the exchange and your crypto trades. The app remembers the chip you chose while you open a page.
 
 == Buy or sell a stock <howto-trade>
 
-+ Tap *Trade* (*Operazione*) on *Home*, or *Add trade* (*Aggiungi operazione*) at the bottom of the *Investments* tab. Both need the *Investments tab* switch on in *Settings*. On the *Crypto* chip the button opens a crypto trade instead (see *Buy or sell crypto*).
++ Tap *Trade* (*Operazione*)#idx("Trade")#idx("Home", "trade") on *Home*, or *Add trade* (*Aggiungi operazione*) at the bottom of the *Investments* tab. Both need the *Investments tab* switch on in *Settings*. On the *Crypto* chip the button opens a crypto trade instead (see *Buy or sell crypto*).
 + Keep *Stock* in the switch *Stock | Crypto* (*Azioni | Cripto*) at the top of the form.
-+ Choose *Buy* (*Acquisto*) or *Sell* (*Vendita*). For shares you received as a gift, see *Record shares you received as a gift*.
-+ Type the *Ticker*, the *Quantity* (*Quantità*) and the *Price per share (€)* (*Prezzo per azione (€)*). The *Total* (*Totale*) appears below, rounded to the cent. A `.` or a `,` is always the decimal separator in these fields, and up to 8 decimals are kept.
++ Choose *Buy* (*Acquisto*) or *Sell* (*Vendita*).#idx("Trade", "buy or sell") For shares you received as a gift, see *Record shares you received as a gift*.
++ Type the *Ticker*#idx("Ticker"), the *Quantity* (*Quantità*) and the *Price per share (€)* (*Prezzo per azione (€)*)#idx("Price", "per share"). The *Total* (*Totale*) appears below, rounded to the cent. A `.` or a `,` is always the decimal separator in these fields, and up to 8 decimals are kept.
 + Check the *Date*, and add a *Note* (*Nota*) if you want.
 + Under *Account* (*Conto*), choose one of your accounts, such as *Bank account* or *Cash*. The note under it says "The amount is also booked on this account." (*L'importo viene registrato anche su questo conto*).
 + Tap *Save*.
@@ -508,9 +552,9 @@ The *Investments* tab has two chips beside its title, *Stocks* (*Azioni*) and *C
 
 == Record shares you received as a gift <howto-gift>
 
-A gift books no money on any account. You enter it at the price per share of the day you received the shares.
+A gift#idx("Gift") books no money on any account. You enter it at the price per share of the day you received the shares.
 
-+ Start a stock trade as in *Buy or sell a stock* and choose *Buy*. The switch *Received as a gift* (*Ricevute in regalo*) appears only for a purchase.
++ Start a stock trade as in *Buy or sell a stock* and choose *Buy*. The switch *Received as a gift* (*Ricevute in regalo*) appears only for a purchase.#idx("Gift", "switch")
 + Turn it on. Its text says "Not booked to any account. Enter the price on the day you received them." and the *Account* section disappears.
 + Type the *Ticker* (for example `BBB`), the *Quantity* (`5`) and the *Price per share (€)* of that day (`30.00`).
 + Check the *Date*, add a *Note* if you want, and tap *Save*.
@@ -523,23 +567,23 @@ To change a gift, open the trade and use the switch. Turning it off shows the *A
 
 == Turn on market prices <howto-market-prices>
 
-Fetch the current prices of your holdings from the internet, instead of typing them.
+Fetch the current prices of your holdings from the internet#idx("Market prices"), instead of typing them.
 
-+ Open *Settings* and find the group *Investments* (*Investimenti*). Tap the switch *Market prices* (*Prezzi di mercato*). It is off by default.
++ Open *Settings* and find the group *Investments* (*Investimenti*). Tap the switch *Market prices* (*Prezzi di mercato*)#idx("Market prices")#idx("Investments", "market prices"). It is off by default.
 + Read its note: "Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent." (*I prezzi arrivano da Yahoo Finance quando apri Investimenti o tocchi Aggiorna prezzi. Vengono inviati solo i simboli dei titoli.*)
-+ Open *Investments*. The app fetches the prices. To fetch them again, tap the refresh icon at the top right, named *Refresh prices* (*Aggiorna prezzi*).
++ Open *Investments*. The app fetches the prices. To fetch them again, tap the refresh icon at the top right, named *Refresh prices* (*Aggiorna prezzi*).#idx("Refresh prices")
 
-Under the title, a line shows the status: *Updating prices…* (*Aggiornamento prezzi…*) while the app works, and *Prices updated* (*Prezzi aggiornati*) when it is done. When some tickers have no price, a grey card replaces the line: "No price for:" (*Nessun prezzo per:*) followed by those tickers, and under them "Tap here to choose the right symbol." (*Tocca qui per scegliere il simbolo giusto.*), with a chevron on the right. Tap the card to fix the tickers that have no price (see *Fix a stock without a price*).
+Under the title, a line shows the status: *Updating prices…* (*Aggiornamento prezzi…*) while the app works, and *Prices updated* (*Prezzi aggiornati*) when it is done. When some tickers have no price#idx("Missing price"), a grey card replaces the line: "No price for:" (*Nessun prezzo per:*) followed by those tickers, and under them "Tap here to choose the right symbol." (*Tocca qui per scegliere il simbolo giusto.*), with a chevron on the right. Tap the card to fix the tickers that have no price (see *Fix a stock without a price*).
 
 #shot("investments_prices.png", [The *Investments* tab with *Market prices* on: the grey card for a ticker with no price, and the refresh icon at the top right.])
 
-*Result:* prices are fetched only when you open *Investments* or tap *Refresh prices*, never in the background. While the switch is off, nothing is sent. Typing a price still works (see *Update the price of a stock*).
+*Result:* prices are fetched only when you open *Investments* or tap *Refresh prices*, never in the background. While the switch is off, the app sends nothing. Only the row *Open on Yahoo Finance* (see *Open a stock on Yahoo Finance*) opens a page, in the browser, and only when you tap it. Typing a price still works (see *Update the price of a stock*).
 
 == Update the price of a stock <howto-price>
 
-Set the current price of a holding so that its value and gain are shown.
+Set the current price#idx("Price")#idx("Price", "typing") of a holding so that its value and gain are shown.
 
-+ Open *Investments* and, under *Holdings* (*Posizioni aperte*), tap the holding to open its stock page (see *See the trades of one stock*).
++ Open *Investments* and, under *Holdings* (*Posizioni aperte*)#idx("Holdings")#idx("Investments", "holdings"), tap the holding#idx("Holdings") to open its stock page (see *See the trades of one stock*).
 + Tap *Price per share (€)*. The dialog "Price of" and the ticker opens.
 + Type the price. If it is not above zero, "Enter a price above zero" appears and *Save* stays disabled.
 + Tap *Save*, or *Cancel* to keep the old price.
@@ -548,8 +592,8 @@ Set the current price of a holding so that its value and gain are shown.
 
 == See the trades of one stock <howto-stock>
 
-+ Open *Investments* and tap a holding or a closed position, for example *AAA*.
-+ The stock page shows its *Value* (*Valore*) with the shares, the average cost and the gain in percent, then the *Price per share (€)* and, with a price, the *Unrealized gain* (*Utile non realizzato*) row with the gain in euro and percent. A closed position adds *Realized gain* (*Utile realizzato*) with its percent. Gains are green and losses red, with the sign kept.
++ Open *Investments* and tap a holding or a closed position, for example *AAA*.#idx("Stock page")#idx("Investments", "stock page")
++ The stock page shows its *Value* (*Valore*) with the shares, the average cost#idx("Average cost") and the gain in percent, then the *Price per share (€)* and, with a price, the *Unrealized gain*#idx("Unrealized gain") (*Utile non realizzato*) row with the gain in euro and percent. A closed position adds *Realized gain*#idx("Realized gain") (*Utile realizzato*) with its percent. Gains are green and losses red, with the sign kept.
 + Below, the trades of the stock are listed by day, newest first, each with its quantity and price per share. A purchase received as a gift is listed as *Gift*.
 + Tap a trade to open its form. *Save* or *Back* returns to the stock page, and Back again to *Investments*.
 
@@ -557,9 +601,19 @@ Set the current price of a holding so that its value and gain are shown.
 
 A coin on the *Crypto* chip opens a similar page, with *Price per coin (€)* and an *Add trade* button.
 
+== Open a stock on Yahoo Finance <howto-yahoo>
+
+Open the quote page of a stock or a coin on Yahoo Finance#idx("Yahoo Finance"), in the browser of the phone.
+
++ Open *Investments* (*Investimenti*) and tap a holding or a closed position. For a coin, open it on the *Crypto* (*Cripto*) chip.
++ On its page, scroll to the row *Open on Yahoo Finance* (*Apri su Yahoo Finance*)#idx("Open on Yahoo Finance"). It is the last row before the trades, below *Realized gain* when the stock has one, and it is there also when *Market prices* (*Prezzi di mercato*) is off.
++ Tap the row. The browser opens the quote page.
+
+*Result:* the page is the one of the market symbol, if you set one (see *Set the market symbol of a stock*), or else of the ticker. A coin opens with its default symbol, such as `COIN-EUR`. If Yahoo does not know the ticker, its own search page opens instead, where you can find the right symbol. Save that symbol as the *Market symbol* (*Simbolo di mercato*) to keep it: the row needs *Market prices* to be on (see *Set the market symbol of a stock*). The app sends nothing to Yahoo Finance itself. The browser opens the address, and the address contains the symbol.
+
 == Set the market symbol of a stock <howto-market-symbol>
 
-Tell the app which symbol Yahoo Finance uses for a holding, so that its price can be fetched.
+Tell the app which symbol Yahoo Finance#idx("Yahoo Finance") uses for a holding#idx("Market symbol"), so that its price can be fetched.
 
 + Open the stock page (see *See the trades of one stock*), or the coin page on the *Crypto* chip. The row shows only while *Market prices* is on.
 + Tap the row *Market symbol* (*Simbolo di mercato*). The dialog "Market symbol of" the ticker opens, with the default under the field: "Default: ... Leave empty to use it." (*Predefinito: ... Lascia vuoto per usarlo.*)
@@ -576,7 +630,7 @@ The dialog also has the button *Search Yahoo Finance* (*Cerca su Yahoo Finance*)
 
 Find the Yahoo Finance symbol of a holding that has no price, and save it.
 
-+ Open *Investments* (*Investimenti*) and tap the grey card under the title, the one that reads "No price for:" (*Nessun prezzo per:*) and "Tap here to choose the right symbol." (*Tocca qui per scegliere il simbolo giusto.*). The screen *Prices not found* (*Prezzi non trovati*) opens with the tickers that had no price.
++ Open *Investments* (*Investimenti*) and tap the grey card under the title, the one that reads "No price for:" (*Nessun prezzo per:*) and "Tap here to choose the right symbol." (*Tocca qui per scegliere il simbolo giusto.*). The screen *Prices not found*#idx("Prices not found") (*Prezzi non trovati*) opens with the tickers that had no price.
 + Tap a ticker. The dialog "Choose the Yahoo Finance symbol for" the ticker opens, with the ticker in the field.
 + Change the text if you want. Type a ticker such as `AAA.DE`, a name or an ISIN, then tap *Search* (*Cerca*).
 + Read the results. Each one shows its symbol, its name and its exchange. Tap the one that matches your holding. The app saves it as the *Market symbol* (*Simbolo di mercato*) and fetches the prices again.
@@ -587,25 +641,25 @@ Find the Yahoo Finance symbol of a holding that has no price, and save it.
 
 The top of the *Stocks* chip shows figures for stocks only. Crypto has its own chip.
 
-- *Market value* (*Valore di mercato*): the open holdings at their prices. When a price is missing, the label reads *Value (missing prices at cost)* (*Valore (prezzi mancanti al costo)*) and that holding counts at its cost.
+- *Market value*#idx("Market value") (*Valore di mercato*): the open holdings at their prices. When a price is missing, the label reads *Value (missing prices at cost)* (*Valore (prezzi mancanti al costo)*) and that holding counts at its cost.
 - *Invested* (*Investito*): the money you put into the open holdings.
 - *Unrealized* (*Non realizzato*): the gain or loss, in euro and percent, of the open holdings that have a price. It appears only when known.
 - *Realized* (*Realizzato*): the gain or loss of your sales, shown only when it is not zero. It counts as *Investment income* in *Earnings*, in the month of the sale, and a loss lowers that income. The sale itself is not an earning and no balance changes. A sale whose purchase is not in the app, such as a workbook sale missing from *Titoli*, has no gain to count.
 
 Gains are green and losses red, with the sign kept; zero stays in the normal colour.
 
-Each holding shows its number of shares and, once you typed a price, its gain in percent. Its stock page shows the average cost per share (the total you paid divided by the number of shares) and the price. A holding with no shares left moves to *Closed positions* (*Posizioni chiuse*), where it shows its *Realized gain* and the percent: the gain divided by the average cost of the shares sold, for example `+30.0%`.
+Each holding shows its number of shares and, once you typed a price, its gain in percent. Its stock page shows the average cost per share (the total you paid divided by the number of shares) and the price. A holding with no shares left moves to *Closed positions*#idx("Closed positions") (*Posizioni chiuse*), where it shows its *Realized gain* and the percent: the gain divided by the average cost of the shares sold, for example `+30.0%`.
 
 == Read the crypto tab <howto-crypto>
 
-Open *Investments* and tap *Crypto* beside the title. The top works like the top of *Stocks*:
+Open *Investments* and tap *Crypto*#idx("Crypto")#idx("Investments", "crypto") beside the title. The top works like the top of *Stocks*:
 
 - *Total value* (*Valore totale*): your coins plus the cash on the exchange. A coin without a price counts at its cost, and the label then reads *Total value (missing prices at cost)* (*Valore totale (prezzi mancanti al costo)*).
 - *Invested*: the cost of the coins you still hold, not the money you put into the exchange. *Unrealized* is the gain or loss of those coins, and *Realized* the gain of the coins you sold, shown when it is not zero. Gains are green and losses red, with the sign kept.
 
 Below the summary:
 
-- *Holdings* has one row per coin, with the number of coins and, once you have typed a price, the gain in percent. Tap it to open the coin page, where the average cost and the price are. The last row, *Cash on the exchange* (*Liquidità sull'exchange*), opens the cash page, which shows the totals *Deposited* (*Depositato*) and *Withdrawn* (*Prelevato*) (see *Deposit or withdraw money on the exchange*).
+- *Holdings* has one row per coin#idx("Coin"), with the number of coins and, once you have typed a price, the gain in percent. Tap it to open the coin page, where the average cost and the price are. The last row, *Cash on the exchange*#idx("Cash on the exchange") (*Liquidità sull'exchange*), opens the cash page, which shows the totals *Deposited* (*Depositato*) and *Withdrawn* (*Prelevato*) (see *Deposit or withdraw money on the exchange*).
 - *Closed positions* lists the coins you have sold out, with their *Realized gain* and its percent.
 - *Trades* lists every crypto purchase and sale, newest first, with its date, number of coins, price per coin and amount. Tap one to open it.
 
@@ -617,7 +671,7 @@ Crypto is kept apart from stocks. Its figures are not in the top of *Stocks* or 
 
 == Buy or sell crypto <howto-crypto-trade>
 
-The money for a coin comes from the cash on the exchange, and a sale returns it there. No account is involved.
+The money for a coin comes from the cash on the exchange#idx("Trade", "crypto"), and a sale returns it there. No account is involved.
 
 + On the *Crypto* chip, tap *Add trade* at the bottom. From *Home* the form opens with *Stock* selected, so tap *Crypto* in the switch *Stock | Crypto* at the top. The switch appears only for a new trade.
 + Choose *Buy* or *Sell*.
@@ -631,7 +685,7 @@ The money for a coin comes from the cash on the exchange, and a sale returns it 
 
 == Deposit or withdraw money on the exchange <howto-crypto-cash>
 
-A deposit leaves one of your accounts, and a withdrawal comes back to it.
+A deposit#idx("Deposit or withdrawal") leaves one of your accounts, and a withdrawal comes back to it.
 
 + On the *Crypto* chip, tap the row *Cash on the exchange*. The cash page shows *Deposited*, *Withdrawn*, *Bought* (*Acquistato*), *Sold* (*Venduto*) and *Cash on the exchange*, then the list *Deposits and withdrawals* (*Depositi e prelievi*) by day.
 + Tap *Add deposit or withdrawal* (*Aggiungi deposito o prelievo*) at the bottom.
@@ -649,10 +703,10 @@ A deposit leaves one of your accounts, and a withdrawal comes back to it.
 
 == See your other investments <howto-other>
 
-Money in investments that are not stock trades comes from your workbook (see *Import your Excel workbook*), where the import books a row as an investment when its description has an investment word: `fondo pensione` for a pension fund, `kraken` for crypto, and `PAC`, `titoli`, `azioni`, `ETF` or `compravendita` for other securities. A row that belongs to a stock trade appears as a trade instead.
+Money in investments that are not stock trades comes from your workbook#idx("Other investments") (see *Import your Excel workbook*), where the import books a row as an investment when its description has an investment word: `fondo pensione` for a pension fund, `kraken` for crypto, and `PAC`, `titoli`, `azioni`, `ETF` or `compravendita` for other securities. A row that belongs to a stock trade appears as a trade instead.
 
-+ Open *Investments* and keep the *Stocks* chip selected.
-+ Scroll to *Other investments* (*Altri investimenti*), which has one row for each kind with movements: *Pension fund* (*Fondo pensione*), *Crypto* and *Other securities* (*Altri titoli*). The section is hidden when there are no such rows, and the *Crypto* row is hidden when the *Crypto* chip already has data, because it is the same money as the deposits and withdrawals of the exchange.
++ Open *Investments* and keep the *Stocks* chip selected.#idx("Investments", "other investments")
++ Scroll to *Other investments* (*Altri investimenti*), which has one row for each kind with movements: *Pension fund* (*Fondo pensione*)#idx("Pension fund"), *Crypto* and *Other securities* (*Altri titoli*). The section is hidden when there are no such rows, and the *Crypto* row is hidden when the *Crypto* chip already has data, because it is the same money as the deposits and withdrawals of the exchange.
 + Each row shows what you *Paid in* (*Versato*, the money that left your accounts) and *Taken out* (*Ritirato*, the money that came back). The amount on the right is the net, and a negative net means more came back than you paid in.
 + Tap a row to list its movements, newest first, with the net total at the top. Tap a movement to open its form.
 
@@ -663,10 +717,10 @@ Money in investments that are not stock trades comes from your workbook (see *Im
 
 == See where your money goes <howto-spending>
 
-+ Open the *Summary* tab (*Riepilogo*) and make sure *Spent* (*Speso*) is selected beside the title.
++ Open the *Summary*#idx("Summary") tab (*Riepilogo*) and make sure *Spent*#idx("Spent")#idx("Summary", "spent") (*Speso*) is selected beside the title.
 + Choose *Month* (*Mese*) or *Year* (*Anno*), then move to the period with the arrows.
-+ Read the total in the centre of the donut chart. The rows below show each category with its share. Tap a category to see its entries, and an entry to edit it.
-+ Scroll to *By payment method* (*Per metodo di pagamento*) for the spending per account and per card. Tap a row to see those expenses (see *See the movements behind a total*).
++ Read the total in the centre of the donut chart#idx("Donut chart"). The rows below show each category with its share. Tap a category to see its entries, and an entry to edit it.
++ Scroll to *By payment method* (*Per metodo di pagamento*)#idx("Summary", "by payment method") for the spending per account and per card. Tap a row to see those expenses (see *See the movements behind a total*).
 
 #pair(
   shot("spending_month.png", [Summary, Spent, one month.]),
@@ -679,7 +733,7 @@ Money in investments that are not stock trades comes from your workbook (see *Im
 
 == See where your money comes from <howto-earnings>
 
-+ On the *Summary* tab, tap *Earned* (*Entrate*) beside the title.
++ On the *Summary* tab, tap *Earned* (*Entrate*)#idx("Earned")#idx("Summary", "earned") beside the title.
 + Choose *Month* or *Year* and move to the period with the arrows. Switching between *Spent* and *Earned* keeps the period.
 + Read the total in the centre of the chart. The rows below show each category with its amount and share. Tap one to see its entries.
 
@@ -692,9 +746,9 @@ Money in investments that are not stock trades comes from your workbook (see *Im
 
 == Set a monthly budget <howto-budgets>
 
-Set a monthly spending limit for a category, so that *Summary* shows how much of it you have used.
+Set a monthly spending limit#idx("Budget") for a category, so that *Summary* shows how much of it you have used.
 
-+ Open *Settings* (the gear at the top right of *Home*) and tap *Monthly budgets* (*Budget mensili*) in the group *Data* (*Dati*). This row shows only while the *Budgets* switch is on (see *Settings and language*).
++ Open *Settings* (the gear at the top right of *Home*) and tap *Monthly budgets* (*Budget mensili*)#idx("Monthly budgets") in the group *Data* (*Dati*). This row shows only while the *Budgets* switch is on (see *Settings and language*).
 + Tap a category. The dialog "Budget for" followed by the category name (*Budget di* and the name) opens.
 + Type the *Monthly budget (€)* (*Budget mensile (€)*), for example `300`, and tap *Save* (*Salva*). *Cancel* (*Annulla*) keeps the old value.
 + To remove a budget, tap its category and then *Remove budget* (*Rimuovi budget*).
@@ -708,7 +762,7 @@ Set a monthly spending limit for a category, so that *Summary* shows how much of
 See how much of each monthly budget you have used in the current month.
 
 + Open *Summary* (*Riepilogo*), make sure *Spent* (*Speso*) is selected and choose *Month* (*Mese*).
-+ Scroll to the section *Budgets* (*Budget*).
++ Scroll to the section *Budgets* (*Budget*).#idx("Budget", "on Summary")#idx("Summary", "budgets")
 + Each row shows the category, the amount spent of its budget, a bar, and then the rest: "left" (*rimasti*) while you are within the budget, or "over" (*oltre*) in red when you have spent more.
 
 #shot("summary_budgets.png", [The *Budgets* section on *Summary*, with the amounts spent of each budget, the bars and the amounts left or over.])
@@ -717,12 +771,12 @@ See how much of each monthly budget you have used in the current month.
 
 == Follow balances, earnings and spending over time <howto-trends>
 
-+ Open the *Trends* tab (*Andamento*).
++ Open the *Trends*#idx("Trends") tab (*Andamento*).
 + At the top left, choose *Month* or *Year*. One period is always selected.
-+ At the top right, choose the bars icon (*Bars*, *Barre*) or the lines icon (*Lines*, *Linee*). The app remembers your choice. In the month view, lines stop at the current month of the current year.
-+ Choose the account: *All* (*Tutti*, the default, every account together), then one chip for each account, such as *Bank* (*Banca*) and *Cash* (*Contanti*), with the name of each account you added. Then *Cards* (*Carte*).
-+ For *All* or one account, read *Balance* (*Saldo*), the balance at the end of each period, and *Earned and spent* (*Entrate e spese*), which compares the two flows. *Saved (earned − spent)* (*Risparmiato (entrate − spese)*) has one bar per period: above zero you saved money, below it you spent more than you earned. Transfers between accounts, stock trades and opening balances do not count.
-+ For *Cards*, read *Card spending* (*Spese con carta*), with the series *Credit card* and *Corporate credit card*.
++ At the top right, choose the bars icon (*Bars*, *Barre*)#idx("Chart")#idx("Chart", "bars or lines")#idx("Trends", "bars or lines") or the lines icon (*Lines*, *Linee*). The app remembers your choice. In the month view, lines stop at the current month of the current year.
++ #idx("Trends", "accounts")Choose the account: *All* (*Tutti*, the default, every account together), then one chip for each account, such as *Bank* (*Banca*) and *Cash* (*Contanti*), with the name of each account you added. Then *Cards*#idx("Cards")#idx("Trends", "cards") (*Carte*).
++ For *All* or one account, read *Balance*#idx("Balance")#idx("Trends", "balance") (*Saldo*), the balance at the end of each period, and *Earned and spent* (*Entrate e spese*), which compares the two flows. *Saved (earned − spent)* (*Risparmiato (entrate − spese)*) has one bar per period#idx("Saved"): above zero you saved money, below it you spent more than you earned. Transfers between accounts, stock trades and opening balances do not count.
++ For *Cards*, read *Card spending*#idx("Card spending") (*Spese con carta*), with the series *Credit card* and *Corporate credit card*.
 + In the month view, the arrows at the top right change the year.
 
 Charts have no scale or gridlines: read the value next to the chart title. Tap a bar or point to select its period, which stays strong while the others fade. Tap the title line, marked by an arrow at its right, to open the movements of the selected period.
@@ -743,7 +797,7 @@ Charts have no scale or gridlines: read the value next to the chart title. Tap a
 
 This charts how much you spent in one category, or earned in one earning category, month by month or year by year.
 
-+ Open *Trends* and scroll to *By category* (*Per categoria*).
++ Open *Trends* and scroll to *By category*#idx("By category")#idx("Trends", "by category") (*Per categoria*).
 + Tap the field *Category* (*Categoria*) and choose one. The list shows spending categories first, under *Spending* (*Spese*), then earning categories, under *Earnings* (*Entrate*), each sorted by name. Until you choose, the section shows the category with the most spending in the year shown, or the first of the list if nothing was spent.
 + The *Month* and *Year* choice at the top applies here too. Tap a bar to select it, and the title line to open its entries.
 
@@ -756,7 +810,7 @@ This charts how much you spent in one category, or earned in one earning categor
 Transfers, investment and loan movements and opening balances are neither spending nor earning.
 
 + Open *Activity* and move to the month with the arrows.
-+ Tap the *Transfers* filter.
++ Tap the *Transfers* filter.#idx("Activity", "transfers")
 + Tap a row to open it. A transfer between two of your accounts opens its transfer form (see *Move money between accounts*). An investment trade opens on the *Investments* tab, even when the *Investments tab* switch is off. A crypto deposit or withdrawal opens its own form. Other rows, such as workbook transfers, open the *Edit movement* form.
 
 #shot("howto_activity_transfers.png", [The *Activity* tab with the *Transfers* filter selected.])
@@ -768,13 +822,13 @@ Transfers, investment and loan movements and opening balances are neither spendi
 
 == Add, rename or delete a category <howto-categories>
 
-+ Open *Settings* (the gear at the top right of *Home*) and tap *Categories* (*Categorie*).
++ Open *Settings* (the gear at the top right of *Home*) and tap *Categories* (*Categorie*)#idx("Categories page").
 + Choose *Expenses* (*Spese*) or *Earnings* (*Entrate*) under the bar.
 + To add one, tap *Add category* (*Aggiungi categoria*), type a *Name* (*Nome*) and tap *Save*. It belongs to the kind you are viewing.
 + To rename one, tap its name, change it in the dialog "Rename category" (*Rinomina categoria*) and tap *Save*.
 + To delete one, tap the bin icon beside it and confirm with *Delete* in the dialog "Delete category?" (*Eliminare la categoria?*). Its entries move to *Other*, or to *Other income* for earnings, and the rules that point to it are removed.
 
-*Other* and *Other income* have no bin icon and cannot be deleted.
+*Other* and *Other income*#idx("Other category")#idx("Other income") have no bin icon and cannot be deleted.
 
 #shot("categories.png", [The *Categories* page, with *Expenses* and *Earnings*.])
 
@@ -782,7 +836,7 @@ Transfers, investment and loan movements and opening balances are neither spendi
 
 == The default categories <howto-default-categories>
 
-The app starts with 24 spending categories and 6 earning categories, the last six in the table. The first column is the key that a rules file uses. *Other* and *Other income* are the fallback of the two kinds.
+The app starts with 24 spending categories#idx("Default categories") and 6 earning categories, the last six in the table. The first column is the key that a rules file uses. *Other* and *Other income* are the fallback of the two kinds.
 
 #[
 #set par(justify: false)
@@ -826,30 +880,30 @@ The app starts with 24 spending categories and 6 earning categories, the last si
 
 == Settings and language <howto-language>
 
-The gear at the top right of *Home* opens *Settings*, which has five groups with a heading each: *Data* (*Dati*), *Investments* (*Investimenti*), *App* (*App*), *Help* (*Aiuto*) and *About* (*Informazioni*).
+The gear at the top right of *Home* opens *Settings*#idx("Settings"), which has five groups with a heading each: *Data* (*Dati*), *Investments* (*Investimenti*), *App* (*App*), *Help* (*Aiuto*) and *About* (*Informazioni*).
 
-- *Data* holds *Accounts* (*Conti*), where you add, rename, close and delete accounts (see *Add an account*), *Categories*, where you add, rename and delete categories (see the section above), *Monthly budgets* (*Budget mensili*), where you set a budget for each category (see *Set a monthly budget*), *Opening balances* (*Saldi iniziali*), *Import from Excel* (*Importa da Excel*) and *Export and restore* (*Esporta e ripristina*).
+- *Data* holds *Accounts* (*Conti*), where you add, rename, close and delete accounts (see *Add an account*), *Categories*, where you add, rename and delete categories (see the section above), *Monthly budgets* (*Budget mensili*), where you set a budget for each category (see *Set a monthly budget*), *Opening balances* (*Saldi iniziali*), *Import from Excel* (*Importa da Excel*), *Import from Cashew* (*Importa da Cashew*) and *Export and restore* (*Esporta e ripristina*).
 - *Investments* holds two switches. *Investments tab* (*Scheda Investimenti*) is on by default. Off hides the tab, *Trade* and the *Investments* row on *Home*, but keeps your trades and other data, and the profits of sales still count in *Earned*. *Market prices* (*Prezzi di mercato*) is off by default and fetches prices from the internet (see *Turn on market prices*).
 - *App* holds three switches. *Budgets* (*Budget*) is on by default. Off hides the budgets on *Summary* and the *Monthly budgets* row, but keeps the budgets you set (see *Check your budgets on Summary*). *Button vibration* (*Vibrazione dei pulsanti*) is on by default (see *Turn button vibration on or off*). *App lock* (*Blocco dell'app*) is off by default (see *Lock the app*).
-- *Help* holds *Show the tour* (*Mostra la guida*), which replays the first-start tour without deleting your entries, *User manual* (*Manuale d'uso*) and *App documentation* (*Documentazione dell'app*). The last two open this manual and the reference of the screens as PDFs for your installed version, in the browser, and need an internet connection.
-- *About* shows the app name with its version, *Check for updates* (*Controlla aggiornamenti*), and *Releases* (*Versioni*), which opens the public releases page in the browser. The page ends with "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+- *Help*#idx("Help") holds *Show the tour*#idx("Show the tour") (*Mostra la guida*), which replays the first-start tour without deleting your entries, *User manual*#idx("User manual") (*Manuale d'uso*) and *App documentation*#idx("App documentation") (*Documentazione dell'app*). The last two open this manual and the reference of the screens as PDFs for your installed version, in the browser, and need an internet connection.
+- *About*#idx("About") shows the app name with its version, *Check for updates* (*Controlla aggiornamenti*), and *Releases* (*Versioni*), which opens the public releases page in the browser. The page ends with "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
-The app has no language setting of its own. It shows Italian when the phone is set to Italian and English otherwise, and the category names follow the same language.
+The app has no language setting#idx("Language") of its own. It shows Italian when the phone is set to Italian and English otherwise, and the category names follow the same language.
 
 == Turn button vibration on or off <howto-vibration>
 
 + In *Settings* (*Impostazioni*), tap the switch *Button vibration* (*Vibrazione dei pulsanti*), in the group *App*.
 
-*Result:* while it is on, the phone vibrates briefly when your finger lifts at the end of a tap on a button, a row that opens something, a tab, a switch, a chart bar or a menu item, including inside a dialog. Scrolling and tapping empty space do not vibrate. The app follows the touch feedback setting of the phone, so it stays still if that is off.
+*Result:* while it is on#idx("Button vibration"), the phone vibrates briefly when your finger lifts at the end of a tap on a button, a row that opens something, a tab, a switch, a chart bar or a menu item, including inside a dialog. Scrolling and tapping empty space do not vibrate. The app follows the touch feedback setting of the phone, so it stays still if that is off.
 
 == Lock the app <howto-lock>
 
-+ In *Settings*, tap the switch *App lock*, under *Button vibration*.
++ In *Settings*, tap the switch *App lock*#idx("App lock"), under *Button vibration*.
 + When the phone asks, unlock it with your fingerprint, face, PIN, pattern or password. The switch turns on only after a successful unlock.
 
 #shot("lock_screen.png", [The lock screen, with "Unlock to see your accounts." (*Sblocca per vedere i tuoi conti.*) and the button *Unlock* (*Sblocca*).])
 
-*Result:* the app has no PIN of its own and uses the lock of your phone. It asks you to unlock it at every start, and when you come back after more than a minute away. Within a minute, for example after choosing a file for an import or backup, it does not ask. The unlock prompt opens by itself, and if you cancel it, tap *Unlock*. Afterwards you are back where you were, with a half-typed form as you left it.
+*Result:* the app has no PIN of its own and uses the lock of your phone.#idx("App lock") It asks you to unlock it at every start, and when you come back after more than a minute away. Within a minute, for example after choosing a file for an import or backup, it does not ask. The unlock prompt opens by itself, and if you cancel it, tap *Unlock*. Afterwards you are back where you were, with a half-typed form as you left it.
 
 While the lock is on, the list of recent apps shows no content and screenshots of the app are blocked. If the phone has no screen lock, "Set a screen lock on the phone first." appears and the switch stays off: set a PIN, pattern or password in the Android settings and try again. Tap the switch again to turn the lock off, which needs no unlock.
 
@@ -858,28 +912,33 @@ While the lock is on, the list of recent apps shows no content and screenshots o
 
 == I cannot see my file in the picker <howto-problem-picker>
 
-- Check the extension: `.xlsx` for the workbook and `.csv` for the rules file.
+- Check the extension#idx("Problems")#idx("Problems", "file not shown in the picker"): `.xlsx` for the workbook, and `.csv` for the rules file and for the Cashew file.
 - Open the menu (☰) of the picker and choose *Downloads*, or the folder where you saved the file.
 - If the file is in Google Drive or in an email, save it to the phone first, then open it from the folder.
 
 == Many rows are in Other <howto-problem-other>
 
-The preview shows how many rows had no matching rule. Add rules for their words (see *Fix rows that landed in Other*) and import again.
+The preview shows how many rows had no matching rule.#idx("Problems", "many rows in Other") Add rules for their words (see *Fix rows that landed in Other*) and import again.
+
+== Some rows are missing after the Cashew import <howto-problem-cashew>
+
+- Look at *Skipped rows* in the preview. A line *Not in euro* counts the rows of other currencies, which are not imported (see *Import from Cashew*).#idx("Problems", "rows missing after the Cashew import")
+- Check that the export used *All Time*, and that the account of the missing rows was selected in Cashew's export. Export again and import again: the new import replaces the earlier Cashew entries.
 
 == The balances do not match my workbook <howto-problem-balance>
 
-- On the *Opening balances* (*Saldi iniziali*) page, remove amounts you no longer need. An import replaces a typed opening balance only for the accounts the workbook sets.
+- On the *Opening balances* (*Saldi iniziali*) page#idx("Problems", "balances do not match"), remove amounts you no longer need. An import replaces a typed opening balance only for the accounts the workbook sets.
 - In the preview, check "Skipped rows", "Not a number" and "Dates corrected". A skipped cell is not counted.
 - Compare the year sheet with *Activity* (*Movimenti*) for the same month. A row in the wrong month has the wrong date in the workbook.
 - After correcting the workbook, import it again.
 
 == Android says the app was not installed when I update <howto-problem-install>
 
-Android refuses an update signed with a different key. That happens when the installed app is a debug build or a copy from another source. Uninstall it and install the release again. *Uninstalling deletes all data on the phone.* Import your workbook again and re-enter your opening balances. Only the official releases from the releases page update in place.
+Android refuses an update signed with a different key.#idx("Problems", "app not installed on update") That happens when the installed app is a debug build or a copy from another source. Uninstall it and install the release again. *Uninstalling deletes all data on the phone.* Import your workbook again and re-enter your opening balances. Only the official releases from the releases page update in place.
 
 == I want to start again from a blank sheet <howto-problem-blank>
 
-*Show the tour* (*Mostra la guida*) does not clear your data. To delete everything, clear the storage of the app in the Android settings:
+*Show the tour* (*Mostra la guida*) does not clear your data.#idx("Problems", "starting again") To delete everything, clear the storage of the app in the Android settings:
 
 + Open the Android *Settings* of the phone, not the app.
 + Tap *Apps*, then *Accounting*.
@@ -889,7 +948,7 @@ Menu names differ between phone makers. Clearing the storage deletes all entries
 
 == Where is my data stored, and is it sent anywhere? <howto-problem-privacy>
 
-Only on the phone, in the private storage of the app. The app sends no entries, balances or documents to any server. It goes online only for the daily update check, which reads the public list of releases on GitHub, when you open the manuals from *Help*, and, if you turn on *Market prices*, to fetch prices. Only the ticker symbols are sent for prices. The app does not turn off the backup of Android, so if your phone backs up app data to your Google account, that backup may include your data. Check the backup settings of your phone.
+Only on the phone#idx("Privacy"), in the private storage of the app. The app sends no entries, balances or documents to any server. It goes online#idx("Internet") only for the daily update check, which reads the public list of releases on GitHub, when you open the manuals from *Help*, and, if you turn on *Market prices*, to fetch prices. Only the ticker symbols are sent for prices. The row *Open on Yahoo Finance* opens a page in the browser when you tap it: the app sends nothing for it, and the browser sends the symbol in the address. The app does not turn off the backup of Android, so if your phone backs up app data to your Google account, that backup may include your data. Check the backup settings of your phone.
 
 // ---------------------------------------------------------------- 9 Glossary
 = Glossary <howto-glossary>
@@ -922,8 +981,17 @@ Only on the phone, in the private storage of the app. The app sends no entries, 
   [Movement], [A line that changes an account balance, shown in the list of an account, in a total, or in *Activity*.],
   [Budget], [A monthly spending limit for one expense category, set in *Monthly budgets*. *Summary* shows how much of it you have used.],
   [Market symbol], [The symbol that *Market prices* uses to fetch the price of a stock or coin, for example with an exchange suffix such as `.DE`.],
+  [Cashew export], [The CSV file that the budget app Cashew writes with *Export CSV File*. *Import from Cashew* reads it.],
   [Backup], [A copy of all your data in one zip file with an Excel workbook and your rules, made with *Export* or *Automatic backup* and loaded with *Restore from a file*. Keep it private.],
 )
 ]
+
+#pagebreak()
+
+= Index
+
+This index lists the subjects of this manual, with the pages where each one is explained. An Italian label of the app points to the English term to look up.#see-also("Riepilogo", "Summary")#see-also("Movimenti", "Activity")#see-also("Andamento", "Trends")#see-also("Investimenti", "Investments")#see-also("Scheda Investimenti", "Investments tab")#see-also("Impostazioni", "Settings")#see-also("Aggiungi spesa", "Add expense")#see-also("Elimina", "Delete")#see-also("Duplica", "Duplicate")#see-also("Conto corrente", "Bank account")#see-also("Contanti", "Cash")#see-also("Conto postale", "Postal account")#see-also("Conti", "Accounts page")#see-also("Categorie", "Categories page")#see-also("Saldi iniziali", "Opening balance")#see-also("Importa da Excel", "Import from Excel")#see-also("Importa da Cashew", "Import from Cashew")#see-also("Esporta e ripristina", "Export and restore")#see-also("Ripristina da un file", "Restore from a file")#see-also("Budget mensili", "Monthly budgets")#see-also("Prezzi di mercato", "Market prices")#see-also("Blocco dell'app", "App lock")#see-also("Vibrazione dei pulsanti", "Button vibration")#see-also("Simbolo di mercato", "Market symbol")#see-also("Apri su Yahoo Finance", "Open on Yahoo Finance")#see-also("Entrata", "Earning")#see-also("Trasferimento", "Transfer")#see-also("Operazione", "Trade")#see-also("Rimborso", "Refund")#see-also("Speso", "Spent")#see-also("Entrate", "Earned")#see-also("Azioni", "Stocks")#see-also("Cripto", "Crypto")#see-also("Regalo", "Gift")#see-also("Carta di credito", "Credit card")#see-also("Metodo di pagamento", "Payment method")#see-also("Aggiorna prezzi", "Refresh prices")#see-also("Prezzi non trovati", "Prices not found")#see-also("Posizioni chiuse", "Closed positions")#see-also("Posizioni aperte", "Holdings")#see-also("Cerca", "Search")#see-also("Analizza", "Analyze")#see-also("Importa", "Import")#see-also("Mostra la guida", "Show the tour")#see-also("Manuale d'uso", "User manual")#see-also("Documentazione dell'app", "App documentation")#see-also("Aiuto", "Help")#see-also("Informazioni", "About")#see-also("Mese", "Period")#see-also("Anno", "Period")#see-also("Altro", "Other category")#see-also("Altre entrate", "Other income")#see-also("Carte", "Cards")#see-also("Per categoria", "By category")#see-also("Liquidità sull'exchange", "Cash on the exchange")#see-also("Altri investimenti", "Other investments")#see-also("Fondo pensione", "Pension fund")#see-also("Saldo", "Balance")
+
+#analytical-index()
 
 // ---------------------------------------------------------------- end

@@ -10,18 +10,18 @@ An Android app that tracks your personal money: balances, spending, earnings and
 - **Budgets**: a monthly limit for each expense category, set in *Settings*, *Data*, *Monthly budgets*. Refunds lower the spending. The switch is in *Settings*, *App*.
 - **Trends**: bar or line charts per month or per year, for the balance, earned, spent and saved (earned minus spent). Show all accounts together or one at a time. Credit-card spending is two series, personal and corporate. *By category* shows one category over time. One period is always selected, and its value sits beside the chart title. Tap the title line to see the movements behind it.
 - **Activity**: every movement of a month, filterable: all, spent, earned, or moves between accounts. The search icon finds entries in every month by description, category, account, payment method or amount.
-- **Expenses and refunds**: the *Expense / Refund* switch above the amount turns an entry into a refund, which lowers spending in its month and category. The date is today unless you change it.
+- **Expenses and refunds**: the *Expense / Refund* switch above the amount turns an entry into a refund, which lowers spending in its month and category. The date is today unless you change it. The *Duplicate* button on the form of a stored entry opens a copy of it, dated today, that you can change and save.
 - **Categories**: a set of defaults is created on first run. Add, rename or delete any category; the entries of a deleted one move to "Other".
-- **Investments**: stocks and ETFs, entered as ticker, quantity and price per share, with average cost and realized and unrealized gains (gains in green, losses in red, the sign always shown). A stock you received as a gift uses the *Received as a gift* switch: its cost is the price on the day, and no account changes. Prices are typed by hand, or fetched from Yahoo Finance when *Market prices* is on (see [Privacy](#privacy)). When a price is not found, a grey card under the title lists the tickers; tap it to search Yahoo Finance for each symbol and pick the match yourself. The tab can be hidden in *Settings*.
+- **Investments**: stocks and ETFs, entered as ticker, quantity and price per share, with average cost and realized and unrealized gains (gains in green, losses in red, the sign always shown). A stock you received as a gift uses the *Received as a gift* switch: its cost is the price on the day, and no account changes. Prices are typed by hand, or fetched from Yahoo Finance when *Market prices* is on (see [Privacy](#privacy)). When a price is not found, a grey card under the title lists the tickers; tap it to search Yahoo Finance for each symbol and pick the match yourself. Each stock page has *Open on Yahoo Finance*, which opens the page of its symbol in the browser when you tap it. The tab can be hidden in *Settings*.
 - **Crypto**: a sub-tab of *Investments* with its own summary. You enter coins, and the deposits and withdrawals on the exchange, which are booked on the account you choose. Crypto is kept apart from stocks, Home, Summary and Trends. Quantities show up to 8 decimals.
-- **Opening balances**, **import** from an Excel workbook, and **export and restore** of all your data (see below).
+- **Opening balances**, **import** from an Excel workbook or from a Cashew export, and **export and restore** of all your data (see below).
 - **First-run tour**: on an empty app, a short *Your options* dialog comes after the welcome, then a tour adds a practice expense and walks through every tab. The practice expense is deleted at the end. *Settings*, *Show the tour* replays it.
 - **Tab tours**: each tab has a question mark (?) button at the top right that shows a short tour of that tab.
 - **Swipe**: swipe left or right on the tab bar at the bottom for the next or previous tab. On *Summary*, *Trends* (monthly) and *Activity*, swipe anywhere on the page to change the month or year. The page slides in from the side when the tab, month or year changes.
 - **Settings**: *Data* (accounts, categories, monthly budgets, opening balances, import and export), *Investments* (the Investments tab and Market prices switches), *App* (the budgets, button vibration and app lock switches), *Help* (the tour, the user manual and the app documentation) and *About*.
 - **Languages**: English and Italian. The app follows the phone's language.
 
-The app uses the internet to check for a newer release when you ask for it, or once a day if you turn on *Check for updates automatically* in *Settings*. Only when *Market prices* is on does it fetch prices from Yahoo Finance. The two manuals in *Settings*, *Help* open online, in the browser (see [Privacy](#privacy)).
+The app uses the internet to check for a newer release when you ask for it, or once a day if you turn on *Check for updates automatically* in *Settings*. Only when *Market prices* is on does it fetch prices from Yahoo Finance. The *Open on Yahoo Finance* row opens that page in the browser only when you tap it; the app sends nothing for it. The two manuals in *Settings*, *Help* open online, in the browser (see [Privacy](#privacy)).
 
 ## Screenshots
 
@@ -104,6 +104,8 @@ Rebuild a manual's PDF with the Python package `typst` 0.15.2: `pip install typs
 ## Import format
 
 Import is done in the app: *Settings*, *Import from Excel*. Pick the `.xlsx` file and, optionally, a rules CSV. A preview with counts and skipped rows is shown before anything is saved.
+
+Cashew: *Settings*, *Import from Cashew* reads the CSV file of the Cashew budget app (*Export CSV File*, with the period *All Time*), on the phone, and shows the same kind of preview. Money out is an expense and money in an earning, except in a category with more money out than money in, where it is a refund. Transfers between your accounts, balance corrections and loans change only balances, and only euro accounts are imported. A new Cashew import replaces the earlier Cashew entries and keeps everything else. Cashew's starting balances come in as balance corrections, so no opening balance is needed.
 
 Workbook rules:
 

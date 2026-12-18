@@ -3,6 +3,7 @@
     <string name="edit_title_add">Add expense</string>
     <string name="edit_title_edit">Edit expense</string>
     <string name="edit_back">Back</string>
+    <string name="edit_cashew_note">Imported from Cashew. The next Cashew import replaces it.</string>
     <string name="edit_import_note">Imported expense. The next import replaces it.</string>
     <string name="edit_amount_label">Amount (€)</string>
     <string name="edit_amount_invalid">Enter an amount, for example 12.50</string>
@@ -12,6 +13,7 @@
     <string name="edit_date">Date</string>
     <string name="edit_save">Save</string>
     <string name="edit_delete">Delete</string>
+    <string name="edit_duplicate">Duplicate</string>
     <string name="edit_delete_title">Delete entry?</string>
     <string name="edit_delete_message">This entry will be permanently deleted.</string>
     <string name="edit_cancel">Cancel</string>

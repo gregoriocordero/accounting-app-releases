@@ -313,7 +313,7 @@ private fun PlanPreview(plan: ImportPlan, replacedOpenings: List<Store>, account
 }
 
 @Composable
-private fun skipLabel(reason: SkipReason): String = stringResource(
+internal fun skipLabel(reason: SkipReason): String = stringResource(
     when (reason) {
         SkipReason.INVALID_AMOUNT -> R.string.import_skip_invalid_amount
         SkipReason.ZERO_AMOUNT -> R.string.import_skip_zero_amount
@@ -325,7 +325,7 @@ private const val EXCEL_MIME = "application/vnd.openxmlformats-officedocument.sp
 internal fun Context.openOrThrow(uri: Uri): InputStream =
     contentResolver.openInputStream(uri) ?: throw IOException(getString(R.string.import_error_open))
 
-private fun Context.displayName(uri: Uri): String? =
+internal fun Context.displayName(uri: Uri): String? =
     contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst()) c.getString(0) else null
     } ?: uri.lastPathSegment

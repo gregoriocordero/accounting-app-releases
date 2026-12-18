@@ -4,6 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
@@ -281,6 +287,8 @@ class ScreenshotCapture {
         awaitText(str(R.string.cat_title))
         segment(str(R.string.cat_seg_expenses))
         // The list is lazy: scroll it to Mortgage so the row is composed and visible in the shot.
+        // The list must be settled before the scroll looks for its last rows.
+        composeRule.waitForIdle()
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(str(R.string.category_mortgage)))
         capture(outDir, "categories.png")
         back()
@@ -565,6 +573,37 @@ class ScreenshotCapture {
         } finally {
             Tutorial.autoStartEnabled = false
         }
+    }
+
+    /** Import from Cashew: the preview of the synthetic Cashew export, with a fake file picker (no shot opens a real file). */
+    @Test
+    fun captureCashewImport() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        runBlocking { repo.addAccount("Savings") }
+        val picker = CashewImportScreenTest.FakeFilePicker()
+        val csv = File(context.cacheDir, "cashew-shot.csv")
+            .apply { writeText(CashewImportScreenTest.FIXTURE, Charsets.UTF_8) }
+        picker.picked = Uri.fromFile(csv)
+        val owner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry: ActivityResultRegistry = picker
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                AppTheme { CashewImportScreen(repo, onBack = {}) }
+            }
+        }
+        awaitText(str(R.string.cashew_intro))
+        composeRule.onNodeWithText(str(R.string.cashew_choose)).performClick()
+        awaitText(str(R.string.cashew_accounts))
+        capture(outDir, "import_cashew.png")
+        composeRule.activity.setContent { }
+        composeRule.waitForIdle()
+        db.close()
     }
 
     /** The lock screen of the app lock (Settings > App lock), as it shows behind the phone's unlock prompt. */

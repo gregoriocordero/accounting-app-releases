@@ -135,6 +135,18 @@ class BackupXlsxTest {
     }
 
     @Test
+    fun cashewSourceSurvivesRoundTrip() {
+        val data = sample().let { s ->
+            s.copy(expenses = s.expenses + ExpenseEntity(
+                id = 9, date = LocalDate.of(2031, 3, 9), amountCents = 1250L, description = "Synthetic cashew",
+                categoryId = 1, store = Store.BANK, method = PaymentMethod.DIRECT, source = Source.CASHEW,
+                sourceRef = "Cashew!2", kind = TxKind.EXPENSE,
+            ))
+        }
+        assertEquals(Source.CASHEW, readBytes(bytesOf(data)).expenses.last().source)
+    }
+
+    @Test
     fun categoryBudgetSurvivesRoundTrip() {
         val data = sample().let { s ->
             s.copy(categories = s.categories.map { if (it.id == 1L) it.copy(budgetCents = 45_000L) else it })

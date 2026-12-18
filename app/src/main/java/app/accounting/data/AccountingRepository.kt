@@ -2,6 +2,7 @@ package app.accounting.data
 
 import androidx.room.withTransaction
 import app.accounting.backup.BackupData
+import app.accounting.importer.CashewRow
 import app.accounting.importer.ImportedExpense
 import app.accounting.importer.Rule
 import app.accounting.model.AssetClass
@@ -465,37 +466,14 @@ class AccountingRepository(private val db: AppDatabase) {
         cryptoTransferDao.deleteBySource(Source.IMPORT)
         ruleDao.deleteAll()
 
-        val all = categoryDao.getAll()
-        val keyIds = mutableMapOf<Pair<CategoryKind, String>, Long>()
-        all.forEach { c -> c.key?.let { keyIds[c.kind to it] = c.id } }
-        val nameIds = mutableMapOf<Pair<CategoryKind, String>, Long>()
-        all.forEach { c -> c.customName?.let { nameIds.putIfAbsent(c.kind to it.lowercase(), c.id) } }
-
-        suspend fun resolve(kind: CategoryKind, target: String): Long {
-            // Blank target: no name to create a category from, so it goes to the Other of its kind.
-            if (target.isBlank()) return resolve(kind, otherKey(kind))
-            keyIds[kind to target]?.let { return it }
-            // A default key that was deleted is re-created, so the rule keeps its meaning.
-            if (target in defaultKeys(kind)) {
-                val id = categoryDao.insert(CategoryEntity(key = target, customName = null, kind = kind))
-                keyIds[kind to target] = id
-                return id
-            }
-            nameIds[kind to target.lowercase()]?.let { return it }
-            val id = categoryDao.insert(CategoryEntity(key = null, customName = target, kind = kind))
-            nameIds[kind to target.lowercase()] = id
-            return id
-        }
-
-        fun isIncome(target: String) =
-            target in DEFAULT_INCOME_CATEGORY_KEYS || (CategoryKind.INCOME to target.lowercase()) in nameIds
+        val categories = CategoryResolver(categoryDao.getAll())
 
         ruleDao.insertAll(
             rules.map { r ->
                 val categoryId = when {
                     r.target == TRANSFER_RULE_TARGET -> null
-                    isIncome(r.target) -> resolve(CategoryKind.INCOME, r.target)
-                    else -> resolve(CategoryKind.EXPENSE, r.target)
+                    categories.isIncome(r.target) -> categories.resolve(CategoryKind.INCOME, r.target)
+                    else -> categories.resolve(CategoryKind.EXPENSE, r.target)
                 }
                 RuleEntity(pattern = r.pattern, categoryId = categoryId)
             },
@@ -517,8 +495,8 @@ class AccountingRepository(private val db: AppDatabase) {
                 },
             ) { "Imported amount is not valid for ${e.kind}: ${e.sourceRef}" }
             val categoryId = when (e.kind) {
-                TxKind.EXPENSE -> resolve(CategoryKind.EXPENSE, requireNotNull(e.categoryTarget) { "No category: ${e.sourceRef}" })
-                TxKind.INCOME -> resolve(CategoryKind.INCOME, requireNotNull(e.categoryTarget) { "No category: ${e.sourceRef}" })
+                TxKind.EXPENSE -> categories.resolve(CategoryKind.EXPENSE, requireNotNull(e.categoryTarget) { "No category: ${e.sourceRef}" })
+                TxKind.INCOME -> categories.resolve(CategoryKind.INCOME, requireNotNull(e.categoryTarget) { "No category: ${e.sourceRef}" })
                 TxKind.TRANSFER, TxKind.OPENING -> null
             }
             val id = expenseDao.insert(
@@ -576,6 +554,61 @@ class AccountingRepository(private val db: AppDatabase) {
                 )
             },
         )
+    }
+
+    /**
+     * Replaces all CASHEW rows; every other row is kept. [accounts] maps each account name of [rows] (trimmed,
+     * ignoring case) to its store, or null for a new account: a new account takes the name, or reuses an account
+     * of that name. Categories resolve as in [replaceImported]. One transaction.
+     */
+    suspend fun replaceCashew(rows: List<CashewRow>, accounts: Map<String, Store?>) = db.withTransaction {
+        expenseDao.deleteBySource(Source.CASHEW)
+        val wanted = accounts.mapKeys { it.key.trim().lowercase() }
+        val stores = mutableMapOf<String, Store>()
+        suspend fun storeOf(account: String): Store {
+            val key = account.trim().lowercase()
+            require(key in wanted) { "No account given for \"$account\"" }
+            stores[key]?.let { return it }
+            val store = wanted.getValue(key) ?: accountNamed(account)
+            stores[key] = store
+            return store
+        }
+
+        val categories = CategoryResolver(categoryDao.getAll())
+        for (r in rows) {
+            require(
+                when (r.kind) {
+                    TxKind.EXPENSE, TxKind.TRANSFER -> r.amountCents != 0L
+                    TxKind.INCOME -> r.amountCents > 0
+                    TxKind.OPENING -> false
+                },
+            ) { "Cashew amount is not valid for ${r.kind}: Cashew!${r.row}" }
+            val categoryId = when (r.kind) {
+                TxKind.TRANSFER, TxKind.OPENING -> null
+                TxKind.EXPENSE -> categories.resolve(CategoryKind.EXPENSE, requireNotNull(r.category))
+                TxKind.INCOME -> categories.resolve(CategoryKind.INCOME, requireNotNull(r.category))
+            }
+            expenseDao.insert(
+                ExpenseEntity(
+                    date = r.date,
+                    amountCents = r.amountCents,
+                    description = r.description,
+                    categoryId = categoryId,
+                    store = storeOf(r.account),
+                    method = PaymentMethod.DIRECT,
+                    source = Source.CASHEW,
+                    sourceRef = "Cashew!${r.row}",
+                    kind = r.kind,
+                ),
+            )
+        }
+    }
+
+    /** The store of the user's account named [name] (ignoring case), or a new one. Names are cut to [MAX_ACCOUNT_NAME]. */
+    private suspend fun accountNamed(name: String): Store {
+        val clean = cashewAccountName(name)
+        return accountDao.getAll().firstOrNull { it.name?.equals(clean, ignoreCase = true) == true }?.store
+            ?: addAccount(clean)
     }
 
     suspend fun addExpense(expense: ExpenseEntity): Long = expenseDao.insert(expense)
@@ -917,6 +950,36 @@ class AccountingRepository(private val db: AppDatabase) {
     private fun defaultKeys(kind: CategoryKind) =
         if (kind == CategoryKind.INCOME) DEFAULT_INCOME_CATEGORY_KEYS else DEFAULT_CATEGORY_KEYS
 
+    /** Finds or creates the category of a row, for one import transaction; [all] is the table before the import. */
+    private inner class CategoryResolver(all: List<CategoryEntity>) {
+        private val keyIds = mutableMapOf<Pair<CategoryKind, String>, Long>()
+        private val nameIds = mutableMapOf<Pair<CategoryKind, String>, Long>()
+
+        init {
+            all.forEach { c -> c.key?.let { keyIds[c.kind to it] = c.id } }
+            all.forEach { c -> c.customName?.let { nameIds.putIfAbsent(c.kind to it.lowercase(), c.id) } }
+        }
+
+        suspend fun resolve(kind: CategoryKind, target: String): Long {
+            // Blank target: no name to create a category from, so it goes to the Other of its kind.
+            if (target.isBlank()) return resolve(kind, otherKey(kind))
+            keyIds[kind to target]?.let { return it }
+            // A default key that was deleted is re-created, so the rule keeps its meaning.
+            if (target in defaultKeys(kind)) {
+                val id = categoryDao.insert(CategoryEntity(key = target, customName = null, kind = kind))
+                keyIds[kind to target] = id
+                return id
+            }
+            nameIds[kind to target.lowercase()]?.let { return it }
+            val id = categoryDao.insert(CategoryEntity(key = null, customName = target, kind = kind))
+            nameIds[kind to target.lowercase()] = id
+            return id
+        }
+
+        fun isIncome(target: String) =
+            target in DEFAULT_INCOME_CATEGORY_KEYS || (CategoryKind.INCOME to target.lowercase()) in nameIds
+    }
+
     /** Trims [name]; rejects blank names and names equal to another custom name (ignoring case). */
     private suspend fun validName(name: String, exceptId: Long?): String {
         val clean = name.trim()
@@ -979,6 +1042,9 @@ private fun gainCategoryId(categories: List<CategoryEntity>): Long? {
 
 /** Key of an account the app numbered (see [AccountingRepository.addAccount]). */
 private val ACCOUNT_KEY = Regex("ACCOUNT_(\\d+)")
+
+/** The name a Cashew account gets in the app: trimmed, cut to [MAX_ACCOUNT_NAME], "Cashew" when blank. Used by the import and its preview. */
+internal fun cashewAccountName(name: String): String = name.trim().take(MAX_ACCOUNT_NAME).trim().ifBlank { "Cashew" }
 
 /** "yyyy-MM" key used by the month rows; built without String.format to avoid locale digits. */
 private fun monthKey(year: Int, month: Int) = "$year-${month.toString().padStart(2, '0')}"

@@ -111,6 +111,7 @@ class BackupScreenTest {
                     onCategories = {},
                     onOpeningBalances = {},
                     onImport = {},
+                    onImportCashew = {},
                     onBackup = { opened = true },
                     onCheckUpdates = {},
                     investmentsTab = true,

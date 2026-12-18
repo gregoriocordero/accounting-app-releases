@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,7 +98,7 @@ internal enum class Tab(val labelRes: Int, val icon: ImageVector) {
 /** Full-screen destinations that replace the tab content (no bottom bar). */
 private enum class Opened {
     NONE, TRANSACTION_EDIT, TRADE_EDIT, SETTINGS, ACCOUNTS, CATEGORIES, OPENING_BALANCES, IMPORT, BACKUP, CATEGORY_ENTRIES,
-    OTHER_INVESTMENTS, STOCK_TRADES, MOVEMENTS, CRYPTO_CASH, CRYPTO_TRANSFER_EDIT, ACCOUNT_TRANSFER_EDIT, BUDGETS,
+    OTHER_INVESTMENTS, STOCK_TRADES, MOVEMENTS, CRYPTO_CASH, CRYPTO_TRANSFER_EDIT, ACCOUNT_TRANSFER_EDIT, BUDGETS, CASHEW_IMPORT,
 }
 
 private val IdListSaver = listSaver<List<Long>, Long>(save = { it }, restore = { it })
@@ -369,6 +370,8 @@ private fun AppContent(
     // Row id for TRANSACTION_EDIT, trade id for TRADE_EDIT; null means a new row.
     var editId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editKind by rememberSaveable { mutableStateOf(TxKind.EXPENSE) }
+    // Stored row a new entry starts from (Duplicate in TRANSACTION_EDIT); null for a plain new or edited row.
+    var copyId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Asset class and ticker a new trade starts with (TRADE_EDIT): stock and empty unless a crypto coin page opens it.
     var tradeAsset by rememberSaveable { mutableStateOf(AssetClass.STOCK) }
     var tradeTicker by rememberSaveable { mutableStateOf("") }
@@ -427,6 +430,7 @@ private fun AppContent(
     val openTransaction = { id: Long?, kind: TxKind ->
         editId = id
         editKind = kind
+        copyId = null
         if (id == null && kind == TxKind.EXPENSE && tutorial == TutorialStep.ADD_EXPENSE) tutorial = TutorialStep.FILL_FORM
         opened = Opened.TRANSACTION_EDIT
     }
@@ -496,30 +500,40 @@ private fun AppContent(
                 .imePadding(),
         ) {
             when (opened) {
-                Opened.TRANSACTION_EDIT -> TransactionEditScreen(
-                    repository, editId, editKind, onDone = close,
-                    // Expenses saved during the tour are practice rows; the form shows the hint on top.
-                    practice = tutorial != null,
-                    // Only the tour moves to Home after a save; otherwise Back returns where the row was opened.
-                    onSaved = {
-                        if (tutorial == TutorialStep.FILL_FORM) {
-                            tutorial = TutorialStep.TOUR
-                            summaryEarned = false
-                            goToStop(fullStops, 0)
-                        }
-                    },
-                    banner = if (tutorial == TutorialStep.FILL_FORM) {
-                        {
-                            TourCard(
-                                2, fullStops.size + 2, R.string.tutorial_fill_form,
-                                R.string.tutorial_skip, { endTour(false) }, onBack = null, nextLabel = null, onNext = null,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                )
+                // key: a Duplicate starts a new form with fresh state (the form state is saved per screen).
+                Opened.TRANSACTION_EDIT -> key(editId, copyId) {
+                    TransactionEditScreen(
+                        repository, editId, editKind, onDone = close,
+                        // Expenses saved during the tour are practice rows; the form shows the hint on top.
+                        practice = tutorial != null,
+                        // Only the tour moves to Home after a save; otherwise Back returns where the row was opened.
+                        onSaved = {
+                            if (tutorial == TutorialStep.FILL_FORM) {
+                                tutorial = TutorialStep.TOUR
+                                summaryEarned = false
+                                goToStop(fullStops, 0)
+                            }
+                        },
+                        banner = if (tutorial == TutorialStep.FILL_FORM) {
+                            {
+                                TourCard(
+                                    2, fullStops.size + 2, R.string.tutorial_fill_form,
+                                    R.string.tutorial_skip, { endTour(false) }, onBack = null, nextLabel = null, onNext = null,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        // Duplicate: the form reopens as a new entry from this row; Back and Save still return to returnTo.
+                        copyOf = copyId,
+                        onDuplicate = { id, kind ->
+                            editId = null
+                            editKind = kind
+                            copyId = id
+                        },
+                    )
+                }
                 Opened.TRADE_EDIT -> TradeEditScreen(
                     repository, editId, onDone = close,
                     asset = tradeAsset, initialTicker = tradeTicker,
@@ -578,6 +592,7 @@ private fun AppContent(
                     onMonthlyBudgets = { returnTo = Opened.SETTINGS; opened = Opened.BUDGETS },
                     onOpeningBalances = { returnTo = Opened.SETTINGS; opened = Opened.OPENING_BALANCES },
                     onImport = { returnTo = Opened.SETTINGS; opened = Opened.IMPORT },
+                    onImportCashew = { returnTo = Opened.SETTINGS; opened = Opened.CASHEW_IMPORT },
                     onBackup = { returnTo = Opened.SETTINGS; opened = Opened.BACKUP },
                     onCheckUpdates = onCheckUpdates,
                     updateCheck = updateCheckOn,
@@ -612,6 +627,7 @@ private fun AppContent(
                 Opened.BUDGETS -> BudgetsScreen(repository, onBack = close)
                 Opened.OPENING_BALANCES -> OpeningBalancesScreen(repository, onBack = close)
                 Opened.IMPORT -> ImportScreen(repository, onBack = close)
+                Opened.CASHEW_IMPORT -> CashewImportScreen(repository, onBack = close)
                 Opened.BACKUP -> BackupScreen(repository, appVersion = currentVersion, onBack = close)
                 Opened.NONE -> Unit
             }

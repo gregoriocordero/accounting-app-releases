@@ -14,8 +14,11 @@ data class Store(val name: String) : java.io.Serializable {
 
 enum class PaymentMethod { DIRECT, CREDIT_CARD, CORPORATE_CARD }
 
-/** TUTORIAL: practice rows of the first-run tour; deleted when the tour ends and at every start. */
-enum class Source { MANUAL, IMPORT, TUTORIAL }
+/**
+ * TUTORIAL: practice rows of the first-run tour; deleted when the tour ends and at every start.
+ * CASHEW: rows of the Cashew import, replaced by the next Cashew import; the workbook import does not touch them.
+ */
+enum class Source { MANUAL, IMPORT, TUTORIAL, CASHEW }
 
 /** Stable keys of the default categories. UI names: string resource "category_" + key.lowercase(). */
 val DEFAULT_CATEGORY_KEYS = listOf(

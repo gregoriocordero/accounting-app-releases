@@ -173,4 +173,13 @@ class MarketPricesTest {
         val body = search(*Array(12) { quote("T$it", "EQUITY") })
         assertEquals(10, searchSymbols("T", false, { body })?.size)
     }
+
+    @Test
+    fun quotePageUrlPercentEncodesTheSymbol() {
+        assertEquals("https://finance.yahoo.com/quote/AAPL/", quotePageUrl("AAPL"))
+        assertEquals("https://finance.yahoo.com/quote/ENI.MI/", quotePageUrl("ENI.MI"))
+        assertEquals("https://finance.yahoo.com/quote/%5EGSPC/", quotePageUrl("^GSPC"))
+        assertEquals("https://finance.yahoo.com/quote/USDEUR%3DX/", quotePageUrl("USDEUR=X"))
+        assertEquals("https://finance.yahoo.com/quote/BTC-EUR/", quotePageUrl("BTC-EUR"))
+    }
 }

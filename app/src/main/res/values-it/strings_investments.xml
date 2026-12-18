@@ -124,4 +124,5 @@
     <string name="inv_search_nothing">Nessun risultato. Prova con il nome o l\'ISIN.</string>
     <string name="inv_prices_not_found">Prezzi non trovati</string>
     <string name="inv_prices_not_found_help">Tocca un ticker per cercarne il simbolo Yahoo Finance.</string>
+    <string name="inv_open_yahoo">Apri su Yahoo Finance</string>
 </resources>

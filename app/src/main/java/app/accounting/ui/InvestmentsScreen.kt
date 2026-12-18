@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -63,6 +64,7 @@ import app.accounting.market.searchSymbols
 import app.accounting.market.defaultSymbol
 import app.accounting.market.fetchEurCents
 import app.accounting.market.normalizeMarketSymbol
+import app.accounting.market.quotePageUrl
 import app.accounting.model.AssetClass
 import app.accounting.model.Holding
 import app.accounting.model.OtherInvestmentKind
@@ -526,6 +528,7 @@ fun StockTradesScreen(
     val t = appColors()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val crypto = asset == AssetClass.CRYPTO
     // Null until loaded: the empty text waits for both flows.
     val holdingsOrNull by remember(repository, asset) { repository.observeHoldings(asset) }.collectAsState(initial = null)
@@ -616,6 +619,12 @@ fun StockTradesScreen(
                 valueColor = t.gainColor(holding.realizedGainCents.toDouble(), Color.Unspecified),
             )
         }
+        ValueRow(
+            label = stringResource(R.string.inv_open_yahoo),
+            value = "",
+            onClick = { runCatching { uriHandler.openUri(quotePageUrl(symbol)) } },
+            chevron = true,
+        )
         LazyColumn(Modifier.weight(1f)) {
             if (loaded && groups.isEmpty()) {
                 item { EmptyState(stringResource(R.string.entries_empty)) }

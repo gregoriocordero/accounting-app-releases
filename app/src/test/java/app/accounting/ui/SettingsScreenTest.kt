@@ -64,6 +64,7 @@ class SettingsScreenTest {
                         onCategories = {},
                         onOpeningBalances = {},
                         onImport = {},
+                        onImportCashew = {},
                         onBackup = {},
                         onCheckUpdates = {},
                         investmentsTab = state,

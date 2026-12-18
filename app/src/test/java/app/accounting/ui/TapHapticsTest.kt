@@ -141,6 +141,7 @@ class TapHapticsTest {
                     onCategories = {},
                     onOpeningBalances = {},
                     onImport = {},
+                    onImportCashew = {},
                     onBackup = {},
                     onCheckUpdates = {},
                     investmentsTab = true,

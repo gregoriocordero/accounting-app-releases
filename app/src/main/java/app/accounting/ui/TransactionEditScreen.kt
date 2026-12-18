@@ -62,6 +62,7 @@ import app.accounting.ui.components.Segmented
 import app.accounting.ui.components.TopBarBack
 import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -85,6 +86,10 @@ fun TransactionEditScreen(
     onSaved: () -> Unit = {},
     /** Shown at the top of the form (the tour's hint). */
     banner: (@Composable () -> Unit)? = null,
+    /** New row (id null) that starts from this stored row (Duplicate); nothing is stored until Save. */
+    copyOf: Long? = null,
+    /** Duplicate button of a stored EXPENSE or INCOME row: the id and kind of the row to copy. */
+    onDuplicate: ((Long, TxKind) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -112,22 +117,35 @@ fun TransactionEditScreen(
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(id) {
-        if (id == null) return@LaunchedEffect
-        val e = repository.getExpense(id)
+    // The form fields of a row; the edit branch and a copy (Duplicate) share it. The date is not part of it.
+    fun fillFrom(e: ExpenseEntity) {
+        amountText = centsToInputText(if (e.kind == TxKind.EXPENSE) abs(e.amountCents) else e.amountCents)
+        refund = e.kind == TxKind.EXPENSE && e.amountCents < 0
+        description = e.description
+        categoryId = e.categoryId
+        store = e.store
+        method = e.method
+    }
+
+    LaunchedEffect(id, copyOf) {
+        // A copy is loaded but not kept as original, so Save inserts a new row.
+        val loadId = id ?: copyOf ?: return@LaunchedEffect
+        val e = repository.getExpense(loadId)
         if (e == null) {
             onDone()
             return@LaunchedEffect
         }
-        original = e
+        if (id != null) original = e
         if (!prefilled) {
-            amountText = centsToInputText(if (e.kind == TxKind.EXPENSE) abs(e.amountCents) else e.amountCents)
-            refund = e.kind == TxKind.EXPENSE && e.amountCents < 0
-            description = e.description
-            categoryId = e.categoryId
-            store = e.store
-            method = e.method
-            dateEpochDay = e.date.toEpochDay()
+            // A new entry offers open accounts only: a copy of a closed account starts on Bank.
+            // Decided before any field is set, so no suspension point sits between the fills.
+            val start = if (id == null && repository.observeAccounts().first().any { it.store == e.store && it.closed }) {
+                e.copy(store = Store.BANK)
+            } else {
+                e
+            }
+            fillFrom(start)
+            if (id != null) dateEpochDay = e.date.toEpochDay()
             prefilled = true
         }
     }
@@ -185,9 +203,14 @@ fun TransactionEditScreen(
         TopBarBack(title = title, onBack = onDone)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             banner?.invoke()
-            if (original?.source == app.accounting.model.Source.IMPORT) {
+            val importNote = when (original?.source) {
+                app.accounting.model.Source.IMPORT -> R.string.edit_import_note
+                app.accounting.model.Source.CASHEW -> R.string.edit_cashew_note
+                else -> null
+            }
+            importNote?.let {
                 Text(
-                    stringResource(R.string.edit_import_note),
+                    stringResource(it),
                     style = MaterialTheme.typography.bodySmall,
                     color = t.textSecondary,
                     modifier = Modifier.screenPadding().padding(top = 8.dp),
@@ -295,6 +318,16 @@ fun TransactionEditScreen(
                     enabled = ready,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                original?.let { row ->
+                    if (catKind != null && onDuplicate != null) {
+                        PillButton(
+                            text = stringResource(R.string.edit_duplicate),
+                            onClick = { onDuplicate(row.id, editKind) },
+                            primary = false,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
                 if (original != null) {
                     PillButton(
                         text = stringResource(R.string.edit_delete),
@@ -367,7 +400,7 @@ fun TransactionEditScreen(
 
 /** One category in the picker: the selected one has a check at the end and is announced as selected. */
 @Composable
-private fun CategoryOption(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun CategoryOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
