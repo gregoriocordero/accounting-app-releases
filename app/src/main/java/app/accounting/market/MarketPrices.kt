@@ -3,6 +3,7 @@ package app.accounting.market
 import app.accounting.model.AssetClass
 import java.io.IOException
 import java.math.BigDecimal
+import java.math.MathContext
 import java.math.RoundingMode
 import java.net.HttpURLConnection
 import java.net.URL
@@ -34,7 +35,7 @@ private fun parseQuote(json: String): Quote? {
 }
 
 /** A symbol in a URL path: "^" and "=" are percent-encoded, spaces are %20. */
-private fun encodeSymbol(symbol: String): String = URLEncoder.encode(symbol, "UTF-8").replace("+", "%20")
+internal fun encodeSymbol(symbol: String): String = URLEncoder.encode(symbol, "UTF-8").replace("+", "%20")
 
 private fun chartUrl(symbol: String): String =
     "https://query1.finance.yahoo.com/v8/finance/chart/${encodeSymbol(symbol)}?range=1d&interval=1d"
@@ -42,35 +43,46 @@ private fun chartUrl(symbol: String): String =
 /** The Yahoo Finance quote page of [symbol], opened in the browser. */
 fun quotePageUrl(symbol: String): String = "https://finance.yahoo.com/quote/${encodeSymbol(symbol)}/"
 
-/** FX rate of [currency] into EUR (symbol "<CUR>EUR=X"), or null when it cannot be read. */
-private suspend fun fxRate(currency: String, get: suspend (String) -> String?): BigDecimal? =
-    parseQuote(get(chartUrl("${currency}EUR=X")) ?: return null)?.price?.takeIf { it.signum() > 0 }
+/** Units of [code] for 1 USD (live price of "USD<CODE>=X"), or null when it cannot be read; USD is 1. */
+private suspend fun perUsd(code: String, get: suspend (String) -> String?): BigDecimal? =
+    if (code == "USD") BigDecimal.ONE else parseQuote(get(chartUrl("USD${code}=X")) ?: return null)?.price?.takeIf { it.signum() > 0 }
 
-/** EUR cents of one symbol; FX rates are looked up in [rates], which holds each currency once per call. */
-private suspend fun eurCents(symbol: String, get: suspend (String) -> String?, rates: MutableMap<String, BigDecimal?>): Long? {
+/**
+ * Cents of [symbol] in [main]: its quote, converted through the dollar (USD<CUR>=X). [perUsdOf] holds each currency read
+ * once per call, so a currency is never asked twice.
+ */
+private suspend fun priceCents(
+    symbol: String,
+    main: String,
+    get: suspend (String) -> String?,
+    perUsdOf: MutableMap<String, BigDecimal?>,
+): Long? {
     val quote = parseQuote(get(chartUrl(symbol)) ?: return null) ?: return null
     // GBp and GBX are pence: divide by 100 to get pounds.
     val pence = quote.currency == "GBp" || quote.currency == "GBX"
     val currency = if (pence) "GBP" else quote.currency
     val amount = if (pence) quote.price.movePointLeft(2) else quote.price
-    val rate = when {
-        currency == "EUR" -> BigDecimal.ONE
-        rates.containsKey(currency) -> rates[currency]
-        else -> fxRate(currency, get).also { rates[currency] = it }
-    } ?: return null
+    val rate = if (currency == main) {
+        BigDecimal.ONE
+    } else {
+        for (code in listOf(main, currency)) if (!perUsdOf.containsKey(code)) perUsdOf[code] = perUsd(code, get)
+        val to = perUsdOf.getValue(main) ?: return null
+        val from = perUsdOf.getValue(currency) ?: return null
+        to.divide(from, MathContext.DECIMAL128)
+    }
     return amount.multiply(rate).movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact().takeIf { it > 0 }
 }
 
 /**
- * EUR cents per symbol: one request per distinct symbol, each FX rate fetched at most once. A symbol that fails maps to null.
- * [get] takes a request URL and returns the body, or null on failure.
+ * Cents in [main] per symbol: one request per distinct symbol, each currency's rate fetched at most once. A symbol that
+ * fails maps to null. [get] takes a request URL and returns the body, or null on failure.
  */
-suspend fun fetchEurCents(symbols: Collection<String>, get: suspend (String) -> String? = ::httpGet): Map<String, Long?> {
-    val rates = HashMap<String, BigDecimal?>()
+suspend fun fetchPriceCents(symbols: Collection<String>, main: String, get: suspend (String) -> String? = ::httpGet): Map<String, Long?> {
+    val perUsdOf = HashMap<String, BigDecimal?>()
     val result = LinkedHashMap<String, Long?>()
     for (symbol in symbols.distinct()) {
         result[symbol] = try {
-            eurCents(symbol, get, rates)
+            priceCents(symbol, main, get, perUsdOf)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

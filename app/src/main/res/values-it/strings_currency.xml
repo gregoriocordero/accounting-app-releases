@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cur_title">Valute</string>
+    <string name="cur_currencies">Valute</string>
+    <string name="cur_search">Cerca per nome o codice</string>
+    <string name="cur_has_entries">Ha voci</string>
+    <string name="cur_note">I tassi di cambio arrivano da Yahoo Finance. Vengono inviati solo i codici delle valute e le date.</string>
+    <string name="cur_rates_date">Tassi: Yahoo Finance, %1$s</string>
+    <string name="cur_rates_date_pattern">d MMM</string>
+    <string name="cur_no_rate">Nessun tasso per %1$s: non incluso nel totale</string>
+    <string name="cur_approx">≈ %1$s</string>
+    <string name="settings_main_currency">Valuta principale</string>
+    <string name="settings_main_change_title">Passare a %1$s?</string>
+    <string name="settings_main_change_text">I totali, i budget e i prezzi sono convertiti da %1$s a %2$s: ogni voce con il tasso del giorno precedente alla sua data, da Yahoo Finance. I tuoi conti mantengono le loro valute. Esporta prima un backup.</string>
+    <string name="settings_main_change">Cambia</string>
+    <string name="settings_main_backup">Backup</string>
+    <string name="settings_main_converting">Conversione in corso…</string>
+    <string name="settings_main_missing">Nessun tasso di cambio per %1$s. Non è cambiato nulla. Controlla la connessione a Internet e riprova.</string>
+    <string name="settings_main_ok">OK</string>
+</resources>

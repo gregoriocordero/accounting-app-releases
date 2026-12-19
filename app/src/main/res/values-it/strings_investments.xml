@@ -33,14 +33,14 @@
     <string name="inv_empty">Nessuna operazione. Aggiungi un acquisto o una vendita.</string>
     <string name="inv_price_title">Prezzo di %1$s</string>
     <string name="inv_total">Totale</string>
-    <string name="inv_price_label">Prezzo per azione (€)</string>
+    <string name="inv_price_label">Prezzo per azione (%1$s)</string>
     <string name="inv_error_price">Inserisci un prezzo maggiore di zero</string>
     <string name="inv_asset_stock">Azioni</string>
     <string name="inv_asset_crypto">Cripto</string>
     <string name="inv_coin">Valuta</string>
-    <string name="inv_crypto_amount">Importo (€)</string>
+    <string name="inv_crypto_amount">Importo (%1$s)</string>
     <string name="inv_error_amount">Inserisci un importo maggiore di zero</string>
-    <string name="inv_crypto_price_label">Prezzo per unità (€)</string>
+    <string name="inv_crypto_price_label">Prezzo per unità (%1$s)</string>
     <string name="inv_crypto_trade_note">Pagato con la liquidità sull\'exchange. Il ricavo di una vendita torna lì.</string>
     <string name="inv_crypto_cash_warning">La liquidità sull\'exchange sarà %1$s. Aggiungi prima un deposito.</string>
     <string name="inv_crypto_delete_trade">Questa operazione cripto verrà eliminata.</string>

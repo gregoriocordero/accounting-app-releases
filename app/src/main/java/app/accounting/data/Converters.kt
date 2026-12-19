@@ -3,6 +3,7 @@ package app.accounting.data
 import androidx.room.TypeConverter
 import app.accounting.model.CategoryKind
 import app.accounting.model.PaymentMethod
+import app.accounting.model.RateState
 import app.accounting.model.Source
 import app.accounting.model.Store
 import app.accounting.model.AssetClass
@@ -53,6 +54,12 @@ class Converters {
 
     @TypeConverter
     fun stringToTradeSide(value: String): TradeSide = TradeSide.valueOf(value)
+
+    @TypeConverter
+    fun rateStateToString(value: RateState): String = value.name
+
+    @TypeConverter
+    fun stringToRateState(value: String): RateState = RateState.valueOf(value)
 
     fun assetClassToString(value: AssetClass): String = value.name
 

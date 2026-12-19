@@ -6,14 +6,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import app.accounting.R
 import app.accounting.data.AccountingRepository
 import app.accounting.data.ExpenseEntity
@@ -24,6 +26,7 @@ import app.accounting.ui.components.EmptyState
 import app.accounting.ui.components.HeroAmount
 import app.accounting.ui.components.SectionHeader
 import app.accounting.ui.components.TopBarBack
+import app.accounting.ui.components.ValueRow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -106,8 +109,26 @@ fun MovementsScreen(
     val peers = peersOrNull.orEmpty()
     val categories by remember { repository.observeCategories() }.collectAsState(initial = emptyList())
     val categoriesById = remember(categories) { categories.associateBy { it.id } }
+    val currencyBalances by remember { repository.observeCurrencyBalances() }.collectAsState(initial = null)
+    val latest by remember { repository.observeLatestRates() }.collectAsState(initial = emptyMap())
+    val listedCurrencies by remember { repository.observeAccountCurrencies() }.collectAsState(initial = emptyMap())
 
     val total = movementsTotal(rows, target.expensesOnly)
+    // Opened from a Home account row: the whole account, every movement. The hero is that row's value on Home.
+    val store = target.store
+    val wholeAccount = store != null && target.from == MovementsTarget.FIRST_DAY && target.to == MovementsTarget.LAST_DAY && !target.expensesOnly
+    val homeLine = if (wholeAccount && store != null && currencyBalances != null) {
+        val balances = currencyBalances.orEmpty()[store].orEmpty()
+        accountLine(balances, ((listedCurrencies[store] ?: listOf(mainCurrencyCode)) + balances.keys).distinct(), mainCurrencyCode, latest)
+    } else {
+        null
+    }
+    // An account with another currency shows the sum of each currency under the total, in that currency (not on Home's account page).
+    val perCurrency = if (!wholeAccount && target.store != null && rows.any { it.currency != null }) {
+        rows.groupBy { it.currency ?: mainCurrencyCode }
+    } else {
+        emptyMap()
+    }
     // groupBy keeps the newest-first order of the query, so days are newest first too.
     val groups = remember(rows) { rows.groupBy { it.date } }
     val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
@@ -116,10 +137,28 @@ fun MovementsScreen(
         TopBarBack(title = target.title, onBack = onBack, subtitle = target.subtitle.takeIf { it.isNotBlank() })
         HeroAmount(
             caption = target.totalLabel,
-            amount = if (loaded) formatCents(total) else "",
+            amount = when {
+                wholeAccount -> homeLine?.value.orEmpty()
+                loaded -> formatCents(total)
+                else -> ""
+            },
             modifier = Modifier.padding(vertical = 8.dp),
             small = true,
         )
+        homeLine?.supporting?.let { supporting ->
+            Text(
+                supporting,
+                style = MaterialTheme.typography.bodySmall,
+                color = t.textSecondary,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+            )
+        }
+        perCurrency.forEach { (code, group) ->
+            ValueRow(
+                label = code,
+                value = formatCents(movementsTotal(group.map { it.copy(amountCents = it.nativeCents ?: it.amountCents) }, target.expensesOnly), currency = code),
+            )
+        }
         LazyColumn(Modifier.weight(1f)) {
             if (loaded && groups.isEmpty()) {
                 item { EmptyState(stringResource(R.string.entries_empty)) }

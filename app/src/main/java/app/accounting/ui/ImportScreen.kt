@@ -49,7 +49,11 @@ import java.io.IOException
 import java.io.InputStream
 
 @Composable
-fun ImportScreen(repository: AccountingRepository, onBack: () -> Unit) {
+fun ImportScreen(
+    repository: AccountingRepository,
+    onBack: () -> Unit,
+    history: HistoryFetch = { codes, oldest -> repository.ensureHistory(codes, oldest) },
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -63,6 +67,7 @@ fun ImportScreen(repository: AccountingRepository, onBack: () -> Unit) {
     val accounts = rememberAccounts(repository)
     var errorText by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var readingRates by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
 
     val excelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -120,6 +125,24 @@ fun ImportScreen(repository: AccountingRepository, onBack: () -> Unit) {
             busy = true
             errorText = null
             try {
+                // The workbook is in euro: its rates, and the main currency's, are needed from the oldest row.
+                val mainCode = repository.observeMainCurrency().first()
+                val oldest = listOfNotNull(
+                    current.result.expenses.minOfOrNull { it.date },
+                    current.trades.minOfOrNull { it.date },
+                    current.cryptoTrades.minOfOrNull { it.date },
+                    current.cryptoTransfers.minOfOrNull { it.date },
+                ).minOrNull()
+                readingRates = true
+                val failed = try {
+                    fetchImportRates(setOf("EUR") - mainCode, mainCode, oldest, history)
+                } finally {
+                    readingRates = false
+                }
+                if (failed.isNotEmpty()) {
+                    errorText = context.getString(R.string.import_rates_failed, failed.sorted().joinToString(", "))
+                    return@launch
+                }
                 withContext(Dispatchers.IO) {
                     repository.replaceImported(
                         current.result.expenses,
@@ -222,6 +245,7 @@ fun ImportScreen(repository: AccountingRepository, onBack: () -> Unit) {
             )
 
             if (busy) CircularProgressIndicator()
+            if (readingRates) Text(stringResource(R.string.import_rates_reading))
 
             errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 

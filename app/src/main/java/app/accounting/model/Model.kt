@@ -43,6 +43,12 @@ enum class TxKind {
 
 enum class CategoryKind { EXPENSE, INCOME }
 
+/** The currency the totals are kept in when no currency row says otherwise. */
+const val DEFAULT_MAIN_CURRENCY = "EUR"
+
+/** How the main-currency amount of a row in another currency was set: a final or provisional rate, or typed by the user. */
+enum class RateState { FINAL, PROVISIONAL, MANUAL }
+
 val DEFAULT_INCOME_CATEGORY_KEYS = listOf("SALARY", "SIDE_INCOME", "INVESTMENT_INCOME", "GRANTS", "GIFTS_RECEIVED", "OTHER_INCOME")
 const val OTHER_INCOME_CATEGORY_KEY = "OTHER_INCOME"
 /** Income category that holds the realized gains of stock sales (falls back to Other income if deleted). */

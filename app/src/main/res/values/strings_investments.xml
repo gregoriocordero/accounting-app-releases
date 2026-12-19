@@ -33,14 +33,14 @@
     <string name="inv_empty">No trades yet. Add a purchase or a sale.</string>
     <string name="inv_price_title">Price of %1$s</string>
     <string name="inv_total">Total</string>
-    <string name="inv_price_label">Price per share (€)</string>
+    <string name="inv_price_label">Price per share (%1$s)</string>
     <string name="inv_error_price">Enter a price above zero</string>
     <string name="inv_asset_stock">Stock</string>
     <string name="inv_asset_crypto">Crypto</string>
     <string name="inv_coin">Coin</string>
-    <string name="inv_crypto_amount">Amount (€)</string>
+    <string name="inv_crypto_amount">Amount (%1$s)</string>
     <string name="inv_error_amount">Enter an amount above zero</string>
-    <string name="inv_crypto_price_label">Price per coin (€)</string>
+    <string name="inv_crypto_price_label">Price per coin (%1$s)</string>
     <string name="inv_crypto_trade_note">Paid from the cash on the exchange. A sale adds the money back there.</string>
     <string name="inv_crypto_cash_warning">Cash on the exchange will be %1$s. Add a deposit first.</string>
     <string name="inv_crypto_delete_trade">This crypto trade will be deleted.</string>

@@ -5,7 +5,7 @@
     <string name="edit_back">Back</string>
     <string name="edit_cashew_note">Imported from Cashew. The next Cashew import replaces it.</string>
     <string name="edit_import_note">Imported expense. The next import replaces it.</string>
-    <string name="edit_amount_label">Amount (€)</string>
+    <string name="edit_amount_label">Amount (%1$s)</string>
     <string name="edit_amount_invalid">Enter an amount, for example 12.50</string>
     <string name="edit_description">Description</string>
     <string name="edit_category">Category</string>
@@ -29,7 +29,7 @@
     <string name="edit_title_add_income">Add earning</string>
     <string name="edit_title_edit_income">Edit earning</string>
     <string name="edit_title_edit_move">Edit movement</string>
-    <string name="edit_refund_label">Refund (€)</string>
+    <string name="edit_refund_label">Refund (%1$s)</string>
     <string name="edit_type_expense">Expense</string>
     <string name="edit_type_refund">Refund</string>
     <string name="edit_account">Account</string>
@@ -74,4 +74,16 @@
     <string name="transfer_row_to">Transfer to %1$s</string>
     <string name="transfer_row_from">Transfer from %1$s</string>
     <string name="transfer_delete_message">The transfer is removed from both accounts.</string>
+    <string name="edit_currency">Currency</string>
+    <string name="edit_amount_no_decimals">This currency has no decimals: enter a whole amount</string>
+    <string name="edit_in_main">In %1$s</string>
+    <string name="edit_rate_line">1 %1$s = %2$s · %3$s</string>
+    <string name="edit_rate_provisional">Rate not final yet</string>
+    <string name="edit_rate_typed">Typed by you</string>
+    <string name="edit_rate_none">No rate: enter the value in %1$s</string>
+    <string name="edit_rate_checking">Checking the exchange rate…</string>
+    <string name="edit_rate_use">Use the rate</string>
+    <string name="edit_typed_title">Value in %1$s</string>
+    <string name="transfer_amount_sent">Amount sent (%1$s)</string>
+    <string name="transfer_amount_received">Amount received (%1$s)</string>
 </resources>

@@ -146,7 +146,7 @@ class BackupRepositoryTest {
         assertEquals(sourceRepo.observeBalances().first(), targetRepo.observeBalances().first())
         assertEquals(sourceRepo.observeHoldings(AssetClass.STOCK).first(), targetRepo.observeHoldings(AssetClass.STOCK).first())
         assertEquals(sourceRepo.observeHoldings(AssetClass.CRYPTO).first(), targetRepo.observeHoldings(AssetClass.CRYPTO).first())
-        assertEquals(sourceRepo.observeCryptoCash().first(), targetRepo.observeCryptoCash().first())
+        assertEquals(sourceRepo.observeExchangeCash().first(), targetRepo.observeExchangeCash().first())
         assertTrue(sourceRepo.observeHoldings(AssetClass.STOCK).first().isNotEmpty())
     }
 

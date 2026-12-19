@@ -19,7 +19,7 @@ class CashewImportLogicTest {
     /** Shown names: the default "Groceries" and "Salary"; a custom name is shown as itself. */
     private val shown: (CategoryEntity) -> String = { it.key?.let { k -> if (k == "GROCERIES") "Groceries" else "Salary" } ?: it.customName!! }
 
-    private fun row(kind: TxKind, category: String?) = CashewRow(day, 100, kind, "synthetic", "Main Account", category, 2)
+    private fun row(kind: TxKind, category: String?) = CashewRow(day, 100, kind, "synthetic", "Main Account", category, 2, "EUR")
 
     @Test
     fun shownNameOfADefaultCategoryBecomesItsKey() {

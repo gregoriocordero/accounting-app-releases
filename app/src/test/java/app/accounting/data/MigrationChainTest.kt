@@ -9,7 +9,7 @@ class MigrationChainTest {
     @Test
     fun migrationChainReachesCurrentVersionFromEveryOlderVersion() {
         val current = AppDatabase.VERSION
-        assertEquals(7, current)
+        assertEquals(8, current)
         val byStart = AppDatabase.ALL_MIGRATIONS.associateBy { it.startVersion }
         for (from in 1 until current) {
             var version = from

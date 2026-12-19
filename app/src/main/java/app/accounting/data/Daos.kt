@@ -23,8 +23,21 @@ data class StoreMethodTotal(val store: Store, val method: PaymentMethod, val tot
 /** Signed balance movement per store (all dates). */
 data class StoreBalance(val store: Store, val total: Long)
 
+/** Signed native balance of one store in one currency; [currency] null = the main currency. */
+data class NativeBalance(val store: Store, val currency: String?, val total: Long)
+
 /** One calendar month ("yyyy-MM") of a store filter: earned, spent (net of refunds) and the signed balance change. */
-data class MonthFlow(val month: String, val earned: Long, val spent: Long, val delta: Long)
+data class MonthFlow(
+    val month: String,
+    val store: Store,
+    /** Null = the main currency. */
+    val currency: String?,
+    val earned: Long,
+    val spent: Long,
+    val delta: Long,
+    /** The balance change in [currency] (the main amount for a null currency). */
+    val nativeDelta: Long,
+)
 
 data class MonthMethodTotal(val month: String, val method: PaymentMethod, val total: Long)
 
@@ -36,6 +49,11 @@ data class TradeWithStore(@Embedded val trade: TradeEntity, val store: Store?)
 
 /** The row id of one side of a transfer between accounts, and the store of the other side. */
 data class TransferPeer(val id: Long, val store: Store)
+
+/** Native balance per store and currency: the sign rule of [ExpenseDao.observeStoreBalances] on nativeCents (or amountCents). */
+private const val NATIVE_BALANCE_SQL =
+    "SELECT store, currency, SUM(CASE WHEN kind = 'EXPENSE' THEN -COALESCE(nativeCents, amountCents) " +
+        "ELSE COALESCE(nativeCents, amountCents) END) AS total FROM expenses"
 
 @Dao
 interface AccountDao {
@@ -170,14 +188,20 @@ interface ExpenseDao {
     @Query("SELECT COUNT(*) FROM expenses WHERE store = :store")
     suspend fun countForStore(store: Store): Int
 
-    /** Balance of one store (same sign rule as [observeStoreBalances]); 0 without rows. */
-    @Query(
-        """
-        SELECT COALESCE(SUM(CASE WHEN kind = 'EXPENSE' THEN -amountCents ELSE amountCents END), 0)
-        FROM expenses WHERE store = :store
-        """,
-    )
-    suspend fun balanceOf(store: Store): Long
+    /** Native balance of each currency of one store (same sign rule as [observeStoreBalances]); none without rows. */
+    @Query(NATIVE_BALANCE_SQL + " WHERE store = :store GROUP BY store, currency")
+    suspend fun nativeBalancesOf(store: Store): List<NativeBalance>
+
+    /** Native balance per store and currency; a row without currency is the main currency. */
+    @Query(NATIVE_BALANCE_SQL + " GROUP BY store, currency")
+    fun observeNativeBalances(): Flow<List<NativeBalance>>
+
+    /** Rows of a store in one currency; [main] stands for the rows without a currency. */
+    @Query("SELECT COUNT(*) FROM expenses WHERE store = :store AND COALESCE(currency, :main) = :currency")
+    suspend fun countInCurrency(store: Store, currency: String, main: String): Int
+
+    @Query("DELETE FROM expenses WHERE kind = 'OPENING' AND source = 'MANUAL' AND store = :store AND COALESCE(currency, :main) = :currency")
+    suspend fun deleteManualOpening(store: Store, currency: String, main: String)
 
     /** Stores with at least one row (as stored names). */
     @Query("SELECT DISTINCT store FROM expenses")
@@ -232,15 +256,17 @@ interface ExpenseDao {
     )
     fun observeStoreBalances(): Flow<List<StoreBalance>>
 
+    /** Flows per month, store and currency (sums of the booked and the native amounts). */
     @Query(
         """
-        SELECT substr(date, 1, 7) AS month,
+        SELECT substr(date, 1, 7) AS month, store, currency,
                SUM(CASE WHEN kind = 'INCOME' THEN amountCents ELSE 0 END) AS earned,
                SUM(CASE WHEN kind = 'EXPENSE' THEN amountCents ELSE 0 END) AS spent,
-               SUM(CASE WHEN kind = 'EXPENSE' THEN -amountCents ELSE amountCents END) AS delta
+               SUM(CASE WHEN kind = 'EXPENSE' THEN -amountCents ELSE amountCents END) AS delta,
+               SUM(CASE WHEN kind = 'EXPENSE' THEN -COALESCE(nativeCents, amountCents) ELSE COALESCE(nativeCents, amountCents) END) AS nativeDelta
         FROM expenses
         WHERE (:store IS NULL OR store = :store)
-        GROUP BY month
+        GROUP BY month, store, currency
         ORDER BY month
         """,
     )
@@ -257,9 +283,6 @@ interface ExpenseDao {
 
     @Query("SELECT * FROM expenses WHERE kind = 'OPENING' AND source = 'MANUAL'")
     fun observeManualOpenings(): Flow<List<ExpenseEntity>>
-
-    @Query("DELETE FROM expenses WHERE kind = 'OPENING' AND source = 'MANUAL' AND store = :store")
-    suspend fun deleteManualOpenings(store: Store)
 
     @Query("SELECT * FROM expenses WHERE id = :id")
     suspend fun getById(id: Long): ExpenseEntity?
@@ -290,6 +313,113 @@ interface ExpenseDao {
 
     @Query("UPDATE expenses SET categoryId = :toId WHERE categoryId = :fromId")
     suspend fun moveCategory(fromId: Long, toId: Long)
+}
+
+@Dao
+interface AccountCurrencyDao {
+    @Query("SELECT * FROM account_currencies ORDER BY position")
+    fun observeAll(): Flow<List<AccountCurrencyEntity>>
+
+    @Query("SELECT * FROM account_currencies ORDER BY position")
+    suspend fun getAll(): List<AccountCurrencyEntity>
+
+    @Query("SELECT * FROM account_currencies WHERE store = :store ORDER BY position")
+    suspend fun getForStore(store: Store): List<AccountCurrencyEntity>
+
+    @Insert
+    suspend fun insertAll(rows: List<AccountCurrencyEntity>)
+
+    @Query("DELETE FROM account_currencies WHERE store = :store")
+    suspend fun deleteForStore(store: Store)
+
+    @Query("DELETE FROM account_currencies")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface CurrencyDao {
+    /** Code of the main currency, null while no row says so (the caller uses [DEFAULT_MAIN_CURRENCY]). */
+    @Query("SELECT code FROM currencies WHERE main = 1 LIMIT 1")
+    fun observeMainCode(): Flow<String?>
+
+    @Query("SELECT code FROM currencies WHERE main = 1 LIMIT 1")
+    suspend fun mainCode(): String?
+
+    /** Day up to which the rates of [code] are final; null when there is no row. */
+    @Query("SELECT ratesThrough FROM currencies WHERE code = :code")
+    suspend fun ratesThrough(code: String): LocalDate?
+
+    @Query("SELECT * FROM currencies ORDER BY code")
+    suspend fun getAll(): List<CurrencyEntity>
+
+    @Query("SELECT * FROM currencies ORDER BY code")
+    fun observeAll(): Flow<List<CurrencyEntity>>
+
+    /** Every currency code the data uses: accounts and the currency columns of the three tables (the main one included when present). */
+    @Query(
+        """
+        SELECT currency FROM account_currencies
+        UNION SELECT currency FROM expenses WHERE currency IS NOT NULL
+        UNION SELECT currency FROM trades WHERE currency IS NOT NULL
+        UNION SELECT currency FROM crypto_transfers WHERE currency IS NOT NULL
+        """,
+    )
+    fun observeUsedCodes(): Flow<List<String>>
+
+    /** Oldest date of a row in another currency, null when there is none. */
+    @Query(
+        """
+        SELECT MIN(date) FROM (
+            SELECT date, currency FROM expenses UNION ALL
+            SELECT date, currency FROM trades UNION ALL
+            SELECT date, currency FROM crypto_transfers
+        ) WHERE currency IS NOT NULL
+        """,
+    )
+    suspend fun oldestForeignRowDate(): LocalDate?
+
+    @Upsert
+    suspend fun upsertAll(currencies: List<CurrencyEntity>)
+
+    @Query("DELETE FROM currencies")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface RateDao {
+    /** The last rate of [currency] before [date]: the entry's own day is never used. */
+    @Query("SELECT * FROM rates WHERE currency = :currency AND date < :date ORDER BY date DESC LIMIT 1")
+    suspend fun lastBefore(currency: String, date: LocalDate): RateEntity?
+
+    /** The newest rate of every currency. */
+    @Query(
+        """
+        SELECT r.* FROM rates r
+        JOIN (SELECT currency, MAX(date) AS date FROM rates GROUP BY currency) m
+          ON m.currency = r.currency AND m.date = r.date
+        """,
+    )
+    fun observeLatest(): Flow<List<RateEntity>>
+
+    @Query("SELECT * FROM rates ORDER BY currency, date")
+    suspend fun getAll(): List<RateEntity>
+
+    @Query("SELECT * FROM rates")
+    fun observeAll(): Flow<List<RateEntity>>
+
+    /** The oldest stored rate of [currency]; null when there is none. */
+    @Query("SELECT MIN(date) FROM rates WHERE currency = :currency")
+    suspend fun firstDate(currency: String): LocalDate?
+
+    @Upsert
+    suspend fun upsertAll(rates: List<RateEntity>)
+
+    /** Removes the stored rates of [currency] from [from] on. */
+    @Query("DELETE FROM rates WHERE currency = :currency AND date >= :from")
+    suspend fun deleteFrom(currency: String, from: LocalDate)
+
+    @Query("DELETE FROM rates")
+    suspend fun deleteAll()
 }
 
 @Dao

@@ -72,14 +72,18 @@ internal fun ActivityFilter.matches(kind: TxKind): Boolean = when (this) {
     ActivityFilter.MOVES -> kind == TxKind.TRANSFER || kind == TxKind.OPENING
 }
 
-/** "−" for money out (spending, balance movements below zero), "+" for money in (earnings, refunds, money in). */
+/**
+ * "−" for money out (spending, balance movements below zero), "+" for money in (earnings, refunds, money in), then the
+ * amount in the row's own currency (the main one unless the row has a currency).
+ */
 internal fun signedAmountText(e: ExpenseEntity): String {
+    val amount = e.nativeCents ?: e.amountCents
     val out = when (e.kind) {
-        TxKind.EXPENSE -> e.amountCents > 0
+        TxKind.EXPENSE -> amount > 0
         TxKind.INCOME -> false
-        TxKind.TRANSFER, TxKind.OPENING -> e.amountCents < 0
+        TxKind.TRANSFER, TxKind.OPENING -> amount < 0
     }
-    return (if (out) "−" else "+") + formatCents(abs(e.amountCents))
+    return (if (out) "−" else "+") + formatCents(abs(amount), currency = e.currency ?: mainCurrencyCode)
 }
 
 /** Money coming in ("+" amounts) is the accent colour; every other amount is ink. */
@@ -114,18 +118,22 @@ private val combiningMarks = "\\p{Mn}+".toRegex()
 internal fun foldForSearch(text: String): String =
     combiningMarks.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
 
-/** The texts of one row that a search query is matched against; [category], [where] and [peer] are the labels the row shows. */
+/**
+ * The texts of one row that a search query is matched against; [category], [where] and [peer] are the labels the row
+ * shows. [nativeCents] is the amount in the row's own currency, if it has one.
+ */
 internal data class SearchFields(
     val description: String,
     val category: String?,
     val where: String?,
     val peer: String?,
     val amountCents: Long,
+    val nativeCents: Long? = null,
 )
 
 /**
  * True when the trimmed [query] is inside one of the row's texts (case and accents ignored), or when it parses as an
- * amount equal to the row's absolute amount. A blank query matches every row.
+ * amount equal to the row's absolute amount, in the main currency or in its own. A blank query matches every row.
  */
 internal fun matchesSearch(query: String, fields: SearchFields): Boolean {
     val needle = foldForSearch(query.trim())
@@ -133,7 +141,7 @@ internal fun matchesSearch(query: String, fields: SearchFields): Boolean {
     val texts = listOfNotNull(fields.description, fields.category, fields.where, fields.peer)
     if (texts.any { foldForSearch(it).contains(needle) }) return true
     val amount = parseAmountToCents(query.trim()) ?: return false
-    return abs(fields.amountCents) == amount
+    return abs(fields.amountCents) == amount || fields.nativeCents?.let { abs(it) == amount } == true
 }
 
 @Composable
@@ -177,6 +185,7 @@ fun ActivityScreen(
                     where = whereLabel(e, accounts),
                     peer = peers[e.id]?.let { storeLabel(it, accounts, short = true) },
                     amountCents = e.amountCents,
+                    nativeCents = e.nativeCents,
                 ),
             )
         }
@@ -337,7 +346,8 @@ internal fun ActivityRow(
 ) {
     val label = when {
         e.description.isNotBlank() -> e.description
-        peer != null && e.amountCents < 0 -> stringResource(R.string.transfer_row_to, storeLabel(peer, accounts, short = true))
+        // The own amount decides: a small foreign amount has amountCents 0 in the main currency.
+        peer != null && (e.nativeCents ?: e.amountCents) < 0 -> stringResource(R.string.transfer_row_to, storeLabel(peer, accounts, short = true))
         peer != null -> stringResource(R.string.transfer_row_from, storeLabel(peer, accounts, short = true))
         e.kind == TxKind.OPENING -> stringResource(R.string.activity_opening_balance)
         else -> categoryName ?: stringResource(R.string.no_description)
@@ -350,7 +360,11 @@ internal fun ActivityRow(
     ValueRow(
         label = label,
         value = value,
-        supporting = supporting,
+        // A row in another currency: its main-currency value leads the supporting line.
+        supporting = listOfNotNull(
+            e.currency?.let { stringResource(R.string.cur_approx, formatCents(abs(e.amountCents))) },
+            supporting.takeIf { it.isNotEmpty() },
+        ).joinToString(" · "),
         supportingMaxLines = 1,
         valueColor = amountColor(value),
         onClick = { onOpen(e.id) },

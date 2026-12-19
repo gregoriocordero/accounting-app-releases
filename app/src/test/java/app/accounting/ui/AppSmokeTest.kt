@@ -9,7 +9,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -45,7 +45,7 @@ class AppSmokeTest {
     }
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val composeRule = createAndroidComposeRule<MainActivity>().waitsForDatabase()
 
     private fun str(id: Int): String = composeRule.activity.getString(id)
 
@@ -194,7 +194,8 @@ class AppSmokeTest {
         composeRule.onNodeWithText(str(R.string.backup_title)).performScrollTo().performClick()
         composeRule.onNodeWithText(str(R.string.backup_restore)).assertIsDisplayed()
         back()
-        composeRule.onNodeWithText(str(R.string.backup_title)).assertIsDisplayed()
+        // The main currency row sits above Backup: scroll to it.
+        composeRule.onNodeWithText(str(R.string.backup_title)).performScrollTo().assertIsDisplayed()
 
         // Back from Settings returns to Home.
         back()

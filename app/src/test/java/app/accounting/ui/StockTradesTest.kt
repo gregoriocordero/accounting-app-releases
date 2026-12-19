@@ -7,7 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +20,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.accounting.R
 import app.accounting.data.AccountingRepository
 import app.accounting.data.AppDatabase
+import app.accounting.data.ForeignAmount
+import app.accounting.model.AssetClass
 import app.accounting.model.Store
 import app.accounting.model.TradeSide
 import app.accounting.update.UpdateChecker
@@ -50,13 +52,13 @@ class StockTradesTest {
     }
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createAndroidComposeRule<ComponentActivity>().waitsForDatabase()
 
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
     private val repo = AccountingRepository(db)
 
-    private fun str(id: Int): String = composeRule.activity.getString(id)
+    private fun str(id: Int, vararg args: Any): String = composeRule.activity.getString(id, *args)
 
     private fun seedTrades() = runBlocking {
         repo.addTrade(LocalDate.of(2026, 1, 10), "AAA", TradeSide.BUY, 10.0, 100_000, "", Store.BANK)
@@ -98,11 +100,11 @@ class StockTradesTest {
         openInvestments()
         tapTicker("AAA")
 
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label, "€")), timeoutMillis = 10_000)
         composeRule.onNodeWithText(formatCents(100_000)).assertIsDisplayed()
         composeRule.onNodeWithText(formatCents(60_000)).assertIsDisplayed()
         composeRule.onNodeWithText(formatCents(45_000)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.inv_price_label)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.inv_price_label, "€")).assertIsDisplayed()
         composeRule.onAllNodes(hasText(formatCents(7_700))).assertCountEquals(0)
 
         back()
@@ -122,9 +124,9 @@ class StockTradesTest {
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_title_edit)), timeoutMillis = 10_000)
 
         back()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label, "€")), timeoutMillis = 10_000)
         composeRule.onNodeWithText(formatCents(100_000)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.inv_price_label)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.inv_price_label, "€")).assertIsDisplayed()
     }
 
     @Test
@@ -142,7 +144,7 @@ class StockTradesTest {
         composeRule.onNodeWithText(formatCents(5_000)).assertIsDisplayed()
         composeRule.onNodeWithText(formatCents(6_000)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.inv_closed_realized)).assertIsDisplayed()
-        composeRule.onAllNodes(hasText(str(R.string.inv_price_label))).assertCountEquals(0)
+        composeRule.onAllNodes(hasText(str(R.string.inv_price_label, "€"))).assertCountEquals(0)
     }
 
     @Test
@@ -152,7 +154,7 @@ class StockTradesTest {
         openInvestments()
         tapTicker("AAA")
 
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label, "€")), timeoutMillis = 10_000)
         // 160000 bought over 15 shares; 3 sold remove 32000, so 128000 over 12 shares is 10666.67, shown as 10667.
         composeRule.onNodeWithText(formatCents(10_667)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.inv_price_average_note)).assertIsDisplayed()
@@ -169,7 +171,7 @@ class StockTradesTest {
         openInvestments()
         tapTicker("AAA")
 
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label, "€")), timeoutMillis = 10_000)
         composeRule.onNodeWithText(formatCents(12_000)).assertIsDisplayed()
         composeRule.onAllNodes(hasText(str(R.string.inv_price_average_note))).assertCountEquals(0)
         composeRule.onAllNodes(hasText(formatCents(10_667))).assertCountEquals(0)
@@ -192,7 +194,7 @@ class StockTradesTest {
 
         tapTicker("DDD")
         val res = composeRule.activity.resources
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label, "€")), timeoutMillis = 10_000)
         composeRule.onNodeWithText(quantityString(res, R.plurals.inv_holding_base, 1.0, formatQuantity(1.0), formatCents(5_000))).assertIsDisplayed()
         composeRule.onNodeWithText(quantityString(res, R.plurals.inv_stock_trade_detail, 1.0, formatQuantity(1.0), formatCents(5_000)))
             .assertIsDisplayed()
@@ -213,5 +215,19 @@ class StockTradesTest {
             " · " + formatSignedCents(16_000) + " · " + formatPercent(12.5)
         composeRule.waitUntilAtLeastOneExists(hasText(supporting), timeoutMillis = 10_000)
         composeRule.onNodeWithText(supporting).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aDollarStockTradeShowsItsPricePerShareInDollars() {
+        // 2 shares for 200 dollars, typed as 183 euro: 100 dollars per share, not 91.50 (the euro value) in dollars.
+        runBlocking {
+            repo.addTrade(LocalDate.of(2026, 1, 10), "AAA", TradeSide.BUY, 2.0, 18_300, "", Store.BANK, foreign = ForeignAmount("USD", 20_000, mainCents = 18_300))
+        }
+        composeRule.setContent {
+            AppTheme { StockTradesScreen(repo, "AAA", AssetClass.STOCK, onBack = {}, onOpenTrade = {}) }
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText(formatCents(20_000L, currency = "USD")), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(formatCents(10_000L, currency = "USD") + " per share", substring = true).assertIsDisplayed()
+        composeRule.onAllNodes(hasText(formatCents(9_150L, currency = "USD"), substring = true)).assertCountEquals(0)
     }
 }

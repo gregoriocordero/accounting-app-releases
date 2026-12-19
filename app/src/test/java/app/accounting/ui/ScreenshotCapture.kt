@@ -14,13 +14,18 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,15 +34,20 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.onFirst
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.accounting.R
 import app.accounting.data.AccountingRepository
 import app.accounting.data.AppDatabase
+import app.accounting.data.CurrencyEntity
+import app.accounting.data.ForeignAmount
+import app.accounting.data.RateEntity
 import app.accounting.data.displayName
 import app.accounting.data.ExpenseEntity
 import app.accounting.model.OTHER_CATEGORY_KEY
+import app.accounting.model.RateState
 import app.accounting.model.PaymentMethod
 import app.accounting.model.Source
 import app.accounting.model.Store
@@ -61,12 +71,15 @@ import java.time.ZoneId
  * Opt-in: writes one PNG per key screen into $SCREENSHOTS_DIR (skipped when unset).
  * Synthetic data only, in an in-memory database: two years of rows, stock trades on tickers AAA, BBB, CCC,
  * crypto trades on the coins Alphacoin and Betacoin, and one deposit to the exchange.
- * Shots (PNG names in $SCREENSHOTS_DIR): 32 from [captureAllScreens] (incl. investments_crypto, crypto_cash,
- * crypto_transfer_new, accounts, transfer_form), 10 from [captureHowToSteps] (incl. howto_crypto_trade_filled), 5 from [captureTutorial]
- * (incl. tutorial_options, the options dialog after Start).
- * Also [captureLockScreen]: lock_screen.png, the app lock screen.
- * Also [captureBudgetsSearchAndPrices]: budgets.png, summary_budgets.png, activity_search.png, investments_prices.png,
- * stock_market_symbol.png (the Monthly budgets page, Summary budgets, Activity search, market prices with a fake fetch).
+ * Shots (PNG names in $SCREENSHOTS_DIR), 63 in all:
+ * - 32 from [captureAllScreens] (incl. investments_crypto, crypto_cash, crypto_transfer_new, accounts, transfer_form).
+ * - 11 from [captureHowToSteps] (incl. howto_crypto_trade_filled).
+ * - 6 from [captureTutorial] (incl. tutorial_options, the options dialog after Start).
+ * - 5 from [captureBudgetsSearchAndPrices]: budgets, summary_budgets, activity_search, investments_prices, stock_market_symbol.
+ * - 1 from [captureCashewImport]: import_cashew.png.
+ * - 1 from [captureLockScreen]: lock_screen.png, the app lock screen.
+ * - 7 currency shots: home_currencies, account_currencies, expense_currency, transfer_currency, opening_currency,
+ *   trade_currency, exchange_cash_currencies.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
@@ -75,7 +88,7 @@ import java.time.ZoneId
 class ScreenshotCapture {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createAndroidComposeRule<ComponentActivity>().waitsForDatabase()
 
     @Test
     fun captureAllScreens() {
@@ -93,7 +106,7 @@ class ScreenshotCapture {
         // Figures each shot waits for: a caption is on screen before its data, so waiting for captions is not enough.
         val homeTotal = formatCents(runBlocking { repo.observeBalances().first().values.sum() })
         val bankBalance = formatCents(runBlocking { repo.observeBalances().first().getValue(Store.BANK) })
-        val cryptoCash = formatCents(runBlocking { repo.observeCryptoCash().first().cashCents })
+        val cryptoCash = formatCents(runBlocking { repo.observeExchangeCash().first().totalCents })
         val prevMonth = YearMonth.from(LocalDate.now()).minusMonths(1)
         val monthBucket = formatCents(
             runBlocking {
@@ -336,7 +349,7 @@ class ScreenshotCapture {
         capture(outDir, "investments.png")
         // Tap the holding AAA: its stock page; Back returns to the tab (at the top).
         composeRule.onNode(hasText("AAA") and hasClickAction()).performClick()
-        awaitText(str(R.string.inv_price_label))
+        awaitText(str(R.string.inv_price_label, "€"))
         // The trades of the stock load after its price row: wait for one of them.
         awaitText(str(R.string.inv_sell))
         capture(outDir, "investments_stock.png")
@@ -603,6 +616,8 @@ class ScreenshotCapture {
         capture(outDir, "import_cashew.png")
         composeRule.activity.setContent { }
         composeRule.waitForIdle()
+        composeRule.activity.setContent { }
+        composeRule.waitForIdle()
         db.close()
     }
 
@@ -691,6 +706,131 @@ class ScreenshotCapture {
         }
     }
 
+    /** A 50 USD entry on an account that holds EUR and USD: the converted value and its rate line. */
+    @Test
+    fun captureExpenseInCurrency() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        runBlocking {
+            db.rateDao().upsertAll(listOf(app.accounting.data.RateEntity("EUR", LocalDate.now().minusDays(1), 0.9371)))
+            db.currencyDao().upsertAll(listOf(app.accounting.data.CurrencyEntity("EUR", main = true, ratesThrough = LocalDate.of(2031, 12, 31))))
+            repo.ensureDefaultCategories()
+            repo.addAccount("Travel card").also { repo.setAccountCurrencies(it, listOf("EUR", "USD")) }
+        }
+        composeRule.activity.setContent {
+            AppTheme { TransactionEditScreen(repo, null, TxKind.EXPENSE, onDone = {}, ensureRates = { _, _ -> true }) }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText("Travel card") and hasClickAction()).performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasText("USD") and isSelectable())[0].performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasSetTextAction())[0].performTextReplacement("50")
+        composeRule.waitForIdle()
+        // Locale-neutral: 46.86 reads 46,86 in Italian.
+        composeRule.waitUntil(timeoutMillis = 10_000) { composeRule.onAllNodes(hasText("46", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+        capture(outDir, "expense_currency.png")
+    }
+
+    /** A USD to EUR transfer inside one account that holds both currencies, with the received value filled in. */
+    @Test
+    fun captureTransferInCurrency() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        runBlocking {
+            db.rateDao().upsertAll(listOf(app.accounting.data.RateEntity("EUR", LocalDate.now().minusDays(1), 0.9371)))
+            db.currencyDao().upsertAll(listOf(app.accounting.data.CurrencyEntity("EUR", main = true, ratesThrough = LocalDate.of(2031, 12, 31))))
+            repo.addAccount("Travel card").also { repo.setAccountCurrencies(it, listOf("EUR", "USD")) }
+        }
+        composeRule.activity.setContent {
+            AppTheme { AccountTransferEditScreen(repo, null, onDone = {}, ensureRates = { _, _ -> true }) }
+        }
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasText("Travel card") and isSelectable())[1].performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasText("Travel card") and isSelectable())[0].performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasSetTextAction())[0].performTextReplacement("100")
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 10_000) { composeRule.onAllNodes(hasText("106", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+        capture(outDir, "transfer_currency.png")
+    }
+
+    /** Opening balances with a EUR and a USD row for the same account, next to Bank and Cash. */
+    @Test
+    fun captureOpeningInCurrency() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        runBlocking {
+            db.rateDao().upsertAll(listOf(app.accounting.data.RateEntity("EUR", LocalDate.now().minusDays(1), 0.9371)))
+            db.currencyDao().upsertAll(listOf(app.accounting.data.CurrencyEntity("EUR", main = true, ratesThrough = LocalDate.of(2031, 12, 31))))
+            repo.addAccount("Travel card").also { repo.setAccountCurrencies(it, listOf("EUR", "USD")) }
+        }
+        composeRule.activity.setContent {
+            AppTheme { OpeningBalancesScreen(repo, onBack = {}, ensureRates = { _, _ -> true }) }
+        }
+        composeRule.waitForIdle()
+        // Fields: Bank, Cash, then the card's EUR and USD.
+        composeRule.onAllNodes(hasSetTextAction())[3].performTextReplacement("100")
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 10_000) { composeRule.onAllNodes(hasText("93", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+        capture(outDir, "opening_currency.png")
+    }
+
+    /** The made-up account of the currency screenshots: a card in euro and dollars, with 100.00 EUR of its own. */
+    private fun seedTravelCard(repo: AccountingRepository, db: AppDatabase) = runBlocking {
+        db.rateDao().upsertAll(listOf(app.accounting.data.RateEntity("EUR", LocalDate.now().minusDays(1), 0.9371)))
+        db.currencyDao().upsertAll(listOf(app.accounting.data.CurrencyEntity("EUR", main = true, ratesThrough = LocalDate.of(2031, 12, 31))))
+        repo.addAccount("Travel card").also { repo.setAccountCurrencies(it, listOf("EUR", "USD")) }
+    }
+
+    @Test
+    fun captureTradeInCurrency() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        seedTravelCard(repo, db)
+        composeRule.activity.setContent { AppTheme { TradeEditScreen(repo, null, onDone = {}) } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Travel card").performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasText("USD") and isSelectable()).onFirst().performClick()
+        composeRule.waitForIdle()
+        // Fields: stock, quantity, price per share. The total is 250.00 USD, 234.28 EUR at the rate.
+        typeInto(0, "AAA")
+        typeInto(1, "10")
+        typeInto(2, "25")
+        composeRule.waitUntil(timeoutMillis = 10_000) { composeRule.onAllNodes(hasText("234", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+        capture(outDir, "trade_currency.png")
+    }
+
     private fun typeInto(index: Int, text: String) {
         composeRule.onAllNodes(hasSetTextAction())[index].performTextReplacement(text)
         composeRule.waitForIdle()
@@ -701,7 +841,8 @@ class ScreenshotCapture {
         composeRule.waitForIdle()
     }
 
-    private fun str(id: Int): String = ApplicationProvider.getApplicationContext<android.content.Context>().getString(id)
+    private fun str(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
+private fun strf(id: Int, vararg args: Any): String = checkNotNull(ApplicationProvider.getApplicationContext<Context>()).getString(id, *args)
 
     /** Bottom tab by its label: the tab is selectable; a row with the same words on Home is not. */
     private fun tab(labelId: Int) {
@@ -734,6 +875,103 @@ class ScreenshotCapture {
         awaitText(str(stopText))
     }
 
+    /**
+     * Home with a dollar account: the account line shows its own amount and its euro value under it, and the rates
+     * note sits under the total. The app background is drawn behind the page, as in the app, so dark theme is right.
+     */
+    @Test
+    fun captureHomeCurrencies() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        val today = LocalDate.now()
+        runBlocking {
+            db.currencyDao().upsertAll(listOf(CurrencyEntity("EUR", main = true, ratesThrough = today)))
+            db.rateDao().upsertAll(listOf(RateEntity("EUR", today, 0.92)))
+            val bank = repo.addAccount("Savings")
+            repo.setAccountCurrencies(bank, listOf("EUR", "USD"))
+            repo.setOpeningBalance(bank, 150_000L, today.minusMonths(1))
+            db.expenseDao().insert(
+                ExpenseEntity(
+                    date = today.minusMonths(1), amountCents = 46_000L, description = "", categoryId = null, store = bank,
+                    method = PaymentMethod.DIRECT, source = Source.MANUAL, sourceRef = null, kind = TxKind.OPENING,
+                    currency = "USD", nativeCents = 50_000L, rateState = RateState.MANUAL,
+                ),
+            )
+            repo.setOpeningBalance(Store.CASH, 12_000L, today.minusMonths(1))
+        }
+        composeRule.setContent {
+            AppTheme {
+                Box(Modifier.fillMaxSize().background(appColors().background)) {
+                    HomeScreen(
+                        repository = repo,
+                        onAddExpense = {},
+                        onAddEarning = {},
+                        onAddTransfer = {},
+                        onAddTrade = {},
+                        onOpenInvestments = {},
+                        onOpenSettings = {},
+                        onOpenMovements = {},
+                    )
+                }
+            }
+        }
+        awaitText(str(R.string.home_total))
+        awaitText("Savings")
+        // The dollar amount sits in the account's supporting line, next to its euro value: wait for it as a part of the text.
+        composeRule.waitUntilAtLeastOneExists(hasText(formatCents(50_000L, currency = "USD"), substring = true), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+        capture(outDir, "home_currencies.png")
+        composeRule.activity.setContent { }
+        composeRule.waitForIdle()
+        db.close()
+    }
+
+    /** The account dialog's currency picker with a dollar account: euro and dollar, both marked as having entries. */
+    @Test
+    @Config(sdk = [36], qualifiers = "en-rUS-w320dp-h640dp-xxhdpi")
+    fun captureAccountCurrencies() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        val day = LocalDate.now().minusMonths(1)
+        runBlocking {
+            val savings = repo.addAccount("Savings")
+            repo.setAccountCurrencies(savings, listOf("EUR", "USD"))
+            repo.setOpeningBalance(savings, 150_000L, day)
+            db.expenseDao().insert(
+                ExpenseEntity(
+                    date = day, amountCents = 46_000L, description = "", categoryId = null, store = savings,
+                    method = PaymentMethod.DIRECT, source = Source.MANUAL, sourceRef = null, kind = TxKind.OPENING,
+                    currency = "USD", nativeCents = 50_000L, rateState = RateState.MANUAL,
+                ),
+            )
+        }
+        composeRule.setContent {
+            AppTheme { Box(Modifier.fillMaxSize().background(appColors().background)) { AccountsScreen(repo, onBack = {}) } } }
+        awaitText("Savings")
+        composeRule.onNode(hasText("Savings") and hasClickAction()).performClick()
+        composeRule.onNodeWithText(str(R.string.cur_currencies)).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.cur_has_entries), substring = true), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+        captureDialog(outDir, "account_currencies.png")
+        composeRule.activity.setContent { }
+        composeRule.waitForIdle()
+        db.close()
+    }
+
     private fun awaitText(text: String) {
         composeRule.waitUntilAtLeastOneExists(hasText(text), timeoutMillis = 10_000)
         composeRule.waitForIdle()
@@ -755,6 +993,41 @@ class ScreenshotCapture {
                 composeRule.onAllNodes(hasText(monthHeader)).fetchSemanticsNodes().isEmpty()
         }
         composeRule.waitForIdle()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun captureExchangeCashLight() = shotExchangeCash("exchange_cash_currencies.png")
+
+    /** The Crypto cash page with euro, dollars and yen (its euro value typed by hand, no rate): the total, then each currency. */
+    private fun shotExchangeCash(name: String) {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        val today = LocalDate.now()
+        mainCurrencyCode = "EUR"
+        runBlocking {
+            db.rateDao().upsertAll((1..60).map { RateEntity("EUR", today.minusDays(it.toLong()), 0.92) })
+            db.currencyDao().upsertAll(listOf(CurrencyEntity("EUR", main = false, ratesThrough = today)))
+            repo.addCryptoTransfer(today.minusDays(40), 40_000, "Bank to exchange", Store.CASH)
+            repo.addCryptoTransfer(today.minusDays(10), 0, "Dollars in", Store.CASH, foreign = ForeignAmount("USD", 25_000))
+            repo.addCryptoTransfer(today.minusDays(3), 0, "Dollars out", Store.CASH, foreign = ForeignAmount("USD", -5_000))
+            repo.addCryptoTransfer(today.minusDays(5), 0, "Yen in", Store.CASH, foreign = ForeignAmount("JPY", 500_000, mainCents = 3_000))
+        }
+        composeRule.setContent {
+            AppTheme { CryptoCashScreen(repo, onBack = {}, onOpenTransfer = {}, onAddTransfer = {}) }
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.movements_balance)), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+        capture(outDir, name)
+        composeRule.activity.setContent { }
+        composeRule.waitForIdle()
+        db.close()
     }
 
     private fun capture(outDir: File, name: String) {

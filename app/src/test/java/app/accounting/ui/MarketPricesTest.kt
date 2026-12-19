@@ -10,7 +10,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -65,7 +65,7 @@ class MarketPricesTest {
     }
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createAndroidComposeRule<ComponentActivity>().waitsForDatabase()
 
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
@@ -171,7 +171,7 @@ class MarketPricesTest {
         openInvestments()
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_missing, "Alphacoin")), timeoutMillis = 10_000)
         composeRule.onNode(hasText("AAA") and hasClickAction()).performClick()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label, "€")), timeoutMillis = 10_000)
         composeRule.onNodeWithContentDescription(str(R.string.edit_back)).performClick()
         awaitHoldings()
         // The status line that was shown before the stock page is still there, and nothing fetched again.
@@ -187,7 +187,7 @@ class MarketPricesTest {
         openInvestments()
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_prices_updated)), timeoutMillis = 10_000)
         composeRule.onNode(hasText("AAA") and hasClickAction()).performClick()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label, "€")), timeoutMillis = 10_000)
         composeRule.onNodeWithContentDescription(str(R.string.edit_back)).performClick()
         awaitHoldings()
         composeRule.onNodeWithText(str(R.string.inv_prices_updated)).assertIsDisplayed()
@@ -288,7 +288,7 @@ class MarketPricesTest {
                 StockTradesScreen(repo, "AAA", AssetClass.STOCK, onBack = {}, onOpenTrade = {}, marketPricesOn = false)
             }
         }
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_price_label, "€")), timeoutMillis = 10_000)
         composeRule.onAllNodesWithText(str(R.string.inv_market_symbol)).assertCountEquals(0)
     }
 

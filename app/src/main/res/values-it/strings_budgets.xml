@@ -6,7 +6,7 @@
     <string name="budgets_help">Imposta un limite mensile per ogni categoria di spesa. La scheda Riepilogo mostra quanto ne è stato usato.</string>
     <string name="budgets_no_budget">Nessun budget</string>
     <string name="budgets_dialog_title">Budget di %1$s</string>
-    <string name="budgets_amount_label">Budget mensile (€)</string>
+    <string name="budgets_amount_label">Budget mensile (%1$s)</string>
     <string name="budgets_remove">Rimuovi budget</string>
     <string name="budgets_section">Budget</string>
     <string name="budgets_spent_of">%1$s di %2$s</string>

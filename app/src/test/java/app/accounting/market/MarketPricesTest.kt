@@ -27,38 +27,68 @@ class MarketPricesTest {
 
     @Test
     fun eurQuoteIsKeptAsCents() = runBlocking {
-        val result = fetchEurCents(listOf("VWCE.DE"), fake(mapOf("VWCE.DE" to chart("EUR", "165.25")), mutableListOf()))
+        val result = fetchPriceCents(listOf("VWCE.DE"), "EUR", fake(mapOf("VWCE.DE" to chart("EUR", "165.25")), mutableListOf()))
         assertEquals(mapOf("VWCE.DE" to 16525L), result)
     }
 
     @Test
     fun usdQuoteIsConvertedWithFxRate() = runBlocking {
         val answers = mapOf("AAPL" to chart("USD", "200.00"), "USDEUR=X" to chart("EUR", "0.9276"))
-        val result = fetchEurCents(listOf("AAPL"), fake(answers, mutableListOf()))
+        val result = fetchPriceCents(listOf("AAPL"), "EUR", fake(answers, mutableListOf()))
         // 200.00 * 0.9276 = 185.52 EUR
         assertEquals(mapOf("AAPL" to 18552L), result)
     }
 
     @Test
     fun gbpencePenceAreDividedByHundredBeforeFxRate() = runBlocking {
-        val answers = mapOf("VOD.L" to chart("GBp", "115.5"), "GBPEUR=X" to chart("EUR", "1.1500"))
-        val result = fetchEurCents(listOf("VOD.L"), fake(answers, mutableListOf()))
+        // Dollar crosses: USDGBP=X 1 and USDEUR=X 1.15, so 1 GBP is 1.15 EUR.
+        val answers = mapOf("VOD.L" to chart("GBp", "115.5"), "USDGBP=X" to chart("GBP", "1"), "USDEUR=X" to chart("EUR", "1.1500"))
+        val result = fetchPriceCents(listOf("VOD.L"), "EUR", fake(answers, mutableListOf()))
         // 115.5 pence = 1.155 GBP; 1.155 * 1.15 = 1.32825 EUR
         assertEquals(mapOf("VOD.L" to 133L), result)
     }
 
     @Test
+    fun pricesInDollarsEuroAndYenAreConvertedThroughTheDollar() = runBlocking {
+        val calls = mutableListOf<String>()
+        val answers = mapOf(
+            "AAPL" to chart("USD", "100"),
+            "VOD.L" to chart("GBp", "115.5"),
+            "USDGBP=X" to chart("GBP", "0.75"),
+            "USDEUR=X" to chart("EUR", "0.9"),
+            "USDJPY=X" to chart("JPY", "150"),
+        )
+        // In dollars: 100 dollars, and 1.155 GBP at 1 / 0.75 dollars each.
+        assertEquals(mapOf("AAPL" to 10_000L, "VOD.L" to 154L), fetchPriceCents(listOf("AAPL", "VOD.L"), "USD", fake(answers, calls)))
+        assertEquals(1, calls.count { it.contains("USDGBP%3DX") })
+        assertEquals(0, calls.count { it.contains("USDUSD") })
+
+        // In euro: 100 dollars at 0.9; the euro quote of a stock needs no cross.
+        assertEquals(mapOf("AAPL" to 9_000L), fetchPriceCents(listOf("AAPL"), "EUR", fake(answers, mutableListOf())))
+
+        // In yen, hundredths: 100 dollars at 150 yen, and the same is 1 dollar of JPY 150 each.
+        assertEquals(mapOf("AAPL" to 1_500_000L), fetchPriceCents(listOf("AAPL"), "JPY", fake(answers, mutableListOf())))
+    }
+
+    @Test
+    fun aCurrencyWithoutAnswerGivesNullAndItsQuoteStillCounts() = runBlocking {
+        val answers = mapOf("AAPL" to chart("USD", "100"), "NOTE.DE" to chart("EUR", "10"), "USDEUR=X" to notFound)
+        val result = fetchPriceCents(listOf("AAPL", "NOTE.DE"), "EUR", fake(answers, mutableListOf()))
+        assertEquals(mapOf<String, Long?>("AAPL" to null, "NOTE.DE" to 1_000L), result)
+    }
+
+    @Test
     fun unknownSymbolWithErrorShapeIsNull() = runBlocking {
-        val result = fetchEurCents(listOf("ZZZZNOTREAL"), fake(mapOf("ZZZZNOTREAL" to notFound), mutableListOf()))
+        val result = fetchPriceCents(listOf("ZZZZNOTREAL"), "EUR", fake(mapOf("ZZZZNOTREAL" to notFound), mutableListOf()))
         assertEquals(mapOf<String, Long?>("ZZZZNOTREAL" to null), result)
     }
 
     @Test
     fun networkFailureIsNullAndNeverThrows() = runBlocking {
         val failing: suspend (String) -> String? = { throw java.io.IOException("offline") }
-        assertEquals(mapOf<String, Long?>("AAPL" to null), fetchEurCents(listOf("AAPL"), failing))
+        assertEquals(mapOf<String, Long?>("AAPL" to null), fetchPriceCents(listOf("AAPL"), "EUR", failing))
         val nothing: suspend (String) -> String? = { null }
-        assertEquals(mapOf<String, Long?>("AAPL" to null), fetchEurCents(listOf("AAPL"), nothing))
+        assertEquals(mapOf<String, Long?>("AAPL" to null), fetchPriceCents(listOf("AAPL"), "EUR", nothing))
     }
 
     @Test
@@ -69,7 +99,7 @@ class MarketPricesTest {
             "MSFT" to chart("USD", "50"),
             "USDEUR=X" to chart("EUR", "0.5"),
         )
-        val result = fetchEurCents(listOf("AAPL", "MSFT", "AAPL"), fake(answers, calls))
+        val result = fetchPriceCents(listOf("AAPL", "MSFT", "AAPL"), "EUR", fake(answers, calls))
         assertEquals(mapOf("AAPL" to 5000L, "MSFT" to 2500L), result)
         assertEquals(1, calls.count { it.contains("USDEUR%3DX") })
         // Each distinct symbol is requested once: two quotes plus one FX rate.
@@ -86,14 +116,14 @@ class MarketPricesTest {
     @Test
     fun priceRoundingToZeroCentsIsNull() = runBlocking {
         val answers = mapOf("TINY.DE" to chart("EUR", "0.004"), "ZERO.DE" to chart("EUR", "0"))
-        val result = fetchEurCents(listOf("TINY.DE", "ZERO.DE"), fake(answers, mutableListOf()))
+        val result = fetchPriceCents(listOf("TINY.DE", "ZERO.DE"), "EUR", fake(answers, mutableListOf()))
         assertEquals(mapOf<String, Long?>("TINY.DE" to null, "ZERO.DE" to null), result)
     }
 
     @Test
     fun missingPriceIsNull() = runBlocking {
         val noPrice = """{"chart":{"result":[{"meta":{"currency":"EUR"}}],"error":null}}"""
-        val result = fetchEurCents(listOf("NOPRICE.DE"), fake(mapOf("NOPRICE.DE" to noPrice), mutableListOf()))
+        val result = fetchPriceCents(listOf("NOPRICE.DE"), "EUR", fake(mapOf("NOPRICE.DE" to noPrice), mutableListOf()))
         assertNull(result["NOPRICE.DE"])
     }
 

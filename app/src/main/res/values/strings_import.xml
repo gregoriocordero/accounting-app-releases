@@ -44,7 +44,10 @@
     <string name="cashew_count_transfers">Transfers, balance corrections and loans: %1$d</string>
     <string name="cashew_new_categories">New categories: %1$s</string>
     <string name="cashew_bad_dates">Unreadable dates</string>
-    <string name="cashew_other_currency">Not in euro (%1$s)</string>
+    <string name="cashew_other_currency">Unknown currency (%1$s)</string>
+    <string name="cashew_account_currencies">Currencies: %1$s</string>
+    <string name="import_rates_reading">Reading exchange rates…</string>
+    <string name="import_rates_failed">No exchange rates for %1$s. Check the internet connection and try again.</string>
     <string name="cashew_empty">No entries to import in this file.</string>
     <string name="cashew_not_cashew">This is not a Cashew CSV export. Missing columns: %1$s</string>
     <string name="cashew_confirm">Entries of an earlier Cashew import will be replaced. Entries added by hand or from Excel stay.</string>

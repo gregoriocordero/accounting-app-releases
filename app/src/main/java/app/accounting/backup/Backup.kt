@@ -1,16 +1,23 @@
 package app.accounting.backup
 
+import app.accounting.data.AccountCurrencyEntity
 import app.accounting.data.AccountEntity
+import app.accounting.data.CURRENCY_CODE
 import app.accounting.data.CategoryEntity
 import app.accounting.data.CryptoTransferEntity
+import app.accounting.data.CurrencyEntity
 import app.accounting.data.ExpenseEntity
 import app.accounting.data.PriceEntity
+import app.accounting.data.RateEntity
 import app.accounting.data.RuleEntity
 import app.accounting.data.TradeEntity
+import app.accounting.data.moneyProblem
 import app.accounting.importer.Sheet
 import app.accounting.importer.XlsxReader
 import app.accounting.model.AssetClass
+import app.accounting.model.DEFAULT_MAIN_CURRENCY
 import app.accounting.model.PaymentMethod
+import app.accounting.model.RateState
 import app.accounting.model.Source
 import app.accounting.model.Store
 import app.accounting.model.TradeSide
@@ -36,6 +43,9 @@ data class BackupData(
     val prices: List<PriceEntity>,
     val cryptoTransfers: List<CryptoTransferEntity>,
     val accounts: List<AccountEntity>,
+    val currencies: List<CurrencyEntity> = emptyList(),
+    val accountCurrencies: List<AccountCurrencyEntity> = emptyList(),
+    val rates: List<RateEntity> = emptyList(),
 )
 
 /** The file is not a backup this app can restore. The message is for logs and tests. */
@@ -60,12 +70,18 @@ object BackupXlsx {
     private const val PRICES = "prices"
     private const val CRYPTO_TRANSFERS = "crypto_transfers"
     private const val ACCOUNTS = "accounts"
+    private const val ACCOUNT_CURRENCIES = "account_currencies"
+    private const val CURRENCIES = "currencies"
+    private const val RATES = "rates"
 
     /** Database version that added the accounts table and expenses.peerId. */
     private const val ACCOUNTS_DATABASE_VERSION = 6
 
     /** Database version that added categories.budgetCents. */
     private const val BUDGET_DATABASE_VERSION = 7
+
+    /** Database version that added the currency columns and the account_currencies, currencies and rates sheets. */
+    private const val CURRENCY_DATABASE_VERSION = 8
 
     /** Writes the backup to [out]. Does not close [out]. */
     fun write(out: OutputStream, data: BackupData) {
@@ -81,34 +97,50 @@ object BackupXlsx {
             listOf(it.id, it.key, it.customName, it.kind.name, it.budgetCents)
         }
         val expenses = listOf(
-            listOf<Any?>("id", "date", "amountCents", "description", "categoryId", "store", "method", "source", "sourceRef", "kind", "peerId"),
+            listOf<Any?>(
+                "id", "date", "amountCents", "description", "categoryId", "store", "method", "source", "sourceRef", "kind", "peerId",
+                "currency", "nativeCents", "rateState",
+            ),
         ) + data.expenses.map {
             listOf(
                 it.id, it.date.toString(), it.amountCents, it.description, it.categoryId, it.store.name,
                 it.method.name, it.source.name, it.sourceRef, it.kind.name, it.peerId,
+                it.currency, it.nativeCents, it.rateState?.name,
             )
         }
         val rules = listOf(listOf<Any?>("id", "pattern", "categoryId")) + data.rules.map {
             listOf(it.id, it.pattern, it.categoryId)
         }
         val trades = listOf(
-            listOf<Any?>("id", "date", "ticker", "side", "quantity", "amountCents", "note", "source", "movementId", "asset"),
+            listOf<Any?>(
+                "id", "date", "ticker", "side", "quantity", "amountCents", "note", "source", "movementId", "asset",
+                "currency", "nativeCents", "rateState",
+            ),
         ) + data.trades.map {
             listOf(
                 it.id, it.date.toString(), it.ticker, it.side.name, it.quantity, it.amountCents, it.note,
-                it.source.name, it.movementId, it.asset.name,
+                it.source.name, it.movementId, it.asset.name, it.currency, it.nativeCents, it.rateState?.name,
             )
         }
         val prices = listOf(listOf<Any?>("ticker", "priceCents", "updated")) + data.prices.map {
             listOf(it.ticker, it.priceCents, it.updated.toString())
         }
         val cryptoTransfers = listOf(
-            listOf<Any?>("id", "date", "amountCents", "note", "source", "movementId"),
+            listOf<Any?>("id", "date", "amountCents", "note", "source", "movementId", "currency", "nativeCents", "rateState"),
         ) + data.cryptoTransfers.map {
-            listOf(it.id, it.date.toString(), it.amountCents, it.note, it.source.name, it.movementId)
+            listOf(it.id, it.date.toString(), it.amountCents, it.note, it.source.name, it.movementId, it.currency, it.nativeCents, it.rateState?.name)
         }
         val accounts = listOf(listOf<Any?>("store", "name", "closed")) + data.accounts.map {
             listOf(it.store.name, it.name, if (it.closed) 1 else 0)
+        }
+        val accountCurrencies = listOf(listOf<Any?>("store", "currency", "position")) + data.accountCurrencies.map {
+            listOf(it.store.name, it.currency, it.position)
+        }
+        val currencies = listOf(listOf<Any?>("code", "main", "ratesThrough")) + data.currencies.map {
+            listOf(it.code, if (it.main) 1 else 0, it.ratesThrough?.toString())
+        }
+        val rates = listOf(listOf<Any?>("currency", "date", "perUsd")) + data.rates.map {
+            listOf(it.currency, it.date.toString(), it.perUsd)
         }
         XlsxWriter.write(
             out,
@@ -121,6 +153,9 @@ object BackupXlsx {
                 PRICES to prices,
                 CRYPTO_TRANSFERS to cryptoTransfers,
                 ACCOUNTS to accounts,
+                ACCOUNT_CURRENCIES to accountCurrencies,
+                CURRENCIES to currencies,
+                RATES to rates,
             ),
         )
     }
@@ -168,11 +203,14 @@ object BackupXlsx {
         }
         // Before version 6 there is no accounts sheet and no peerId column; they are optional for those files only.
         val fromV6 = databaseVersion >= ACCOUNTS_DATABASE_VERSION
+        // Before version 8 there are no currency columns or sheets: every row is in the main currency.
+        val fromV8 = databaseVersion >= CURRENCY_DATABASE_VERSION
         val expenses = table(
             sheets, EXPENSES, "id", "date", "amountCents", "description", "categoryId", "store", "method", "source",
             "sourceRef",
         )
         val expenseRows = expenses.rows { r ->
+            val money = expenses.money(r, fromV8)
             ExpenseEntity(
                 id = expenses.long(r, "id"),
                 date = expenses.date(r, "date"),
@@ -189,6 +227,9 @@ object BackupXlsx {
                     fromV6 -> throw BackupFormatException("Sheet '$EXPENSES': required column 'peerId' is missing")
                     else -> null
                 },
+                currency = money.currency,
+                nativeCents = money.nativeCents,
+                rateState = money.rateState,
             )
         }
         val rules = table(sheets, RULES, "id", "pattern", "categoryId")
@@ -203,6 +244,7 @@ object BackupXlsx {
             sheets, TRADES, "id", "date", "ticker", "side", "quantity", "amountCents", "note", "source", "movementId",
         )
         val tradeRows = trades.rows { r ->
+            val money = trades.money(r, fromV8)
             TradeEntity(
                 id = trades.long(r, "id"),
                 date = trades.date(r, "date"),
@@ -214,6 +256,9 @@ object BackupXlsx {
                 source = trades.choice(r, "source", Source.values()),
                 movementId = trades.nullableLong(r, "movementId"),
                 asset = trades.choice(r, "asset", AssetClass.values(), AssetClass.STOCK),
+                currency = money.currency,
+                nativeCents = money.nativeCents,
+                rateState = money.rateState,
             )
         }
         val prices = table(sheets, PRICES, "ticker", "priceCents", "updated")
@@ -226,6 +271,7 @@ object BackupXlsx {
         }
         val cryptoTransfers = table(sheets, CRYPTO_TRANSFERS, "id", "date", "amountCents", "note", "source", "movementId")
         val cryptoRows = cryptoTransfers.rows { r ->
+            val money = cryptoTransfers.money(r, fromV8)
             CryptoTransferEntity(
                 id = cryptoTransfers.long(r, "id"),
                 date = cryptoTransfers.date(r, "date"),
@@ -233,10 +279,40 @@ object BackupXlsx {
                 note = cryptoTransfers.text(r, "note"),
                 source = cryptoTransfers.choice(r, "source", Source.values()),
                 movementId = cryptoTransfers.nullableLong(r, "movementId"),
+                currency = money.currency,
+                nativeCents = money.nativeCents,
+                rateState = money.rateState,
             )
         }
 
         val accountRows = accountsOf(sheets, fromV6, expenseRows.map { it.second.store })
+        val currencyRows = optionalTable(sheets, CURRENCIES, fromV8, "code", "main", "ratesThrough")?.let { currencies ->
+            currencies.rows { r ->
+                CurrencyEntity(
+                    code = currencies.code(r, "code"),
+                    main = currencies.flag(r, "main"),
+                    ratesThrough = currencies.nullableDate(r, "ratesThrough"),
+                )
+            }
+        }.orEmpty()
+        val accountCurrencyRows = optionalTable(sheets, ACCOUNT_CURRENCIES, fromV8, "store", "currency", "position")?.let { rows ->
+            rows.rows { r ->
+                AccountCurrencyEntity(
+                    store = Store(rows.text(r, "store")),
+                    currency = rows.code(r, "currency"),
+                    position = rows.long(r, "position").toInt(),
+                )
+            }
+        }.orEmpty()
+        val rateRows = optionalTable(sheets, RATES, fromV8, "currency", "date", "perUsd")?.let { rows ->
+            rows.rows { r ->
+                RateEntity(
+                    currency = rows.code(r, "currency"),
+                    date = rows.date(r, "date"),
+                    perUsd = rows.positive(r, "perUsd"),
+                )
+            }
+        }.orEmpty()
 
         // Integrity: ids unique, references point to rows of the file.
         val categoryIds = unique(categories.name, categoryRows, "id") { it.id }
@@ -245,6 +321,14 @@ object BackupXlsx {
         unique(trades.name, tradeRows, "id") { it.id }
         unique(cryptoTransfers.name, cryptoRows, "id") { it.id }
         unique(prices.name, priceRows, "ticker") { it.ticker }
+        unique(CURRENCIES, currencyRows, "code") { it.code }
+        if (currencyRows.count { it.second.main } > 1) throw BackupFormatException("Sheet '$CURRENCIES': more than one main currency")
+        unique(ACCOUNT_CURRENCIES, accountCurrencyRows, "store, currency") { it.store to it.currency }
+        unique(RATES, rateRows, "currency, date") { it.currency to it.date }
+        val main = currencyRows.firstOrNull { it.second.main }?.second?.code ?: DEFAULT_MAIN_CURRENCY
+        expenseRows.forEach { (r, e) -> moneyCheck(EXPENSES, r, main, e.currency, e.nativeCents, e.rateState, e.amountCents) }
+        tradeRows.forEach { (r, t) -> moneyCheck(TRADES, r, main, t.currency, t.nativeCents, t.rateState, t.amountCents) }
+        cryptoRows.forEach { (r, c) -> moneyCheck(CRYPTO_TRANSFERS, r, main, c.currency, c.nativeCents, c.rateState, c.amountCents) }
         expenseRows.forEach { (r, e) -> reference(expenses, r, "categoryId", e.categoryId, categoryIds, "category") }
         ruleRows.forEach { (r, rule) -> reference(rules, r, "categoryId", rule.categoryId, categoryIds, "category") }
         tradeRows.forEach { (r, t) -> reference(trades, r, "movementId", t.movementId, expenseIds, "expense") }
@@ -275,8 +359,20 @@ object BackupXlsx {
             prices = priceRows.map { it.second },
             cryptoTransfers = cryptoRows.map { it.second },
             accounts = accountRows,
+            currencies = currencyRows.map { it.second },
+            accountCurrencies = accountCurrencyRows.map { it.second },
+            rates = rateRows.map { it.second },
         )
     }
+
+    /** Refuses money fields that break the invariant of [moneyProblem], naming the row. */
+    private fun moneyCheck(sheet: String, row: Int, main: String, currency: String?, nativeCents: Long?, rateState: RateState?, amountCents: Long) {
+        moneyProblem(main, currency, nativeCents, rateState, amountCents)?.let { throw BackupFormatException("Sheet '$sheet' row $row: $it") }
+    }
+
+    /** A sheet required from database version 8 on; in older files a missing sheet means no rows. */
+    private fun optionalTable(sheets: Map<String, Sheet>, name: String, required: Boolean, vararg columns: String): Table? =
+        if (required) table(sheets, name, *columns) else sheets[name]?.let { Table(name, it, columns.toList()) }
 
     /**
      * The accounts of the file. A file before version 6 without the sheet has the postal account only if an expense
@@ -335,6 +431,9 @@ object BackupXlsx {
         }
     }
 
+    /** The currency columns of one row; a null currency is the main currency. */
+    private class MoneyFields(val currency: String?, val nativeCents: Long?, val rateState: RateState?)
+
     private fun table(sheets: Map<String, Sheet>, name: String, vararg columns: String): Table {
         val sheet = sheets[name] ?: throw BackupFormatException("Sheet '$name' is missing")
         return Table(name, sheet, columns.toList())
@@ -386,6 +485,47 @@ object BackupXlsx {
         fun text(row: Int, column: String): String = textOf(location(row, column), raw(row, column)) ?: ""
 
         fun nullableText(row: Int, column: String): String? = textOf(location(row, column), raw(row, column))
+
+        fun nullableDate(row: Int, column: String): LocalDate? = if (raw(row, column) == null) null else date(row, column)
+
+        /** Optional enum cell: an empty cell is null. */
+        fun <E : Enum<E>> nullableChoice(row: Int, column: String, values: Array<E>): E? {
+            val text = nullableText(row, column)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return values.firstOrNull { it.name == text } ?: throw BackupFormatException("${location(row, column)}: unknown value '$text'")
+        }
+
+        /** Currency code: three uppercase letters. */
+        fun code(row: Int, column: String): String {
+            val text = text(row, column)
+            if (!CURRENCY_CODE.matches(text)) throw BackupFormatException("${location(row, column)}: not a currency code '$text'")
+            return text
+        }
+
+        /** 0 or 1. */
+        fun flag(row: Int, column: String): Boolean = when (val value = long(row, column)) {
+            0L -> false
+            1L -> true
+            else -> throw BackupFormatException("${location(row, column)}: not 0 or 1 ($value)")
+        }
+
+        fun positive(row: Int, column: String): Double {
+            val value = double(row, column)
+            if (value <= 0.0) throw BackupFormatException("${location(row, column)}: not a positive rate ($value)")
+            return value
+        }
+
+        /** The currency columns of a row (see [MoneyFields]). */
+        fun money(row: Int, fromV8: Boolean): MoneyFields {
+            if (!has("currency")) {
+                if (fromV8) throw BackupFormatException("Sheet '$name': required column 'currency' is missing")
+                return MoneyFields(null, null, null)
+            }
+            return MoneyFields(
+                currency = nullableText(row, "currency"),
+                nativeCents = nullableLong(row, "nativeCents"),
+                rateState = nullableChoice(row, "rateState", RateState.values()),
+            )
+        }
 
         fun date(row: Int, column: String): LocalDate {
             val where = location(row, column)

@@ -5,7 +5,7 @@
     <string name="edit_back">Indietro</string>
     <string name="edit_cashew_note">Importata da Cashew. La prossima importazione da Cashew la sostituirà.</string>
     <string name="edit_import_note">Spesa importata. La prossima importazione la sostituirà.</string>
-    <string name="edit_amount_label">Importo (€)</string>
+    <string name="edit_amount_label">Importo (%1$s)</string>
     <string name="edit_amount_invalid">Inserisci un importo, ad esempio 12,50</string>
     <string name="edit_description">Descrizione</string>
     <string name="edit_category">Categoria</string>
@@ -29,7 +29,7 @@
     <string name="edit_title_add_income">Aggiungi entrata</string>
     <string name="edit_title_edit_income">Modifica entrata</string>
     <string name="edit_title_edit_move">Modifica movimento</string>
-    <string name="edit_refund_label">Rimborso (€)</string>
+    <string name="edit_refund_label">Rimborso (%1$s)</string>
     <string name="edit_type_expense">Spesa</string>
     <string name="edit_type_refund">Rimborso</string>
     <string name="edit_account">Conto</string>
@@ -74,4 +74,16 @@
     <string name="transfer_row_to">Trasferimento a %1$s</string>
     <string name="transfer_row_from">Trasferimento da %1$s</string>
     <string name="transfer_delete_message">Il trasferimento viene tolto da entrambi i conti.</string>
+    <string name="edit_currency">Valuta</string>
+    <string name="edit_amount_no_decimals">Questa valuta non ha decimali: inserisci un importo intero</string>
+    <string name="edit_in_main">In %1$s</string>
+    <string name="edit_rate_line">1 %1$s = %2$s · %3$s</string>
+    <string name="edit_rate_provisional">Tasso non ancora definitivo</string>
+    <string name="edit_rate_typed">Inserito da te</string>
+    <string name="edit_rate_none">Nessun tasso: inserisci il valore in %1$s</string>
+    <string name="edit_rate_checking">Controllo del tasso di cambio…</string>
+    <string name="edit_rate_use">Usa il tasso</string>
+    <string name="edit_typed_title">Valore in %1$s</string>
+    <string name="transfer_amount_sent">Importo inviato (%1$s)</string>
+    <string name="transfer_amount_received">Importo ricevuto (%1$s)</string>
 </resources>

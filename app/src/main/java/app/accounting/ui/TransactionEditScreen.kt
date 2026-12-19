@@ -47,10 +47,13 @@ import app.accounting.R
 import app.accounting.data.AccountingRepository
 import app.accounting.data.CategoryEntity
 import app.accounting.data.ExpenseEntity
+import app.accounting.data.RateFetch
+import app.accounting.data.RateQuote
 import app.accounting.model.CategoryKind
 import app.accounting.model.OTHER_CATEGORY_KEY
 import app.accounting.model.OTHER_INCOME_CATEGORY_KEY
 import app.accounting.model.PaymentMethod
+import app.accounting.model.RateState
 import app.accounting.model.Source
 import app.accounting.model.Store
 import app.accounting.model.TxKind
@@ -90,11 +93,17 @@ fun TransactionEditScreen(
     copyOf: Long? = null,
     /** Duplicate button of a stored EXPENSE or INCOME row: the id and kind of the row to copy. */
     onDuplicate: ((Long, TxKind) -> Unit)? = null,
+    /** Makes sure the rate of a currency on a date is stored (see AccountingRepository.ensureRates); the default uses no network. */
+    ensureRates: suspend (currency: String, date: LocalDate) -> Boolean = { currency, date ->
+        repository.ensureRates(currency, date, fetch = NO_NETWORK)
+    },
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val t = appColors()
     val accounts = rememberAccounts(repository)
+    val mainCode by remember { repository.observeMainCurrency() }.collectAsState(initial = mainCurrencyCode)
+    val accountCurrencies by remember { repository.observeAccountCurrencies() }.collectAsState(initial = emptyMap())
 
     // The loaded row; null until loaded (edit mode) so that Save cannot insert over an unloaded row.
     var original by remember(id) { mutableStateOf<ExpenseEntity?>(null) }
@@ -111,20 +120,31 @@ fun TransactionEditScreen(
     var description by rememberSaveable { mutableStateOf("") }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var store by rememberSaveable { mutableStateOf(Store.BANK) }
+    // The currency of the amount; null is the main currency.
+    var currency by rememberSaveable { mutableStateOf<String?>(null) }
     var method by rememberSaveable { mutableStateOf(PaymentMethod.DIRECT) }
     var dateEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     var showCategories by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var showTyped by rememberSaveable { mutableStateOf(false) }
+    // A main-currency value typed by the user for a foreign amount; it counts only for the amount, currency and date it was typed for.
+    var typed by rememberSaveable(id, stateSaver = TypedMainSaver) { mutableStateOf<TypedMain?>(null) }
+    // A new entry starts once, on the first currency of its account (see the effect below).
+    var startedCurrency by rememberSaveable { mutableStateOf(false) }
 
     // The form fields of a row; the edit branch and a copy (Duplicate) share it. The date is not part of it.
-    fun fillFrom(e: ExpenseEntity) {
-        amountText = centsToInputText(if (e.kind == TxKind.EXPENSE) abs(e.amountCents) else e.amountCents)
-        refund = e.kind == TxKind.EXPENSE && e.amountCents < 0
+    // The amount field shows the amount in the row's own currency; whole units for a currency without decimals.
+    fun fillFrom(e: ExpenseEntity, wholeUnits: Boolean) {
+        val native = e.nativeCents ?: e.amountCents
+        val shown = if (e.kind == TxKind.EXPENSE) abs(native) else native
+        amountText = if (wholeUnits) (shown / 100).toString() else centsToInputText(shown)
+        refund = e.kind == TxKind.EXPENSE && native < 0
         description = e.description
         categoryId = e.categoryId
         store = e.store
         method = e.method
+        currency = e.currency
     }
 
     LaunchedEffect(id, copyOf) {
@@ -137,16 +157,33 @@ fun TransactionEditScreen(
         }
         if (id != null) original = e
         if (!prefilled) {
-            // A new entry offers open accounts only: a copy of a closed account starts on Bank.
+            // A new entry offers open accounts only: a copy of a closed account starts on Bank, in Bank's first currency.
             // Decided before any field is set, so no suspension point sits between the fills.
-            val start = if (id == null && repository.observeAccounts().first().any { it.store == e.store && it.closed }) {
-                e.copy(store = Store.BANK)
-            } else {
-                e
+            val mainNow = repository.observeMainCurrency().first()
+            val moved = id == null && repository.observeAccounts().first().any { it.store == e.store && it.closed }
+            // Bank keeps the row's currency when it lists it, else its first one.
+            val bankCodes = if (moved) repository.observeAccountCurrencies().first()[Store.BANK] ?: listOf(mainNow) else emptyList()
+            val kept = if (moved) currencyOfAccount(bankCodes, e.currency ?: mainNow).takeIf { it != mainNow } else e.currency
+            val changedCcy = kept != e.currency
+            // A new currency has no native amount of the row: the main value stays for the main currency, the field is empty otherwise.
+            val start = if (changedCcy) e.copy(store = Store.BANK, currency = kept, nativeCents = null, rateState = null) else e.copy(store = if (moved) Store.BANK else e.store)
+            fillFrom(start, isWholeCurrency(start.currency ?: mainNow))
+            if (changedCcy && kept != null) amountText = ""
+            if (id != null) {
+                dateEpochDay = e.date.toEpochDay()
+                if (e.rateState == RateState.MANUAL) {
+                    typed = TypedMain(abs(e.amountCents), e.nativeCents ?: e.amountCents, e.currency.orEmpty(), e.date)
+                }
             }
-            fillFrom(start)
-            if (id != null) dateEpochDay = e.date.toEpochDay()
             prefilled = true
+        }
+    }
+
+    // A new entry takes the first currency of its account, not the main one (Bank may list only a foreign currency).
+    LaunchedEffect(accountCurrencies) {
+        if (id == null && copyOf == null && !startedCurrency && accountCurrencies.isNotEmpty()) {
+            currency = currencyOfAccount(accountCurrencies[store] ?: listOf(mainCode), null).takeIf { it != mainCode }
+            startedCurrency = true
         }
     }
 
@@ -157,13 +194,41 @@ fun TransactionEditScreen(
     }
     val date = LocalDate.ofEpochDay(dateEpochDay)
     val amountCents = amountCentsFor(editKind, amountText, refund)
-    val amountError = amountText.isNotBlank() && amountCents == null
-    val ready = (id == null || original != null) && amountCents != null &&
+    val chosen = currency ?: mainCode
+    val foreign = chosen != mainCode
+    val decimalsError = isWholeCurrency(chosen) && hasDecimalPart(amountText)
+    val amountError = amountText.isNotBlank() && amountCents == null && !decimalsError
+    val currenciesOf = { s: Store -> accountCurrencies[s] ?: listOf(mainCode) }
+    // The chips of the account; a stored row keeps its own currency even when the account no longer lists it.
+    val codes = currenciesOf(store).let { if (chosen in it) it else it + chosen }
+
+    // The rate of a foreign amount on its date: made sure first (it may fetch), then read.
+    var quote by remember { mutableStateOf<RateQuote?>(null) }
+    var checking by remember { mutableStateOf(true) }
+    LaunchedEffect(chosen, dateEpochDay) {
+        quote = null
+        checking = foreign
+        if (foreign) {
+            val day = LocalDate.ofEpochDay(dateEpochDay)
+            quote = if (ensureRates(chosen, day)) repository.quote(chosen, day) else null
+            checking = false
+        }
+    }
+    val typedNow = typed.forAmount(amountCents, chosen, date)
+    // The main value shown under the amount: the typed one, else the rate's, with the sign of the amount.
+    val mainShown = if (!foreign) {
+        null
+    } else {
+        typedNow?.let { if ((amountCents ?: 0L) < 0) -it else it } ?: amountCents?.let { quote?.mainCents(it) }
+    }
+    val mainOk = !foreign || typedNow != null || (quote != null && !checking)
+    val ready = (id == null || original != null) && amountCents != null && !decimalsError && mainOk &&
         (catKind == null || selectedCategory != null)
 
     fun save() {
         val built = buildExpense(
             original, editKind, amountText, refund, description, selectedCategory?.id, store, method, date,
+            foreign = chosen.takeIf { foreign }, typedMainCents = typedNow,
         ) ?: return
         val row = if (practice && original == null) built.copy(source = Source.TUTORIAL) else built
         scope.launch {
@@ -231,6 +296,7 @@ fun TransactionEditScreen(
             Text(
                 stringResource(
                     if (refund) R.string.edit_refund_label else R.string.edit_amount_label,
+                    currencySymbol(chosen),
                 ),
                 style = MaterialTheme.typography.labelMedium,
                 color = t.textSecondary,
@@ -255,12 +321,24 @@ fun TransactionEditScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (amountError) {
+            if (amountError || decimalsError) {
                 Text(
-                    stringResource(R.string.edit_amount_invalid),
+                    stringResource(if (decimalsError) R.string.edit_amount_no_decimals else R.string.edit_amount_invalid),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.screenPadding().padding(top = 4.dp),
+                )
+            }
+            if (foreign) {
+                MainValueRow(
+                    currency = chosen,
+                    mainCode = mainCode,
+                    value = mainShown,
+                    quote = quote,
+                    typed = typedNow != null,
+                    checking = checking,
+                    // Nothing to type for an empty or zero amount.
+                    onTap = if (amountCents != null && amountCents != 0L) ({ showTyped = true }) else null,
                 )
             }
             Column(Modifier.screenPadding().fillMaxWidth().padding(top = 24.dp)) {
@@ -285,8 +363,25 @@ fun TransactionEditScreen(
                 Segmented(
                     options = offered.map { storeLabel(it.store, accounts, short = true) },
                     selected = offered.indexOfFirst { it.store == store },
-                    onSelect = { store = offered[it].store },
+                    onSelect = {
+                        val picked = offered[it].store
+                        val list = currenciesOf(picked)
+                        store = picked
+                        // The chosen currency stays when the new account has it, else the account's first one.
+                        currency = currencyOfAccount(list, chosen).takeIf { c -> c != mainCode }
+                    },
                 )
+            }
+
+            if (codes.size > 1) {
+                SectionHeader(stringResource(R.string.edit_currency))
+                Box(Modifier.screenPadding().fillMaxWidth()) {
+                    Segmented(
+                        options = codes,
+                        selected = codes.indexOf(chosen),
+                        onSelect = { currency = codes[it].takeIf { c -> c != mainCode } },
+                    )
+                }
             }
 
             if (editKind == TxKind.EXPENSE && store == Store.BANK) {
@@ -370,6 +465,16 @@ fun TransactionEditScreen(
             initial = date,
             onPicked = { dateEpochDay = it.toEpochDay() },
             onDismiss = { showDatePicker = false },
+        )
+    }
+
+    if (showTyped && foreign) {
+        TypedMainDialog(
+            mainCode = mainCode,
+            initial = mainShown?.let { centsToInputText(abs(it)) }.orEmpty(),
+            onSave = { cents -> amountCents?.let { typed = TypedMain(cents, it, chosen, date) }; showTyped = false },
+            onUseRate = if (typedNow != null) { { typed = null; showTyped = false } } else null,
+            onDismiss = { showTyped = false },
         )
     }
 

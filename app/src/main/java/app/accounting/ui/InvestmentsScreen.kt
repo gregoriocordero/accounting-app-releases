@@ -57,15 +57,17 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.accounting.R
 import app.accounting.data.AccountingRepository
+import app.accounting.data.ExchangeCash
 import app.accounting.data.isGift
 import app.accounting.market.MarketSymbols
 import app.accounting.market.SymbolMatch
 import app.accounting.market.searchSymbols
 import app.accounting.market.defaultSymbol
-import app.accounting.market.fetchEurCents
+import app.accounting.market.fetchPriceCents
 import app.accounting.market.normalizeMarketSymbol
 import app.accounting.market.quotePageUrl
 import app.accounting.model.AssetClass
+import app.accounting.model.CryptoCash
 import app.accounting.model.Holding
 import app.accounting.model.OtherInvestmentKind
 import app.accounting.model.TradeSide
@@ -96,6 +98,7 @@ import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Currency
 import java.util.Locale
 
 /** Which value the hero figure shows. */
@@ -162,7 +165,36 @@ fun quantityString(resources: Resources, id: Int, quantity: Double, vararg args:
 fun formatPercent(percent: Double, locale: Locale = Locale.getDefault()): String =
     String.format(locale, "%+.1f%%", percent).replace('-', '−')
 
-fun formatSignedCents(cents: Long): String = (if (cents > 0) "+" else "") + formatCents(cents)
+fun formatSignedCents(cents: Long, currency: String = mainCurrencyCode): String =
+    (if (cents > 0) "+" else "") + formatCents(cents, currency = currency)
+
+/** [text] with the main-currency value of a row in another currency ([currency] not null) in front of it. */
+@Composable
+internal fun withMainValue(currency: String?, mainCents: Long, text: String): String =
+    listOfNotNull(
+        currency?.let { stringResource(R.string.cur_approx, formatCents(mainCents)) },
+        text.takeIf { it.isNotEmpty() },
+    ).joinToString(" · ")
+
+/**
+ * The line under the cash row: the amount of each currency when one that is not the main one is in use, else the
+ * deposits and withdrawals when there is crypto data; a currency without a rate is named under it.
+ */
+@Composable
+internal fun exchangeCashLine(cash: ExchangeCash, hasCrypto: Boolean, main: String): String? {
+    val lines = mutableListOf<String>()
+    val foreign = cash.byCurrency.keys.any { it != main }
+    if (cash.byCurrency.size > 1 || foreign) {
+        val order = cash.byCurrency.keys.sortedWith(compareBy({ it != main }, { it }))
+        lines += order.joinToString(" · ") { formatCents(cash.byCurrency.getValue(it).cashCents, currency = it) }
+    } else if (hasCrypto) {
+        for ((code, c) in cash.byCurrency.ifEmpty { mapOf(main to CryptoCash(0, 0, 0, 0)) }) {
+            lines += stringResource(R.string.inv_crypto_cash_detail, formatCents(c.depositedCents, currency = code), formatCents(c.withdrawnCents, currency = code))
+        }
+    }
+    lines += cash.missing.sorted().map { stringResource(R.string.cur_no_rate, it) }
+    return lines.joinToString("\n").ifEmpty { null }
+}
 
 @Composable
 fun tradeSideLabel(side: TradeSide, gift: Boolean = false): String = stringResource(
@@ -198,7 +230,7 @@ fun InvestmentsScreen(
     // True once per entry to the tab (AppShell decides): the tab then fetches, and calls onEntryFetch.
     fetchOnEntry: Boolean = false,
     onEntryFetch: () -> Unit = {},
-    fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
+    fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchPriceCents(it, mainCurrencyCode) },
     // Yahoo symbol search for the tickers without a price (query, crypto) to matches; null when it fails.
     search: suspend (String, Boolean) -> List<SymbolMatch>? = { query, crypto -> searchSymbols(query, crypto) },
     // Kept by AppShell, so the line survives opening a stock page and Back.
@@ -213,12 +245,12 @@ fun InvestmentsScreen(
     val cryptoHoldingsOrNull by remember(repository) { repository.observeHoldings(AssetClass.CRYPTO) }.collectAsState(initial = null)
     val cryptoTrades by remember(repository) { repository.observeTrades(AssetClass.CRYPTO) }.collectAsState(initial = emptyList())
     val cryptoTransfers by remember(repository) { repository.observeCryptoTransfers() }.collectAsState(initial = emptyList())
-    val cashOrNull by remember(repository) { repository.observeCryptoCash() }.collectAsState(initial = null)
+    val exchangeOrNull by remember(repository) { repository.observeExchangeCash() }.collectAsState(initial = null)
     val holdings = holdingsOrNull.orEmpty()
     val trades = tradesOrNull.orEmpty()
     val cryptoHoldings = cryptoHoldingsOrNull.orEmpty()
     val stocksLoaded = holdingsOrNull != null && tradesOrNull != null
-    val cryptoLoaded = cryptoHoldingsOrNull != null && cashOrNull != null
+    val cryptoLoaded = cryptoHoldingsOrNull != null && exchangeOrNull != null
 
     val hasCrypto = cryptoTrades.isNotEmpty() || cryptoTransfers.isNotEmpty()
     // The bank rows that went to the exchange are the same money as the crypto deposits: hidden while crypto data exists.
@@ -228,7 +260,7 @@ fun InvestmentsScreen(
     val closedCoins = cryptoHoldings.filter { it.quantity <= 0.0 }
     // Crypto hero: the coins at the Stocks hero figure, plus the cash on the exchange.
     val cryptoSummary = portfolioSummary(cryptoHoldings)
-    val cryptoHero = cryptoSummary.heroCents + (cashOrNull?.cashCents ?: 0L)
+    val cryptoHero = cryptoSummary.heroCents + (exchangeOrNull?.totalCents ?: 0L)
     val cryptoUnpriced = openCoins.any { it.marketValueCents == null }
     val summary = portfolioSummary(holdings)
     val open = holdings.filter { it.quantity > 0.0 }
@@ -428,8 +460,8 @@ fun InvestmentsScreen(
                                     t.quantity,
                                     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(t.date),
                                     formatQuantity(t.quantity),
-                                ),
-                                value = formatCents(t.amountCents),
+                                ).let { withMainValue(t.currency, t.amountCents, it) },
+                                value = formatCents(t.nativeCents ?: t.amountCents, currency = t.currency ?: mainCurrencyCode),
                                 onClick = { onOpenTrade(t.id) },
                             )
                         }
@@ -454,10 +486,8 @@ fun InvestmentsScreen(
                     }
                     ValueRow(
                         label = stringResource(R.string.inv_crypto_cash),
-                        supporting = cashOrNull?.takeIf { hasCrypto }?.let {
-                            stringResource(R.string.inv_crypto_cash_detail, formatCents(it.depositedCents), formatCents(it.withdrawnCents))
-                        },
-                        value = cashOrNull?.let { formatCents(it.cashCents) }.orEmpty(),
+                        supporting = exchangeOrNull?.let { exchangeCashLine(it, hasCrypto, mainCurrencyCode) },
+                        value = exchangeOrNull?.let { formatCents(it.totalCents) }.orEmpty(),
                         onClick = onOpenCryptoCash,
                     )
                     if (closedCoins.isNotEmpty()) {
@@ -475,12 +505,16 @@ fun InvestmentsScreen(
                     if (cryptoTrades.isNotEmpty()) {
                         SectionHeader(stringResource(R.string.inv_trades))
                         cryptoTrades.forEach { t ->
-                            val perCoin = perSharePriceCents(t.amountCents, t.quantity)?.let { formatCents(it) } ?: ""
+                            val perCoin = perSharePriceCents(t.nativeCents ?: t.amountCents, t.quantity)?.let { formatCents(it, currency = t.currency ?: mainCurrencyCode) } ?: ""
                             ValueRow(
                                 label = stringResource(R.string.inv_trade_label, tradeSideLabel(t.side), t.ticker),
-                                supporting = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(t.date) +
-                                    " · " + quantityString(LocalContext.current.resources, R.plurals.inv_crypto_trade_detail, t.quantity, formatQuantity(t.quantity), perCoin),
-                                value = formatCents(t.amountCents),
+                                supporting = withMainValue(
+                                    t.currency,
+                                    t.amountCents,
+                                    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(t.date) +
+                                        " · " + quantityString(LocalContext.current.resources, R.plurals.inv_crypto_trade_detail, t.quantity, formatQuantity(t.quantity), perCoin),
+                                ),
+                                value = formatCents(t.nativeCents ?: t.amountCents, currency = t.currency ?: mainCurrencyCode),
                                 onClick = { onOpenTrade(t.id) },
                             )
                         }
@@ -522,7 +556,7 @@ fun StockTradesScreen(
     onAddTrade: (() -> Unit)? = null,
     marketPricesOn: Boolean = false,
     search: suspend (String, Boolean) -> List<SymbolMatch>? = { query, crypto -> searchSymbols(query, crypto) },
-    fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
+    fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchPriceCents(it, mainCurrencyCode) },
     priceStatus: MutableState<PriceStatus?> = remember { mutableStateOf(null) },
 ) {
     val t = appColors()
@@ -536,7 +570,7 @@ fun StockTradesScreen(
     val loaded = holdingsOrNull != null && tradesOrNull != null
     val holdings = holdingsOrNull.orEmpty()
     val trades = tradesOrNull.orEmpty()
-    val priceLabel = stringResource(if (crypto) R.string.inv_crypto_price_label else R.string.inv_price_label)
+    val priceLabel = stringResource(if (crypto) R.string.inv_crypto_price_label else R.string.inv_price_label, currencySymbol(mainCurrencyCode))
     val key = normalizeTicker(ticker)
     val holding = holdings.firstOrNull { normalizeTicker(it.ticker) == key }
     // observeTrades is newest first, and groupBy keeps that order.
@@ -632,7 +666,7 @@ fun StockTradesScreen(
             groups.forEach { (day, dayRows) ->
                 item(key = "day-$day") { SectionHeader(day.format(dayFormat)) }
                 items(dayRows, key = { it.id }) { t2 ->
-                    val perUnit = perSharePriceCents(t2.amountCents, t2.quantity)?.let { formatCents(it) } ?: ""
+                    val perUnit = perSharePriceCents(t2.nativeCents ?: t2.amountCents, t2.quantity)?.let { formatCents(it, currency = t2.currency ?: mainCurrencyCode) } ?: ""
                     ValueRow(
                         label = tradeSideLabel(t2.side, gift = t2.isGift),
                         supporting = quantityString(
@@ -641,8 +675,8 @@ fun StockTradesScreen(
                             t2.quantity,
                             formatQuantity(t2.quantity),
                             perUnit,
-                        ),
-                        value = formatCents(t2.amountCents),
+                        ).let { withMainValue(t2.currency, t2.amountCents, it) },
+                        value = formatCents(t2.nativeCents ?: t2.amountCents, currency = t2.currency ?: mainCurrencyCode),
                         onClick = { onOpenTrade(t2.id) },
                     )
                 }
@@ -1042,11 +1076,13 @@ fun SymbolSearchDialog(
 }
 
 @Composable
-private fun PriceDialog(holding: Holding, label: String, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+internal fun PriceDialog(holding: Holding, label: String, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+    // A main currency without decimals (yen) takes whole units only; every other keeps the default precision.
+    val wholeUnits = Currency.getInstance(mainCurrencyCode).defaultFractionDigits == 0
     var text by remember(holding.ticker) {
-        mutableStateOf(holding.priceCents?.let { centsToInputText(it) } ?: "")
+        mutableStateOf(holding.priceCents?.let { if (wholeUnits) (it / 100).toString() else centsToInputText(it) } ?: "")
     }
-    val cents = parseDecimalInput(text)?.let(::decimalToCents)
+    val cents = parseDecimalInput(text, if (wholeUnits) 0 else 8)?.let(::decimalToCents)
     val invalid = text.isNotBlank() && cents == null
     AlertDialog(
         modifier = Modifier.tapHaptics(),
@@ -1058,7 +1094,7 @@ private fun PriceDialog(holding: Holding, label: String, onDismiss: () -> Unit, 
                 onValueChange = { text = it },
                 label = label,
                 error = if (invalid) stringResource(R.string.inv_error_price) else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = if (wholeUnits) KeyboardType.Number else KeyboardType.Decimal),
             )
         },
         confirmButton = {

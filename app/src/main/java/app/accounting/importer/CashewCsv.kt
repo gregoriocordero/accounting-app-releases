@@ -1,5 +1,6 @@
 package app.accounting.importer
 
+import app.accounting.market.CURRENCY_CODES
 import app.accounting.model.TxKind
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -7,8 +8,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * One row of a Cashew export. [amountCents] follows the ledger convention: EXPENSE > 0 is spending, < 0 a refund;
- * INCOME > 0; TRANSFER signed, > 0 money in. [category] is null for TRANSFER. [row] is the record number (header = 1).
+ * One row of a Cashew export. [amountCents] is in [currency] (its own currency, a code of CURRENCY_CODES) and follows the
+ * ledger convention: EXPENSE > 0 is spending, < 0 a refund; INCOME > 0; TRANSFER signed, > 0 money in. [category] is null
+ * for TRANSFER. [row] is the record number (header = 1).
  */
 data class CashewRow(
     val date: LocalDate,
@@ -18,9 +20,13 @@ data class CashewRow(
     val account: String,
     val category: String?,
     val row: Int,
+    val currency: String,
 )
 
-/** [accounts]: the account names of [rows], trimmed, distinct ignoring case, in file order. */
+/**
+ * [accounts]: the account names of [rows], trimmed, distinct ignoring case, in file order. [otherCurrencies] counts the
+ * rows whose currency code is not in CURRENCY_CODES (upper case), which are skipped.
+ */
 data class CashewFile(
     val rows: List<CashewRow>,
     val accounts: List<String>,
@@ -64,9 +70,9 @@ object CashewCsv {
                 skipped[SkipReason.ZERO_AMOUNT] = (skipped[SkipReason.ZERO_AMOUNT] ?: 0) + 1
                 return@forEach
             }
-            val currency = cell("currency").trim()
-            if (!currency.equals("EUR", ignoreCase = true)) {
-                otherCurrencies[currency.uppercase()] = (otherCurrencies[currency.uppercase()] ?: 0) + 1
+            val currency = cell("currency").trim().uppercase()
+            if (currency !in CURRENCY_CODES) {
+                otherCurrencies[currency] = (otherCurrencies[currency] ?: 0) + 1
                 return@forEach
             }
             val dateText = cell("date").trim()
@@ -82,6 +88,7 @@ object CashewCsv {
                 row = index + 1,
                 date = date,
                 cents = cents,
+                currency = currency,
                 account = cell("account").trim(),
                 category = cell("category name").trim(),
                 icon = cell("icon").trim(),
@@ -109,11 +116,11 @@ object CashewCsv {
 
         val rows = entries.map { e ->
             when {
-                isTransfer(e) -> CashewRow(e.date, e.cents, TxKind.TRANSFER, e.description, e.account, null, e.row)
-                e.cents < 0 -> CashewRow(e.date, -e.cents, TxKind.EXPENSE, e.description, e.account, e.category, e.row)
+                isTransfer(e) -> CashewRow(e.date, e.cents, TxKind.TRANSFER, e.description, e.account, null, e.row, e.currency)
+                e.cents < 0 -> CashewRow(e.date, -e.cents, TxKind.EXPENSE, e.description, e.account, e.category, e.row, e.currency)
                 (negatives[e.category.lowercase()] ?: 0) > (positives[e.category.lowercase()] ?: 0) ->
-                    CashewRow(e.date, -e.cents, TxKind.EXPENSE, e.description, e.account, e.category, e.row)
-                else -> CashewRow(e.date, e.cents, TxKind.INCOME, e.description, e.account, e.category, e.row)
+                    CashewRow(e.date, -e.cents, TxKind.EXPENSE, e.description, e.account, e.category, e.row, e.currency)
+                else -> CashewRow(e.date, e.cents, TxKind.INCOME, e.description, e.account, e.category, e.row, e.currency)
             }
         }
         return CashewFile(
@@ -129,6 +136,7 @@ object CashewCsv {
         val row: Int,
         val date: LocalDate,
         val cents: Long,
+        val currency: String,
         val account: String,
         val category: String,
         val icon: String,

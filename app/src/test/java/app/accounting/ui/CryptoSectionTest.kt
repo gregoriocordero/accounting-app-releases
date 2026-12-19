@@ -8,7 +8,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -26,6 +26,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.accounting.R
+import app.accounting.data.ForeignAmount
 import app.accounting.data.AccountingRepository
 import app.accounting.data.AppDatabase
 import app.accounting.data.ExpenseEntity
@@ -37,6 +38,7 @@ import app.accounting.model.TradeSide
 import app.accounting.model.TxKind
 import app.accounting.update.UpdateChecker
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,7 +67,7 @@ class CryptoSectionTest {
     }
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createAndroidComposeRule<ComponentActivity>().waitsForDatabase()
 
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
@@ -237,6 +239,35 @@ class CryptoSectionTest {
     }
 
     @Test
+    fun aDollarCoinTradeShowsItsPricePerCoinInDollars() {
+        // 0.5 coins for 100 dollars, typed as 90 euro: 200 dollars per coin, not the euro value.
+        runBlocking {
+            repo.addCryptoTrade(LocalDate.of(2026, 1, 10), "Alphacoin", TradeSide.BUY, 0.5, 9_000, "", foreign = ForeignAmount("USD", 10_000, mainCents = 9_000))
+        }
+        composeRule.setContent {
+            AppTheme {
+                StockTradesScreen(repo, "Alphacoin", AssetClass.CRYPTO, onBack = {}, onOpenTrade = {}, onAddTrade = {})
+            }
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText(formatCents(10_000L, currency = "USD"), substring = true), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(formatCents(20_000L, currency = "USD"), substring = true).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText(formatCents(40_000L), substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aDollarCoinTradeInTheInvestmentsListShowsItsPricePerCoinInDollars() {
+        // 0.5 coins for 100 dollars, typed as 93 euro: 200 dollars per coin, not 186 (the euro value) in dollars.
+        runBlocking {
+            repo.addCryptoTrade(LocalDate.of(2026, 1, 10), "Alphacoin", TradeSide.BUY, 0.5, 9_300, "", foreign = ForeignAmount("USD", 10_000, mainCents = 9_300))
+        }
+        show()
+        openCryptoSection()
+        composeRule.waitUntilAtLeastOneExists(hasText(formatCents(20_000L, currency = "USD") + " per coin", substring = true), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(formatCents(20_000L, currency = "USD") + " per coin", substring = true).performScrollTo().assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText(formatCents(18_600L, currency = "USD"), substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
     fun coinPageListsTradesAndAddsTrade() {
         runBlocking {
             repo.addCryptoTrade(LocalDate.of(2026, 1, 10), "Alphacoin", TradeSide.BUY, 0.5, 40_000, "")
@@ -280,7 +311,7 @@ class CryptoSectionTest {
                 )
             }
         }
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_crypto_price_label)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_crypto_price_label, "€")), timeoutMillis = 10_000)
         // 40000 for 0.5 coins: 80000 per coin.
         composeRule.onNodeWithText(formatCents(80_000)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.inv_price_average_note)).assertIsDisplayed()

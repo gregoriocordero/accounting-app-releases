@@ -11,7 +11,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -51,7 +51,7 @@ import java.time.LocalDate
 class CryptoTradeFormTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createAndroidComposeRule<ComponentActivity>().waitsForDatabase()
 
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
@@ -103,7 +103,7 @@ class CryptoTradeFormTest {
         fields[0].performTextInput("Coinone")
         fields[1].performTextInput("0.12345678")
         fields[2].performTextInput("250")
-        composeRule.onNodeWithText(str(R.string.inv_crypto_price_label)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.inv_crypto_price_label, "€")).performScrollTo().assertIsDisplayed()
         composeRule.onAllNodes(hasText(str(R.string.inv_account))).assertCountEquals(0)
         save()
         composeRule.waitUntil(timeoutMillis = 10_000) { done() }

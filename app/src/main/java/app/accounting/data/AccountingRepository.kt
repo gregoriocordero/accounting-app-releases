@@ -10,11 +10,13 @@ import app.accounting.model.CategoryKind
 import app.accounting.model.CryptoCash
 import app.accounting.model.CryptoTransfer
 import app.accounting.model.DEFAULT_CATEGORY_KEYS
+import app.accounting.model.DEFAULT_MAIN_CURRENCY
 import app.accounting.model.DEFAULT_INCOME_CATEGORY_KEYS
 import app.accounting.model.INVESTMENT_INCOME_CATEGORY_KEY
 import app.accounting.model.OTHER_CATEGORY_KEY
 import app.accounting.model.OTHER_INCOME_CATEGORY_KEY
 import app.accounting.model.PaymentMethod
+import app.accounting.model.RateState
 import app.accounting.model.Source
 import app.accounting.model.Store
 import app.accounting.model.Holding
@@ -29,12 +31,26 @@ import app.accounting.model.TxKind
 import app.accounting.model.computeHoldings
 import app.accounting.model.cryptoCash
 import app.accounting.model.portfolioTotals
+import app.accounting.market.CURRENCY_CODES
+import app.accounting.market.DayRate
+import app.accounting.market.fetchUsdRates
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
+import kotlin.math.abs
 
 /** A sale's realized gain and the store of its account movement (null when the trade has none). */
 data class SaleGainRow(val gain: SaleGain, val store: Store?)
@@ -45,8 +61,62 @@ private const val CRYPTO_MOVEMENT_TEXT = "Crypto"
 /** Longest name of an account the user adds (after trimming). */
 const val MAX_ACCOUNT_NAME = 30
 
-/** A transfer between two accounts, as the form shows it: money leaves [from] and enters [to]. */
-data class AccountTransfer(val date: LocalDate, val amountCents: Long, val description: String, val from: Store, val to: Store)
+/**
+ * A transfer between two accounts, as the form shows it: money leaves [from] and enters [to].
+ * [amountCents] is the main-currency amount of each side that has no [sent] or [received] amount; those give the
+ * amount in another currency of the sending or receiving side. [from] and [to] may be the same account if the two
+ * currencies differ.
+ */
+data class AccountTransfer(
+    val date: LocalDate,
+    val amountCents: Long,
+    val description: String,
+    val from: Store,
+    val to: Store,
+    val sent: ForeignAmount? = null,
+    val received: ForeignAmount? = null,
+)
+
+/** Money fields of a row, as [AccountingRepository.settle] resolves them. */
+private class Money(val amountCents: Long, val currency: String?, val nativeCents: Long?, val rateState: RateState?) {
+    fun negated() = Money(-amountCents, currency, nativeCents?.let { -it }, rateState)
+
+    /** A purchase takes money out of the account, a sale puts it in. */
+    fun forSide(side: TradeSide) = if (side == TradeSide.BUY) negated() else this
+}
+
+/** Currency of the workbook amounts: an import with another main currency converts them from it. */
+private const val WORKBOOK_CURRENCY = "EUR"
+
+/** Rates are dated and refreshed by the day in London (the exchange's zone), not on the phone. */
+private val EXCHANGE_ZONE: ZoneId = ZoneId.of("Europe/London")
+
+/** Fetches the daily rates of one currency per USD from [from] to [today]; null when the request failed. */
+typealias RateFetch = suspend (currency: String, from: LocalDate, today: LocalDate) -> List<DayRate>?
+
+internal val defaultRateFetch: RateFetch = { currency, from, today -> fetchUsdRates(currency, from, today) }
+
+/** Balance in the main currency and the currencies with a balance but no stored rate (left out of [cents]). */
+data class TotalBalance(val cents: Long, val missing: Set<String>)
+
+/**
+ * Cash on the crypto exchange per currency ([byCurrency], native amounts; the main currency under its code), its total in
+ * the main currency at the newest rates, and the currencies with cash but no rate (left out of [totalCents]).
+ */
+data class ExchangeCash(val byCurrency: Map<String, CryptoCash>, val totalCents: Long, val missing: Set<String>)
+
+/** Main-currency cents of [nativeCents] when 1 unit of the currency is [perUsd] and 1 unit of the main currency is [mainPerUsd]. */
+private fun toMainCents(nativeCents: Long, perUsd: Double, mainPerUsd: Double): Long =
+    convertCents(nativeCents, rateOf(perUsd, mainPerUsd))
+
+/** A row's amount of its own currency: the native amount when it has one, else the main amount. Its sign is the direction. */
+private fun ExpenseEntity.ownAmount(): Long = nativeCents ?: amountCents
+
+/** Thrown inside the transaction of [AccountingRepository.changeMainCurrency] when a rate is missing: everything rolls back. */
+private class MissingRates(val codes: Set<String>) : Exception()
+
+/** Month rows of a store filter with the rates they need, grouped by currency. */
+private class LedgerRows(val rows: List<MonthFlow>, val ratesByCode: Map<String, List<RateEntity>>, val main: String)
 
 class AccountingRepository(private val db: AppDatabase) {
     private val categoryDao = db.categoryDao()
@@ -56,6 +126,10 @@ class AccountingRepository(private val db: AppDatabase) {
     private val priceDao = db.priceDao()
     private val cryptoTransferDao = db.cryptoTransferDao()
     private val accountDao = db.accountDao()
+    private val accountCurrencyDao = db.accountCurrencyDao()
+    private val currencyDao = db.currencyDao()
+    private val rateDao = db.rateDao()
+    private val refreshLock = Mutex()
 
     /** Inserts the default categories only into an empty table: a deleted default stays deleted. */
     suspend fun ensureDefaultCategories() = db.withTransaction {
@@ -164,10 +238,10 @@ class AccountingRepository(private val db: AppDatabase) {
         accountDao.update(existing.copy(name = validAccountName(name, exceptStore = store)))
     }
 
-    /** Hides an account. Refused unless its balance is zero; its entries stay. */
+    /** Hides an account. Refused unless the balance of every currency is zero; its entries stay. */
     suspend fun closeAccount(store: Store) = db.withTransaction {
         val existing = findAccount(store)
-        require(expenseDao.balanceOf(store) == 0L) { "Account ${store.name} has a balance; bring it to zero first" }
+        require(expenseDao.nativeBalancesOf(store).all { it.total == 0L }) { "Account ${store.name} has a balance; bring it to zero first" }
         accountDao.update(existing.copy(closed = true))
     }
 
@@ -179,7 +253,59 @@ class AccountingRepository(private val db: AppDatabase) {
     suspend fun deleteAccount(store: Store) = db.withTransaction {
         val existing = findAccount(store)
         require(expenseDao.countForStore(store) == 0) { "Account ${store.name} has entries; close it instead" }
+        accountCurrencyDao.deleteForStore(store)
         accountDao.delete(existing)
+    }
+
+    /** The main currency: the code of the currency row marked main, else [DEFAULT_MAIN_CURRENCY]. */
+    fun observeMainCurrency(): Flow<String> = currencyDao.observeMainCode().map { it ?: DEFAULT_MAIN_CURRENCY }
+
+    private suspend fun mainCurrency(): String = currencyDao.mainCode() ?: DEFAULT_MAIN_CURRENCY
+
+    /**
+     * Native balance per account and currency (a row without currency counts in the main currency). A currency listed
+     * for the account with no entries shows as 0. Accounts with neither are absent.
+     */
+    fun observeCurrencyBalances(): Flow<Map<Store, Map<String, Long>>> =
+        combine(expenseDao.observeNativeBalances(), observeMainCurrency(), accountCurrencyDao.observeAll()) { rows, main, listed ->
+            val result = mutableMapOf<Store, MutableMap<String, Long>>()
+            for (row in rows) {
+                result.getOrPut(row.store) { mutableMapOf() }.merge(row.currency ?: main, row.total, Long::plus)
+            }
+            for (row in listed) {
+                result.getOrPut(row.store) { mutableMapOf() }.putIfAbsent(row.currency, 0L)
+            }
+            result.mapValues { it.value.toMap() }
+        }
+
+    /** Currencies that have entries in each account (a currency whose entries sum to zero counts too). */
+    fun observeEntryCurrencies(): Flow<Map<Store, Set<String>>> =
+        combine(expenseDao.observeNativeBalances(), observeMainCurrency()) { rows, main ->
+            rows.groupBy({ it.store }, { it.currency ?: main }).mapValues { it.value.toSet() }
+        }
+
+    /** Currencies of each account in the order of their position. An account without rows is absent (it has the main currency only). */
+    fun observeAccountCurrencies(): Flow<Map<Store, List<String>>> =
+        accountCurrencyDao.observeAll().map { rows -> rows.groupBy({ it.store }, { it.currency }) }
+
+    /**
+     * Sets the currencies of an account; the first one is the form's default. Stores no rows when the result is the
+     * main currency alone. A currency with entries in the account cannot be dropped. One transaction.
+     */
+    suspend fun setAccountCurrencies(store: Store, codes: List<String>) = db.withTransaction {
+        require(codes.isNotEmpty()) { "An account needs at least one currency" }
+        require(codes.distinct().size == codes.size) { "A currency is listed twice" }
+        require(codes.all { CURRENCY_CODE.matches(it) }) { "Currency codes are three uppercase letters" }
+        if (store != Store.BANK && store != Store.CASH) findAccount(store)
+        val main = mainCurrency()
+        val old = accountCurrencyDao.getForStore(store).map { it.currency }.ifEmpty { listOf(main) }
+        for (code in old - codes.toSet()) {
+            require(expenseDao.countInCurrency(store, code, main) == 0) { "Account ${store.name} has entries in $code; they must be removed first" }
+        }
+        accountCurrencyDao.deleteForStore(store)
+        if (codes != listOf(main)) {
+            accountCurrencyDao.insertAll(codes.mapIndexed { i, code -> AccountCurrencyEntity(store, code, i) })
+        }
     }
 
     /** One of the user's accounts (bank and cash have no row). */
@@ -202,9 +328,9 @@ class AccountingRepository(private val db: AppDatabase) {
      */
     suspend fun addAccountTransfer(transfer: AccountTransfer) = db.withTransaction {
         checkAccountTransfer(transfer)
-        val out = transferRow(transfer, transfer.from, -transfer.amountCents)
+        val out = transferRow(transfer, transfer.from, outgoing = true)
         val outId = expenseDao.insert(out)
-        val inId = expenseDao.insert(transferRow(transfer, transfer.to, transfer.amountCents).copy(peerId = outId))
+        val inId = expenseDao.insert(transferRow(transfer, transfer.to, outgoing = false).copy(peerId = outId))
         expenseDao.update(out.copy(id = outId, peerId = inId))
     }
 
@@ -212,8 +338,8 @@ class AccountingRepository(private val db: AppDatabase) {
     suspend fun updateAccountTransfer(rowId: Long, transfer: AccountTransfer) = db.withTransaction {
         checkAccountTransfer(transfer)
         val (out, into) = transferPair(rowId)
-        expenseDao.update(out.copy(date = transfer.date, amountCents = -transfer.amountCents, description = transfer.description.trim(), store = transfer.from))
-        expenseDao.update(into.copy(date = transfer.date, amountCents = transfer.amountCents, description = transfer.description.trim(), store = transfer.to))
+        expenseDao.update(transferRow(transfer, transfer.from, outgoing = true).copy(id = out.id, peerId = out.peerId))
+        expenseDao.update(transferRow(transfer, transfer.to, outgoing = false).copy(id = into.id, peerId = into.peerId))
     }
 
     /** Deletes both rows of the transfer that [rowId] belongs to. */
@@ -228,73 +354,412 @@ class AccountingRepository(private val db: AppDatabase) {
         val row = expenseDao.getById(rowId) ?: return null
         val peerId = row.peerId ?: return null
         val peer = expenseDao.getById(peerId) ?: return null
-        val (out, into) = if (row.amountCents < 0) row to peer else peer to row
-        return AccountTransfer(out.date, into.amountCents, out.description, out.store, into.store)
+        val (out, into) = if (row.ownAmount() < 0) row to peer else peer to row
+        val amountCents = if (into.currency == null) into.amountCents else -out.amountCents
+        return AccountTransfer(out.date, amountCents, out.description, out.store, into.store, legOf(out), legOf(into))
+    }
+
+    /** The foreign amount of a transfer row, positive; null for a row in the main currency. */
+    private fun legOf(row: ExpenseEntity): ForeignAmount? {
+        val currency = row.currency ?: return null
+        val native = row.nativeCents ?: return null
+        return ForeignAmount(currency, abs(native), if (row.rateState == RateState.MANUAL) abs(row.amountCents) else null)
     }
 
     /** Row id to the store on the other side, for the rows of transfers between accounts. */
     fun observeTransferPeers(): Flow<Map<Long, Store>> =
         expenseDao.observePeers().map { rows -> rows.associate { it.id to it.store } }
 
-    private fun checkAccountTransfer(transfer: AccountTransfer) {
-        require(transfer.amountCents > 0) { "Transfer amount must be positive" }
-        require(transfer.from != transfer.to) { "A transfer needs two different accounts" }
+    private suspend fun checkAccountTransfer(transfer: AccountTransfer) {
+        val main = mainCurrency()
+        val sentCode = transfer.sent?.currency ?: main
+        val receivedCode = transfer.received?.currency ?: main
+        require(transfer.from != transfer.to || sentCode != receivedCode) {
+            "A transfer needs two different accounts, or two currencies within one account"
+        }
+        if (transfer.sent == null || transfer.received == null) {
+            require(transfer.amountCents > 0) { "Transfer amount must be positive" }
+        }
+        for (leg in listOfNotNull(transfer.sent, transfer.received)) {
+            require(leg.nativeCents > 0 && (leg.mainCents ?: 1L) > 0) { "Transfer amount must be positive" }
+        }
     }
 
-    private fun transferRow(transfer: AccountTransfer, store: Store, amountCents: Long) = ExpenseEntity(
-        date = transfer.date,
-        amountCents = amountCents,
-        description = transfer.description.trim(),
-        categoryId = null,
-        store = store,
-        method = PaymentMethod.DIRECT,
-        source = Source.MANUAL,
-        sourceRef = null,
-        kind = TxKind.TRANSFER,
-    )
+    /** The row of one side of [transfer]: out of [AccountTransfer.from] (negative) or into [AccountTransfer.to]. */
+    private suspend fun transferRow(transfer: AccountTransfer, store: Store, outgoing: Boolean): ExpenseEntity {
+        val leg = (if (outgoing) transfer.sent else transfer.received)?.let { if (outgoing) it.negated() else it }
+        val money = moneyOf(
+            amountCents = if (outgoing) -transfer.amountCents else transfer.amountCents,
+            date = transfer.date,
+            foreign = leg,
+        )
+        return movementRow(transfer.date, store, transfer.description.trim(), money)
+    }
 
     /** The two rows of the transfer of [rowId], the one out (negative) first. */
     private suspend fun transferPair(rowId: Long): Pair<ExpenseEntity, ExpenseEntity> {
         val row = requireNotNull(expenseDao.getById(rowId)) { "Unknown row $rowId" }
         val peerId = requireNotNull(row.peerId) { "Row $rowId is not a transfer between accounts" }
         val peer = requireNotNull(expenseDao.getById(peerId)) { "Missing peer of row $rowId" }
-        return if (row.amountCents < 0) row to peer else peer to row
+        return if (row.ownAmount() < 0) row to peer else peer to row
     }
 
-    /** Twelve months of [year]; [store] null means all stores. */
-    fun observeMonthlyLedger(year: Int, store: Store?): Flow<List<PeriodTotals>> =
-        combine(expenseDao.observeMonthFlows(store), observeSaleGains()) { flows, gains ->
-            val byMonth = flows.associateBy { it.month }
-            val gainByMonth = gains.filter { store == null || it.store == store }
-                .groupBy { monthKey(it.gain.date.year, it.gain.date.monthValue) }
-                .mapValues { e -> e.value.sumOf { it.gain.gainCents } }
-            var balance = flows.filter { it.month < "$year-01" }.sumOf { it.delta }
-            (1..12).map { m ->
-                val key = monthKey(year, m)
-                val flow = byMonth[key]
-                balance += flow?.delta ?: 0L
-                PeriodTotals(m, (flow?.earned ?: 0L) + (gainByMonth[key] ?: 0L), flow?.spent ?: 0L, balance)
+    /**
+     * Month rows of a store filter. The rates are read only when a row is in another currency, so a ledger without foreign
+     * rows queries the same as before.
+     */
+    private fun ledgerRows(store: Store?): Flow<LedgerRows> =
+        expenseDao.observeMonthFlows(store).flatMapLatest { rows ->
+            if (rows.all { it.currency == null }) {
+                flowOf(LedgerRows(rows, emptyMap(), DEFAULT_MAIN_CURRENCY))
+            } else {
+                combine(rateDao.observeAll(), observeMainCurrency()) { rates, main ->
+                    LedgerRows(rows, rates.groupBy { it.currency }, main)
+                }
             }
         }
 
-    /** One entry per year from the first to the last year with any row; empty if there are no rows. */
+    /**
+     * Balance at the end of [end]: per account and currency, the native balance times the rate on or before [end]
+     * (the booked amounts where no rate is stored), so the last point equals [observeTotalBalance].
+     */
+    private fun balanceAt(ledger: LedgerRows, end: LocalDate): Long {
+        val upTo = monthKey(end.year, end.monthValue)
+        return ledger.rows.filter { it.month <= upTo }
+            .groupBy { it.store to it.currency }
+            .entries.sumOf { (key, list) ->
+                val currency = key.second
+                val booked = list.sumOf { it.delta }
+                if (currency == null) {
+                    booked
+                } else {
+                    val perUsd = perUsdOn(ledger.ratesByCode, currency, end)
+                    val mainPerUsd = perUsdOn(ledger.ratesByCode, ledger.main, end)
+                    if (perUsd != null && mainPerUsd != null) toMainCents(list.sumOf { it.nativeDelta }, perUsd, mainPerUsd) else booked
+                }
+            }
+    }
+
+    /** Twelve months of [year]; [store] null means all stores. Balances: see [balanceAt]. */
+    fun observeMonthlyLedger(year: Int, store: Store?): Flow<List<PeriodTotals>> =
+        combine(ledgerRows(store), observeSaleGains()) { ledger, gains ->
+            val byMonth = ledger.rows.groupBy { it.month }
+            val gainByMonth = gains.filter { store == null || it.store == store }
+                .groupBy { monthKey(it.gain.date.year, it.gain.date.monthValue) }
+                .mapValues { e -> e.value.sumOf { it.gain.gainCents } }
+            (1..12).map { m ->
+                val key = monthKey(year, m)
+                val months = byMonth[key].orEmpty()
+                val gained = gainByMonth[key] ?: 0L
+                PeriodTotals(
+                    m,
+                    months.sumOf { it.earned } + gained,
+                    months.sumOf { it.spent },
+                    balanceAt(ledger, YearMonth.of(year, m).atEndOfMonth()),
+                )
+            }
+        }
+
+    /** One entry per year from the first to the last year with any row; empty if there are no rows. Balances: see [balanceAt]. */
     fun observeYearlyLedger(store: Store?): Flow<List<PeriodTotals>> =
-        combine(expenseDao.observeMonthFlows(store), observeSaleGains()) { flows, gains ->
-            val byYear = flows.groupBy { it.month.substring(0, 4).toInt() }
+        combine(ledgerRows(store), observeSaleGains()) { ledger, gains ->
+            val byYear = ledger.rows.groupBy { it.month.substring(0, 4).toInt() }
             val gainsByYear = gains.filter { store == null || it.store == store }.groupBy { it.gain.date.year }
             val years = byYear.keys + gainsByYear.keys
             if (years.isEmpty()) {
                 emptyList()
             } else {
-                var balance = 0L
                 (years.min()..years.max()).map { y ->
                     val months = byYear[y].orEmpty()
-                    balance += months.sumOf { it.delta }
                     val gained = gainsByYear[y].orEmpty().sumOf { it.gain.gainCents }
-                    PeriodTotals(y, months.sumOf { it.earned } + gained, months.sumOf { it.spent }, balance)
+                    PeriodTotals(
+                        y,
+                        months.sumOf { it.earned } + gained,
+                        months.sumOf { it.spent },
+                        balanceAt(ledger, LocalDate.of(y, 12, 31)),
+                    )
                 }
             }
         }
+
+    /** The rate of [code] per USD on or before [date] (USD is 1); null when none is stored. */
+    private fun perUsdOn(ratesByCode: Map<String, List<RateEntity>>, code: String, date: LocalDate): Double? =
+        if (code == USD) 1.0 else ratesByCode[code].orEmpty().filter { !it.date.isAfter(date) }.maxByOrNull { it.date }?.perUsd
+
+    /**
+     * The balance of every account and currency at today's newest rates, in the main currency. A currency with a
+     * non-zero balance and no rate is listed in [TotalBalance.missing] and left out of the total.
+     */
+    fun observeTotalBalance(): Flow<TotalBalance> =
+        combine(observeCurrencyBalances(), rateDao.observeLatest(), observeMainCurrency()) { balances, latest, main ->
+            val perUsd = latest.associate { it.currency to it.perUsd } + (USD to 1.0)
+            var cents = 0L
+            val missing = mutableSetOf<String>()
+            for (byCode in balances.values) {
+                for ((code, native) in byCode) {
+                    if (code == main) {
+                        cents += native
+                        continue
+                    }
+                    val codePerUsd = perUsd[code]
+                    val mainPerUsd = perUsd[main]
+                    if (codePerUsd != null && mainPerUsd != null) {
+                        cents += toMainCents(native, codePerUsd, mainPerUsd)
+                    } else if (native != 0L) {
+                        missing += code
+                    }
+                }
+            }
+            TotalBalance(cents, missing)
+        }
+
+    /** Codes in use: every code the data uses, plus the main currency when another is in use; empty when all is in the main currency. */
+    private fun inUse(used: List<String>, main: String): Set<String> {
+        val others = used.toSet() - main
+        return if (others.isEmpty()) emptySet() else others + main
+    }
+
+    /** Every currency the data uses (see [inUse]); empty when everything is in the main currency. */
+    suspend fun currenciesInUse(): Set<String> = inUse(currencyDao.observeUsedCodes().first(), mainCurrency())
+
+    /** The oldest day up to which the rates of the currencies in use (USD excluded) are known; null if one was never read. */
+    fun observeRatesDate(): Flow<LocalDate?> =
+        combine(currencyDao.observeUsedCodes(), currencyDao.observeAll(), observeMainCurrency()) { used, rows, main ->
+            val codes = inUse(used, main) - USD
+            val byCode = rows.associateBy { it.code }
+            val dates = codes.map { byCode[it]?.ratesThrough }
+            if (dates.isEmpty() || dates.any { it == null }) null else dates.filterNotNull().min()
+        }
+
+    /**
+     * Fetches the rates of every currency in use (USD needs no request) and stores them in one transaction: the rates,
+     * ratesThrough = [today] for each answer, then [recomputeProvisional]. History is asked from 10 days before the
+     * stored end, or further back when the history does not reach the oldest foreign row, or back 400 days for a
+     * currency with no rates. At most 4 requests run at once; two refreshes never interleave. Returns the codes whose
+     * request failed (null answer, or an empty one while nothing is stored): they stay as they were.
+     */
+    suspend fun refreshRates(today: LocalDate = LocalDate.now(EXCHANGE_ZONE), fetch: RateFetch = defaultRateFetch): Set<String> =
+        refreshLock.withLock {
+            val main = mainCurrency()
+            val codes = inUse(currencyDao.observeUsedCodes().first(), main) - USD
+            if (codes.isEmpty()) return@withLock emptySet()
+            val oldest = currencyDao.oldestForeignRowDate() ?: today
+            val answers = fetchHistory(codes.associateWith { historyStart(it, oldest, today) }, today, fetch)
+            val failed = failedCodes(answers)
+            db.withTransaction {
+                storeHistory(answers, failed, today, main)
+                recomputeProvisional()
+            }
+            failed
+        }
+
+    /**
+     * Makes sure the stored rates of [codes] reach back to 10 days before [oldest] and forward to [today], fetching what
+     * does not. Call it before a bulk write that converts rows dated from [oldest] (the workbook import). Returns the codes
+     * whose request failed; they keep what they had. USD needs no rates.
+     */
+    suspend fun ensureHistory(
+        codes: Set<String>,
+        oldest: LocalDate,
+        today: LocalDate = LocalDate.now(EXCHANGE_ZONE),
+        fetch: RateFetch = defaultRateFetch,
+    ): Set<String> = refreshLock.withLock {
+        val answers = fetchHistory(historyStarts(codes, oldest, today), today, fetch)
+        val failed = failedCodes(answers)
+        db.withTransaction {
+            storeHistory(answers, failed, today, mainCurrency())
+            recomputeProvisional()
+        }
+        failed
+    }
+
+    /** The codes of [codes] (USD excluded) whose stored history does not reach back to [oldest] and forward to [today], with the day each fetch starts from. */
+    private suspend fun historyStarts(codes: Set<String>, oldest: LocalDate, today: LocalDate): Map<String, LocalDate> =
+        codes.filter { it != USD && !covered(it, oldest, today) }.associateWith { historyStart(it, oldest, today) }
+
+    /** True when the stored history of [code] reaches back to 10 days before [oldest] and forward to [today]. */
+    private suspend fun covered(code: String, oldest: LocalDate, today: LocalDate): Boolean {
+        val first = rateDao.firstDate(code) ?: return false
+        val through = currencyDao.ratesThrough(code) ?: return false
+        return !first.isAfter(oldest.minusDays(10)) && !through.isBefore(today)
+    }
+
+    /**
+     * The day a fetch of [code] starts from: 10 days before [oldest] when the stored history does not reach it, else
+     * 10 days before the stored end; at most 400 days back for a currency with no rates. Never after [today].
+     */
+    private suspend fun historyStart(code: String, oldest: LocalDate, today: LocalDate): LocalDate {
+        val first = rateDao.firstDate(code)
+        val through = currencyDao.ratesThrough(code)
+        val back = oldest.minusDays(10)
+        val from = when {
+            first == null || through == null -> minOf(back, today.minusDays(400))
+            first.isAfter(back) -> minOf(through.minusDays(10), back)
+            else -> through.minusDays(10)
+        }
+        return minOf(from, today)
+    }
+
+    /** One request per code, four at a time, each from its start day to [today]. A null answer is a failed request. */
+    private suspend fun fetchHistory(starts: Map<String, LocalDate>, today: LocalDate, fetch: RateFetch): Map<String, List<DayRate>?> =
+        coroutineScope {
+            val gate = Semaphore(4)
+            starts.map { (code, from) ->
+                code to async { gate.withPermit { fetch(code, minOf(from, today), today) } }
+            }.associate { (code, job) -> code to job.await() }
+        }
+
+    /** Codes whose answer is missing, or empty while nothing is stored for them: they keep what they had. */
+    private suspend fun failedCodes(answers: Map<String, List<DayRate>?>): Set<String> =
+        answers.filter { (code, days) -> days == null || (days.isEmpty() && rateDao.firstDate(code) == null) }.keys
+
+    /**
+     * Stores the answers that are not [failed], each with ratesThrough = [today]. The caller runs it in a transaction.
+     * An empty answer deletes nothing.
+     */
+    private suspend fun storeHistory(answers: Map<String, List<DayRate>?>, failed: Set<String>, today: LocalDate, main: String) {
+        for ((code, days) in answers) {
+            if (code in failed) continue
+            if (!days.isNullOrEmpty()) storeDays(code, days)
+            currencyDao.upsertAll(listOf(CurrencyEntity(code, main = code == main, ratesThrough = today)))
+        }
+    }
+
+    /**
+     * The answer replaces what is stored from its first day on: a live price kept for a day Yahoo has since closed, or
+     * dropped, must not stay. Rows before that day stay.
+     */
+    private suspend fun storeDays(code: String, days: List<DayRate>) {
+        rateDao.deleteFrom(code, days.minOf { it.date })
+        rateDao.upsertAll(days.map { RateEntity(code, it.date, it.perUsd) })
+    }
+
+    /**
+     * For the forms: makes sure a rate before [date] is stored for [currency] and for the main currency, asking for the
+     * history from 10 days before [date] only when one is missing. True when [convert] works for [currency] on [date].
+     */
+    suspend fun ensureRates(
+        currency: String,
+        date: LocalDate,
+        today: LocalDate = LocalDate.now(EXCHANGE_ZONE),
+        fetch: RateFetch = defaultRateFetch,
+    ): Boolean = refreshLock.withLock {
+        val main = mainCurrency()
+        for (code in listOf(currency, main).distinct().filter { it != USD }) {
+            if (rateDao.lastBefore(code, date) != null) continue
+            // An entry dated after today asks from today, not from a day in the future.
+            val days = fetch(code, minOf(date, today).minusDays(10), today) ?: return@withLock false
+            if (days.isNotEmpty()) db.withTransaction { storeDays(code, days) }
+        }
+        convert(currency, 1L, date) != null
+    }
+
+    /** Date and currency (null = main) of every stored row that has money in it: expenses, trades, crypto transfers. */
+    private suspend fun storedRows(): List<Pair<LocalDate, String?>> =
+        expenseDao.getAll().map { it.date to it.currency } +
+            tradeDao.getAll().map { it.date to it.currency } +
+            cryptoTransferDao.getAll().map { it.date to it.currency }
+
+    /** A budget or a price is stored: it is converted too, so the rates of the old main currency are needed. */
+    private suspend fun hasBudgetOrPrice(): Boolean =
+        categoryDao.getAll().any { it.budgetCents != null } || priceDao.getAll().isNotEmpty()
+
+    /** True when a row, a trade, a crypto transfer, a budget or a price is stored: a change of the main currency then asks first. */
+    suspend fun hasStoredData(): Boolean = storedRows().isNotEmpty() || hasBudgetOrPrice()
+
+    /**
+     * Makes [code] the main currency. Each row keeps its own amount: a row in the old main currency becomes a row in it
+     * (its amount is the native one), a row in [code] loses its currency, any other row is converted again at its date.
+     * A transfer with one side in [code] books that side's amount on the other side, typed (MANUAL). Budgets and prices
+     * move at the newest rates, never below 1 cent. Accounts with entries and no list get the old main currency.
+     *
+     * The rates are read first, from 10 days before the oldest row. Returns the codes whose rates failed to load or are
+     * missing: then nothing has changed. Otherwise the change is one transaction and the result is empty. Nothing stored
+     * yet: no request, only the choice is stored. An unknown code is refused.
+     */
+    suspend fun changeMainCurrency(code: String, today: LocalDate = LocalDate.now(EXCHANGE_ZONE), fetch: RateFetch = defaultRateFetch): Set<String> =
+        refreshLock.withLock {
+            require(code in CURRENCY_CODES) { "Unknown currency $code" }
+            val old = mainCurrency()
+            if (code == old) return@withLock emptySet()
+            val dated = storedRows()
+            val plans = hasBudgetOrPrice()
+            val needed = if (dated.isEmpty() && !plans) {
+                emptySet()
+            } else {
+                val oldInUse = dated.any { it.second == null } || plans
+                (dated.mapNotNullTo(mutableSetOf()) { it.second } + listOfNotNull(old.takeIf { oldInUse }) + code) - USD
+            }
+            val answers = fetchHistory(historyStarts(needed, dated.minOfOrNull { it.first } ?: today, today), today, fetch)
+            val failed = failedCodes(answers)
+            if (failed.isNotEmpty()) return@withLock failed
+            try {
+                db.withTransaction {
+                    storeHistory(answers, emptySet(), today, old)
+                    switchMainCurrency(old, code)
+                }
+                emptySet()
+            } catch (e: MissingRates) {
+                e.codes
+            }
+        }
+
+    /** The writes of [changeMainCurrency], in its transaction. Computes everything first and throws [MissingRates] before any write. */
+    private suspend fun switchMainCurrency(old: String, new: String) {
+        val table = rateTable()
+        val missing = mutableSetOf<String>()
+        val expenses = expenseDao.getAll()
+        val byId = expenses.associateBy { it.id }
+        val nextExpenses = expenses.map { row ->
+            val peer = row.peerId?.let { byId[it] }
+            // The side in the new main currency books its amount; the other side takes it, typed, with its own native amount.
+            val money = if (peer != null && peer.currency == new && row.currency != new) {
+                Money(-(peer.nativeCents ?: peer.amountCents), row.currency ?: old, row.nativeCents ?: row.amountCents, RateState.MANUAL)
+            } else {
+                row.money().toMain(row.date, old, new, table, missing)
+            }
+            row to money
+        }
+        val nextTrades = tradeDao.getAll().map { it to it.money().toMain(it.date, old, new, table, missing) }
+        val nextTransfers = cryptoTransferDao.getAll().map { it to it.money().toMain(it.date, old, new, table, missing) }
+        // Budgets and prices: at the newest rates, half up, never below 1 cent.
+        val latestCents = { cents: Long ->
+            table.convertLatest(old, new, cents) ?: run {
+                missing += table.absentLatest(old, new)
+                cents
+            }
+        }
+        val budgets = categoryDao.getAll().mapNotNull { c -> c.budgetCents?.let { c.copy(budgetCents = maxOf(1L, latestCents(it))) } }
+        val prices = priceDao.getAll().map { it.copy(priceCents = maxOf(1L, latestCents(it.priceCents))) }
+        if (missing.isNotEmpty()) throw MissingRates(missing)
+
+        for ((row, money) in nextExpenses) {
+            requireMoney(new, money.currency, money.nativeCents, money.rateState, money.amountCents)
+            expenseDao.update(row.withMoney(money))
+        }
+        for ((row, money) in nextTrades) {
+            requireMoney(new, money.currency, money.nativeCents, money.rateState, money.amountCents)
+            tradeDao.update(row.withMoney(money))
+        }
+        for ((row, money) in nextTransfers) {
+            requireMoney(new, money.currency, money.nativeCents, money.rateState, money.amountCents)
+            cryptoTransferDao.update(row.withMoney(money))
+        }
+        budgets.forEach { categoryDao.update(it) }
+        prices.forEach { priceDao.upsert(it) }
+
+        // An account with entries and no list gets the old main currency; a list of only the new one is stored as none.
+        val lists = accountCurrencyDao.getAll().groupBy({ it.store }, { it.currency }).toMutableMap()
+        for (store in expenses.map { it.store }.toSet()) if (store !in lists) lists[store] = listOf(old)
+        accountCurrencyDao.deleteAll()
+        for ((store, codes) in lists) {
+            if (codes != listOf(new)) accountCurrencyDao.insertAll(codes.mapIndexed { i, c -> AccountCurrencyEntity(store, c, i) })
+        }
+
+        val currencies = currencyDao.getAll().associateBy { it.code }.mapValues { it.value.copy(main = false) }.toMutableMap()
+        currencies[new] = (currencies[new] ?: CurrencyEntity(new, main = false, ratesThrough = null)).copy(main = true)
+        currencyDao.upsertAll(currencies.values.toList())
+    }
 
     /** Twelve months of [year]: expense spending by card. */
     fun observeMonthlyCardSpending(year: Int): Flow<List<CardTotals>> =
@@ -353,14 +818,20 @@ class AccountingRepository(private val db: AppDatabase) {
             }
         }
 
-    /** Replaces the single manual opening row of [store]; [cents] 0 removes it. Signed: positive is money in. */
-    suspend fun setOpeningBalance(store: Store, cents: Long, date: LocalDate) = db.withTransaction {
-        expenseDao.deleteManualOpenings(store)
+    /**
+     * Replaces the single manual opening row of [store] in [currency] (null = the main currency); [cents] 0 removes it.
+     * Signed: positive is money in. [cents] is in [currency]; [mainCents] is its main-currency value when the user typed
+     * it, otherwise the rate gives it.
+     */
+    suspend fun setOpeningBalance(store: Store, cents: Long, date: LocalDate, currency: String? = null, mainCents: Long? = null) = db.withTransaction {
+        val main = mainCurrency()
+        val foreign = currency?.takeIf { it != main }
+        expenseDao.deleteManualOpening(store, foreign ?: main, main)
         if (cents != 0L) {
             expenseDao.insert(
                 ExpenseEntity(
                     date = date,
-                    amountCents = cents,
+                    amountCents = mainCents ?: cents,
                     description = "",
                     categoryId = null,
                     store = store,
@@ -368,16 +839,29 @@ class AccountingRepository(private val db: AppDatabase) {
                     source = Source.MANUAL,
                     sourceRef = null,
                     kind = TxKind.OPENING,
-                ),
+                    currency = foreign,
+                    nativeCents = foreign?.let { cents },
+                    rateState = if (foreign != null && mainCents != null) RateState.MANUAL else null,
+                ).settled(),
             )
         }
     }
 
-    /** Manual opening balance per store: amount and date. */
-    fun observeManualOpenings(): Flow<Map<Store, Pair<Long, LocalDate>>> =
-        expenseDao.observeManualOpenings().map { rows ->
-            rows.associate { it.store to (it.amountCents to it.date) }
+    /** Manual opening balance per store and currency: the amount in that currency and its date. */
+    fun observeManualOpenings(): Flow<Map<Store, Map<String, Pair<Long, LocalDate>>>> =
+        combine(expenseDao.observeManualOpenings(), observeMainCurrency()) { rows, main ->
+            rows.groupBy { it.store }.mapValues { (_, list) ->
+                list.associate { (it.currency ?: main) to ((it.nativeCents ?: it.amountCents) to it.date) }
+            }
         }
+
+    /** The main-currency value a manual opening in [currency] was typed with; null when the rate gives it. */
+    suspend fun manualOpeningMain(store: Store, currency: String): Long? {
+        val main = mainCurrency()
+        return expenseDao.observeManualOpenings().first()
+            .firstOrNull { it.store == store && (it.currency ?: main) == currency && it.rateState == RateState.MANUAL }
+            ?.amountCents
+    }
 
     suspend fun getExpense(id: Long): ExpenseEntity? = expenseDao.getById(id)
 
@@ -448,6 +932,9 @@ class AccountingRepository(private val db: AppDatabase) {
      * Titoli row of each. A trade is linked to the first TRANSFER row with its Titoli row, so the bank
      * row moves with the trade. Trades without a matching row stay unlinked (not editable).
      * [cryptoTrades] and [cryptoTransfers] (Kraken sheet) replace the IMPORT crypto rows too; they have no account movement.
+     * The workbook is in euro: with another main currency every amount becomes a euro row converted at its date, and the
+     * accounts take euro in their list. Call [ensureHistory] first with euro and the main currency from the oldest row;
+     * a row with no rate throws before anything is deleted.
      */
     suspend fun replaceImported(
         expenses: List<ImportedExpense>,
@@ -461,6 +948,13 @@ class AccountingRepository(private val db: AppDatabase) {
         trades.forEach { checkTrade(it.ticker, it.quantity, it.amountCents) }
         cryptoTrades.forEach { checkTrade(it.ticker, it.quantity, it.amountCents) }
         cryptoTransfers.forEach { require(it.amountCents != 0L) { "Crypto transfer amount must not be zero" } }
+        // Every amount is converted before anything is deleted: a missing rate leaves the data as it was.
+        val main = mainCurrency()
+        val table = if (main == WORKBOOK_CURRENCY) null else rateTable()
+        val expenseMoney = expenses.map { importedMoney(it.amountCents, it.date, table, main) }
+        val tradeMoney = trades.map { importedMoney(it.amountCents, it.date, table, main) }
+        val cryptoTradeMoney = cryptoTrades.map { importedMoney(it.amountCents, it.date, table, main) }
+        val cryptoTransferMoney = cryptoTransfers.map { importedMoney(it.amountCents, it.date, table, main) }
         expenseDao.deleteBySource(Source.IMPORT)
         tradeDao.deleteBySource(Source.IMPORT)
         cryptoTransferDao.deleteBySource(Source.IMPORT)
@@ -478,15 +972,17 @@ class AccountingRepository(private val db: AppDatabase) {
                 RuleEntity(pattern = r.pattern, categoryId = categoryId)
             },
         )
-        // The workbook is the source of truth for a store whose opening balance it contains.
-        expenses.filter { it.kind == TxKind.OPENING }.map { it.store }.toSet().forEach { expenseDao.deleteManualOpenings(it) }
+        // The workbook is the source of truth for a store whose euro opening balance it contains; other currencies stay.
+        expenses.filter { it.kind == TxKind.OPENING }.map { it.store }.toSet()
+            .forEach { expenseDao.deleteManualOpening(it, WORKBOOK_CURRENCY, main) }
         // A workbook store that has no account yet gets one (postal); existing accounts are left as they are.
         val known = accountDao.getAll().map { it.store }.toSet()
         expenses.map { it.store }.distinct()
             .filter { it != Store.BANK && it != Store.CASH && it !in known }
             .forEach { accountDao.insert(AccountEntity(store = it, name = null)) }
+        if (table != null) expenses.map { it.store }.distinct().forEach { addAccountCurrencies(it, main, listOf(WORKBOOK_CURRENCY)) }
         val movementByTitoliRow = mutableMapOf<Int, Long>()
-        for (e in expenses) {
+        for ((e, money) in expenses.zip(expenseMoney)) {
             require(
                 when (e.kind) {
                     // Negative EXPENSE is a refund: it lowers spending.
@@ -510,7 +1006,7 @@ class AccountingRepository(private val db: AppDatabase) {
                     source = Source.IMPORT,
                     sourceRef = e.sourceRef,
                     kind = e.kind,
-                ),
+                ).withMoney(money),
             )
             e.titoliRow?.let { movementByTitoliRow.putIfAbsent(it, id) }
         }
@@ -525,11 +1021,11 @@ class AccountingRepository(private val db: AppDatabase) {
                     note = t.note,
                     source = Source.IMPORT,
                     movementId = movementByTitoliRow[tradeRows[i]],
-                )
+                ).withMoney(tradeMoney[i])
             },
         )
         tradeDao.insertAll(
-            cryptoTrades.map {
+            cryptoTrades.mapIndexed { i, it ->
                 TradeEntity(
                     date = it.date,
                     ticker = it.ticker.trim(),
@@ -540,18 +1036,18 @@ class AccountingRepository(private val db: AppDatabase) {
                     source = Source.IMPORT,
                     movementId = null,
                     asset = AssetClass.CRYPTO,
-                )
+                ).withMoney(cryptoTradeMoney[i])
             },
         )
         cryptoTransferDao.insertAll(
-            cryptoTransfers.map {
+            cryptoTransfers.mapIndexed { i, it ->
                 CryptoTransferEntity(
                     date = it.date,
                     amountCents = it.amountCents,
                     note = it.note,
                     source = Source.IMPORT,
                     movementId = null,
-                )
+                ).withMoney(cryptoTransferMoney[i])
             },
         )
     }
@@ -559,9 +1055,24 @@ class AccountingRepository(private val db: AppDatabase) {
     /**
      * Replaces all CASHEW rows; every other row is kept. [accounts] maps each account name of [rows] (trimmed,
      * ignoring case) to its store, or null for a new account: a new account takes the name, or reuses an account
-     * of that name. Categories resolve as in [replaceImported]. One transaction.
+     * of that name. Categories resolve as in [replaceImported]. A row in a currency other than the main one is
+     * converted at its date (call [ensureHistory] first); a row with no rate throws before anything is deleted.
+     * An account takes the currencies of its rows after the ones it has. One transaction.
      */
     suspend fun replaceCashew(rows: List<CashewRow>, accounts: Map<String, Store?>) = db.withTransaction {
+        val main = mainCurrency()
+        val table = rateTable()
+        // Every amount is checked and converted before anything is deleted.
+        val money = rows.map { r ->
+            require(
+                when (r.kind) {
+                    TxKind.EXPENSE, TxKind.TRANSFER -> r.amountCents != 0L
+                    TxKind.INCOME -> r.amountCents > 0
+                    TxKind.OPENING -> false
+                },
+            ) { "Cashew amount is not valid for ${r.kind}: Cashew!${r.row}" }
+            ownMoney(r.currency, r.amountCents, r.date, table, main)
+        }
         expenseDao.deleteBySource(Source.CASHEW)
         val wanted = accounts.mapKeys { it.key.trim().lowercase() }
         val stores = mutableMapOf<String, Store>()
@@ -575,33 +1086,31 @@ class AccountingRepository(private val db: AppDatabase) {
         }
 
         val categories = CategoryResolver(categoryDao.getAll())
-        for (r in rows) {
-            require(
-                when (r.kind) {
-                    TxKind.EXPENSE, TxKind.TRANSFER -> r.amountCents != 0L
-                    TxKind.INCOME -> r.amountCents > 0
-                    TxKind.OPENING -> false
-                },
-            ) { "Cashew amount is not valid for ${r.kind}: Cashew!${r.row}" }
+        val currenciesOf = mutableMapOf<Store, MutableList<String>>()
+        for ((r, m) in rows.zip(money)) {
             val categoryId = when (r.kind) {
                 TxKind.TRANSFER, TxKind.OPENING -> null
                 TxKind.EXPENSE -> categories.resolve(CategoryKind.EXPENSE, requireNotNull(r.category))
                 TxKind.INCOME -> categories.resolve(CategoryKind.INCOME, requireNotNull(r.category))
             }
+            val store = storeOf(r.account)
+            val listed = currenciesOf.getOrPut(store) { mutableListOf() }
+            if (r.currency !in listed) listed += r.currency
             expenseDao.insert(
                 ExpenseEntity(
                     date = r.date,
                     amountCents = r.amountCents,
                     description = r.description,
                     categoryId = categoryId,
-                    store = storeOf(r.account),
+                    store = store,
                     method = PaymentMethod.DIRECT,
                     source = Source.CASHEW,
                     sourceRef = "Cashew!${r.row}",
                     kind = r.kind,
-                ),
+                ).withMoney(m),
             )
         }
+        currenciesOf.forEach { (store, codes) -> if (codes.isNotEmpty()) addAccountCurrencies(store, main, codes) }
     }
 
     /** The store of the user's account named [name] (ignoring case), or a new one. Names are cut to [MAX_ACCOUNT_NAME]. */
@@ -611,7 +1120,107 @@ class AccountingRepository(private val db: AppDatabase) {
             ?: addAccount(clean)
     }
 
-    suspend fun addExpense(expense: ExpenseEntity): Long = expenseDao.insert(expense)
+    /**
+     * Inserts a row. A row in another currency takes its main amount from the rate on its date, unless its rateState is
+     * MANUAL (then [ExpenseEntity.amountCents] is kept). Refused without a rate or when the money fields break the invariant.
+     */
+    suspend fun addExpense(expense: ExpenseEntity): Long = expenseDao.insert(expense.settled())
+
+    /** Converts [nativeCents] of [currency] on [date] to the main currency: see [rateOn]. Null when there is no rate. */
+    suspend fun convert(currency: String, nativeCents: Long, date: LocalDate): Converted? {
+        val main = mainCurrency()
+        if (currency == main) return Converted(nativeCents, null)
+        val quote = rateOn(currency, main, date) ?: return null
+        return Converted(quote.mainCents(nativeCents), quote.state)
+    }
+
+    /** The rate [convert] uses for [currency] on [date]; null for the main currency or when none is stored. */
+    suspend fun quote(currency: String, date: LocalDate): RateQuote? {
+        val main = mainCurrency()
+        return if (currency == main) null else rateOn(currency, main, date)
+    }
+
+    /** Value of 1 unit of [currency] in the main currency from the newest stored rate; null if there is none. */
+    suspend fun latestRate(currency: String): Double? = observeLatestRates().first()[currency]
+
+    /**
+     * Value of 1 unit of each currency in the main currency, from the newest stored rates. The main currency is 1.0;
+     * without a stored rate for the main currency (and when it is not USD) only that 1.0 is returned.
+     */
+    fun observeLatestRates(): Flow<Map<String, Double>> =
+        combine(rateDao.observeLatest(), observeMainCurrency()) { rates, main ->
+            val perUsd = rates.associate { it.currency to it.perUsd } + (USD to 1.0)
+            val mainPerUsd = perUsd[main] ?: return@combine mapOf(main to 1.0)
+            perUsd.mapValues { mainPerUsd / it.value }
+        }
+
+    /** Converts again every PROVISIONAL row with the rates stored now. A row without a rate keeps its amount. MANUAL and FINAL rows never change. */
+    suspend fun recomputeProvisional() = db.withTransaction {
+        val main = mainCurrency()
+        val table = rateTable()
+        expenseDao.getAll().filter { it.rateState == RateState.PROVISIONAL }.forEach { row ->
+            val currency = row.currency ?: return@forEach
+            val native = row.nativeCents ?: return@forEach
+            val converted = table.convert(currency, main, native, row.date) ?: return@forEach
+            expenseDao.update(row.copy(amountCents = converted.amountCents, rateState = converted.state))
+        }
+        tradeDao.getAll().filter { it.rateState == RateState.PROVISIONAL }.forEach { row ->
+            val currency = row.currency ?: return@forEach
+            val native = row.nativeCents ?: return@forEach
+            val converted = table.convert(currency, main, native, row.date) ?: return@forEach
+            tradeDao.update(row.copy(amountCents = converted.amountCents, rateState = converted.state))
+        }
+        cryptoTransferDao.getAll().filter { it.rateState == RateState.PROVISIONAL }.forEach { row ->
+            val currency = row.currency ?: return@forEach
+            val native = row.nativeCents ?: return@forEach
+            val converted = table.convert(currency, main, native, row.date) ?: return@forEach
+            cryptoTransferDao.update(row.copy(amountCents = converted.amountCents, rateState = converted.state))
+        }
+    }
+
+    /** Every stored rate and currency row, for bulk conversions (see [RateTable]). */
+    private suspend fun rateTable() = RateTable(rateDao.getAll(), currencyDao.getAll())
+
+    /**
+     * Rate from [from] to [to] on [date], as perUsd(to) / perUsd(from), each the last stored rate before [date]. Null if
+     * either has none. The state is given by [rateBetween].
+     */
+    private suspend fun rateOn(from: String, to: String, date: LocalDate): RateQuote? {
+        val fromRow = if (from == USD) null else rateDao.lastBefore(from, date) ?: return null
+        val toRow = if (to == USD) null else rateDao.lastBefore(to, date) ?: return null
+        val throughs = listOf(from, to).associateWith { currencyDao.ratesThrough(it) }
+        val (rate, state) = rateBetween(from, to, date, fromRow?.perUsd ?: 1.0, toRow?.perUsd ?: 1.0, throughs)
+        return RateQuote(rate, listOfNotNull(fromRow?.date, toRow?.date).max(), state)
+    }
+
+    /**
+     * Resolves the money fields of a row whose main amount is [amountCents]. A row in the main currency is checked as it
+     * is. A MANUAL row keeps its amount. Any other foreign row takes the main amount from the rate on [date].
+     */
+    private suspend fun settle(amountCents: Long, date: LocalDate, currency: String?, nativeCents: Long?, rateState: RateState?): Money {
+        val main = mainCurrency()
+        if (currency == null || rateState == RateState.MANUAL) {
+            requireMoney(main, currency, nativeCents, rateState, amountCents)
+            return Money(amountCents, currency, nativeCents, rateState)
+        }
+        val native = requireNotNull(nativeCents) { "A row in $currency needs its native amount" }
+        val converted = convert(currency, native, date)
+            ?: throw IllegalArgumentException("No exchange rate for $currency on $date; enter the amount in $main")
+        requireMoney(main, currency, native, converted.state, converted.amountCents)
+        return Money(converted.amountCents, currency, native, converted.state)
+    }
+
+    /** Money of a row whose main amount is [amountCents], unless [foreign] gives it. */
+    private suspend fun moneyOf(amountCents: Long, date: LocalDate, foreign: ForeignAmount?): Money =
+        settle(
+            amountCents = foreign?.mainCents ?: amountCents,
+            date = date,
+            currency = foreign?.currency,
+            nativeCents = foreign?.nativeCents,
+            rateState = foreign?.let { if (it.mainCents != null) RateState.MANUAL else null },
+        )
+
+    private suspend fun ExpenseEntity.settled(): ExpenseEntity = withMoney(settle(amountCents, date, currency, nativeCents, rateState))
 
     /** Removes the practice rows of the first-run tour; imported and manual rows are not touched. */
     suspend fun deleteTutorialRows() = expenseDao.deleteTutorialRows()
@@ -622,7 +1231,7 @@ class AccountingRepository(private val db: AppDatabase) {
     /** Refuses rows that are the account movement of a trade or a crypto transfer, or one side of a transfer between accounts: those change only through their owner. */
     suspend fun updateExpense(expense: ExpenseEntity) {
         refuseTradeMovement(expense.id)
-        expenseDao.update(expense)
+        expenseDao.update(expense.settled())
     }
 
     /** Refuses rows that are the account movement of a trade or a crypto transfer, or one side of a transfer between accounts: those are deleted only with their owner. */
@@ -680,13 +1289,15 @@ class AccountingRepository(private val db: AppDatabase) {
         amountCents: Long,
         note: String,
         store: Store?,
+        foreign: ForeignAmount? = null,
     ): Long = db.withTransaction {
-        val clean = checkTrade(ticker, quantity, amountCents)
+        val clean = checkTrade(ticker, quantity, foreign?.nativeCents ?: amountCents)
+        val money = moneyOf(amountCents, date, foreign)
         val movementId = if (store == null) {
             require(side == TradeSide.BUY) { "Only a purchase can be a gift" }
             null
         } else {
-            insertTradeMovement(date, clean, side, quantity, amountCents, store)
+            insertTradeMovement(date, clean, side, quantity, money, store)
         }
         tradeDao.insert(
             TradeEntity(
@@ -694,35 +1305,17 @@ class AccountingRepository(private val db: AppDatabase) {
                 ticker = clean,
                 side = side,
                 quantity = quantity,
-                amountCents = amountCents,
+                amountCents = money.amountCents,
                 note = note.trim(),
                 source = Source.MANUAL,
                 movementId = movementId,
-            ),
+            ).withMoney(money),
         )
     }
 
-    /** Balance-only movement of a manual trade on [store]. Returns its id. */
-    private suspend fun insertTradeMovement(
-        date: LocalDate,
-        clean: String,
-        side: TradeSide,
-        quantity: Double,
-        amountCents: Long,
-        store: Store,
-    ): Long = expenseDao.insert(
-        ExpenseEntity(
-            date = date,
-            amountCents = movementAmount(side, amountCents),
-            description = movementText(clean, quantity),
-            categoryId = null,
-            store = store,
-            method = PaymentMethod.DIRECT,
-            source = Source.MANUAL,
-            sourceRef = null,
-            kind = TxKind.TRANSFER,
-        ),
-    )
+    /** Balance-only movement of a manual trade on [store] (a purchase takes money out). Returns its id. */
+    private suspend fun insertTradeMovement(date: LocalDate, clean: String, side: TradeSide, quantity: Double, money: Money, store: Store): Long =
+        expenseDao.insert(movementRow(date, store, movementText(clean, quantity), money.forSide(side)))
 
     /**
      * Changes a trade and its movement together, in one transaction. A null [store] turns the trade into a gift
@@ -738,16 +1331,18 @@ class AccountingRepository(private val db: AppDatabase) {
         amountCents: Long,
         note: String,
         store: Store?,
+        foreign: ForeignAmount? = null,
     ) = db.withTransaction {
         val existing = requireNotNull(tradeDao.getById(id)) { "Unknown trade $id" }
         require(existing.asset == AssetClass.STOCK) { "Crypto trades are changed with updateCryptoTrade" }
         require(existing.movementId != null || existing.source == Source.MANUAL) { "Imported trades cannot be changed" }
         require(store != null || side == TradeSide.BUY) { "Only a purchase can be a gift" }
         require(store != null || existing.source == Source.MANUAL) { "Imported trades cannot become gifts" }
-        val clean = checkTrade(ticker, quantity, amountCents)
+        val clean = checkTrade(ticker, quantity, foreign?.nativeCents ?: amountCents)
+        val money = moneyOf(amountCents, date, foreign)
         val oldMovementId = existing.movementId
         val movementId = when {
-            oldMovementId == null -> store?.let { insertTradeMovement(date, clean, side, quantity, amountCents, it) }
+            oldMovementId == null -> store?.let { insertTradeMovement(date, clean, side, quantity, money, it) }
             store == null -> {
                 expenseDao.deleteById(oldMovementId)
                 null
@@ -757,10 +1352,9 @@ class AccountingRepository(private val db: AppDatabase) {
                 expenseDao.update(
                     movement.copy(
                         date = date,
-                        amountCents = movementAmount(side, amountCents),
                         description = movementText(clean, quantity),
                         store = store,
-                    ),
+                    ).withMoney(money.forSide(side)),
                 )
                 oldMovementId
             }
@@ -771,10 +1365,10 @@ class AccountingRepository(private val db: AppDatabase) {
                 ticker = clean,
                 side = side,
                 quantity = quantity,
-                amountCents = amountCents,
+                amountCents = money.amountCents,
                 note = note.trim(),
                 movementId = movementId,
-            ),
+            ).withMoney(money),
         )
     }
 
@@ -791,13 +1385,39 @@ class AccountingRepository(private val db: AppDatabase) {
     /** Crypto transfers (deposits and withdrawals), newest first. */
     fun observeCryptoTransfers(): Flow<List<CryptoTransferEntity>> = cryptoTransferDao.observeAll()
 
-    /** Cash on the crypto exchange: transfers and crypto trades. */
-    fun observeCryptoCash(): Flow<CryptoCash> =
-        combine(cryptoTransferDao.observeAll(), tradeDao.observeByAsset(AssetClass.CRYPTO)) { transfers, trades ->
-            cryptoCash(
-                transfers.map { it.amountCents },
-                trades.map { Trade(it.date, it.ticker, it.side, it.quantity, it.amountCents, it.note, it.id) },
-            )
+    /**
+     * Cash on the crypto exchange kept per currency: each amount is in its own currency (a row without one is the main
+     * currency). The total converts each currency at the newest rates.
+     */
+    fun observeExchangeCash(): Flow<ExchangeCash> =
+        combine(
+            cryptoTransferDao.observeAll(),
+            tradeDao.observeByAsset(AssetClass.CRYPTO),
+            rateDao.observeAll(),
+            currencyDao.observeAll(),
+            observeMainCurrency(),
+        ) { transfers, trades, rates, currencies, main ->
+            val table = RateTable(rates, currencies)
+            fun codeOf(currency: String?) = currency ?: main
+            val byCurrency = (transfers.map { codeOf(it.currency) } + trades.map { codeOf(it.currency) }).distinct().associateWith { code ->
+                cryptoCash(
+                    transfers.filter { codeOf(it.currency) == code }.map { it.nativeCents ?: it.amountCents },
+                    trades.filter { codeOf(it.currency) == code }.map {
+                        Trade(it.date, it.ticker, it.side, it.quantity, it.nativeCents ?: it.amountCents, it.note, it.id)
+                    },
+                )
+            }
+            var total = 0L
+            val missing = mutableSetOf<String>()
+            for ((code, cash) in byCurrency) {
+                val converted = table.convertLatest(code, main, cash.cashCents)
+                if (converted != null) {
+                    total += converted
+                } else if (cash.cashCents != 0L) {
+                    missing += code
+                }
+            }
+            ExchangeCash(byCurrency, total, missing)
         }
 
     /** One crypto transfer by id, or null if missing. */
@@ -811,20 +1431,22 @@ class AccountingRepository(private val db: AppDatabase) {
         quantity: Double,
         amountCents: Long,
         note: String,
+        foreign: ForeignAmount? = null,
     ): Long {
-        val clean = checkTrade(coin, quantity, amountCents)
+        val clean = checkTrade(coin, quantity, foreign?.nativeCents ?: amountCents)
+        val money = moneyOf(amountCents, date, foreign)
         return tradeDao.insert(
             TradeEntity(
                 date = date,
                 ticker = clean,
                 side = side,
                 quantity = quantity,
-                amountCents = amountCents,
+                amountCents = money.amountCents,
                 note = note.trim(),
                 source = Source.MANUAL,
                 movementId = null,
                 asset = AssetClass.CRYPTO,
-            ),
+            ).withMoney(money),
         )
     }
 
@@ -837,20 +1459,22 @@ class AccountingRepository(private val db: AppDatabase) {
         quantity: Double,
         amountCents: Long,
         note: String,
+        foreign: ForeignAmount? = null,
     ) = db.withTransaction {
         val existing = requireNotNull(tradeDao.getById(id)) { "Unknown trade $id" }
         require(existing.asset == AssetClass.CRYPTO) { "Trade $id is not a crypto trade" }
         require(existing.source != Source.IMPORT) { "Imported trades cannot be changed" }
-        val clean = checkTrade(coin, quantity, amountCents)
+        val clean = checkTrade(coin, quantity, foreign?.nativeCents ?: amountCents)
+        val money = moneyOf(amountCents, date, foreign)
         tradeDao.update(
             existing.copy(
                 date = date,
                 ticker = clean,
                 side = side,
                 quantity = quantity,
-                amountCents = amountCents,
+                amountCents = money.amountCents,
                 note = note.trim(),
-            ),
+            ).withMoney(money),
         )
     }
 
@@ -858,40 +1482,30 @@ class AccountingRepository(private val db: AppDatabase) {
      * Records a manual crypto deposit (positive) or withdrawal (negative) with its balance-only movement on [store]
      * in one transaction: a deposit is money out of the account. Returns the transfer id.
      */
-    suspend fun addCryptoTransfer(date: LocalDate, amountCents: Long, note: String, store: Store): Long = db.withTransaction {
-        require(amountCents != 0L) { "Crypto transfer amount must not be zero" }
-        val movementId = expenseDao.insert(
-            ExpenseEntity(
-                date = date,
-                amountCents = -amountCents,
-                description = CRYPTO_MOVEMENT_TEXT,
-                categoryId = null,
-                store = store,
-                method = PaymentMethod.DIRECT,
-                source = Source.MANUAL,
-                sourceRef = null,
-                kind = TxKind.TRANSFER,
-            ),
-        )
+    suspend fun addCryptoTransfer(date: LocalDate, amountCents: Long, note: String, store: Store, foreign: ForeignAmount? = null): Long = db.withTransaction {
+        require((foreign?.nativeCents ?: amountCents) != 0L) { "Crypto transfer amount must not be zero" }
+        val money = moneyOf(amountCents, date, foreign)
+        val movementId = expenseDao.insert(movementRow(date, store, CRYPTO_MOVEMENT_TEXT, money.negated()))
         cryptoTransferDao.insert(
             CryptoTransferEntity(
                 date = date,
-                amountCents = amountCents,
+                amountCents = money.amountCents,
                 note = note.trim(),
                 source = Source.MANUAL,
                 movementId = movementId,
-            ),
+            ).withMoney(money),
         )
     }
 
     /** Changes a manual crypto transfer and its movement together. Imported transfers have no movement, so they cannot change here. */
-    suspend fun updateCryptoTransfer(id: Long, date: LocalDate, amountCents: Long, note: String, store: Store) = db.withTransaction {
-        require(amountCents != 0L) { "Crypto transfer amount must not be zero" }
+    suspend fun updateCryptoTransfer(id: Long, date: LocalDate, amountCents: Long, note: String, store: Store, foreign: ForeignAmount? = null) = db.withTransaction {
+        require((foreign?.nativeCents ?: amountCents) != 0L) { "Crypto transfer amount must not be zero" }
         val existing = requireNotNull(cryptoTransferDao.getById(id)) { "Unknown crypto transfer $id" }
         val movementId = requireNotNull(existing.movementId) { "Imported crypto transfers cannot be changed" }
         val movement = requireNotNull(expenseDao.getById(movementId)) { "Missing movement for crypto transfer $id" }
-        expenseDao.update(movement.copy(date = date, amountCents = -amountCents, store = store))
-        cryptoTransferDao.update(existing.copy(date = date, amountCents = amountCents, note = note.trim()))
+        val money = moneyOf(amountCents, date, foreign)
+        expenseDao.update(movement.copy(date = date, store = store).withMoney(money.negated()))
+        cryptoTransferDao.update(existing.copy(date = date, note = note.trim()).withMoney(money))
     }
 
     /** Deletes a crypto transfer and its movement, which restores the store balance. */
@@ -912,21 +1526,56 @@ class AccountingRepository(private val db: AppDatabase) {
     /** Replaces the IMPORT trades; manual trades are kept. Imported trades have no balance movement. */
     suspend fun replaceImportedTrades(trades: List<Trade>) = db.withTransaction {
         trades.forEach { checkTrade(it.ticker, it.quantity, it.amountCents) }
+        val main = mainCurrency()
+        val table = if (main == WORKBOOK_CURRENCY) null else rateTable()
+        val money = trades.map { importedMoney(it.amountCents, it.date, table, main) }
         tradeDao.deleteBySource(Source.IMPORT)
         tradeDao.insertAll(
-            trades.map {
+            trades.mapIndexed { i, t ->
                 TradeEntity(
-                    date = it.date,
-                    ticker = it.ticker.trim(),
-                    side = it.side,
-                    quantity = it.quantity,
-                    amountCents = it.amountCents,
-                    note = it.note,
+                    date = t.date,
+                    ticker = t.ticker.trim(),
+                    side = t.side,
+                    quantity = t.quantity,
+                    amountCents = t.amountCents,
+                    note = t.note,
                     source = Source.IMPORT,
                     movementId = null,
-                )
+                ).withMoney(money[i])
             },
         )
+    }
+
+    /**
+     * Money of a workbook amount in euro: itself when the main currency is euro, else an euro row (see [ownMoney]).
+     */
+    private fun importedMoney(eur: Long, date: LocalDate, table: RateTable?, main: String): Money =
+        if (table == null) Money(eur, null, null, null) else ownMoney(WORKBOOK_CURRENCY, eur, date, table, main)
+
+    /**
+     * Money of [cents] in [currency]: itself when [currency] is the main one, else a row of [currency] with its native
+     * amount whose main amount comes from the rate on [date]. Throws when the rate is missing;
+     * see [ensureHistory] for the history that makes it present.
+     */
+    private fun ownMoney(currency: String, cents: Long, date: LocalDate, table: RateTable, main: String): Money {
+        if (currency == main) return Money(cents, null, null, null)
+        val converted = table.convert(currency, main, cents, date)
+            ?: throw IllegalArgumentException("No exchange rate for $currency or $main on $date; fetch the history first")
+        return Money(converted.amountCents, currency, cents, converted.state)
+    }
+
+    /**
+     * Adds [added] to the currencies of [store], after the ones it has. An account with no list has its main currency
+     * (when it has rows in it) or nothing as its base. An account that ends with the main currency alone keeps no list.
+     * Call it after the rows of the import are written, or before them when the store has none yet.
+     */
+    private suspend fun addAccountCurrencies(store: Store, main: String, added: Collection<String>) {
+        val listed = accountCurrencyDao.getForStore(store).map { it.currency }
+        val base = listed.ifEmpty { if (expenseDao.countInCurrency(store, main, main) > 0) listOf(main) else emptyList() }
+        val next = base + added.distinct().filter { it !in base }
+        if (next.size == base.size) return
+        accountCurrencyDao.deleteForStore(store)
+        if (next != listOf(main)) accountCurrencyDao.insertAll(next.mapIndexed { i, code -> AccountCurrencyEntity(store, code, i) })
     }
 
     /** Returns the trimmed ticker. */
@@ -938,7 +1587,21 @@ class AccountingRepository(private val db: AppDatabase) {
         return clean
     }
 
-    private fun movementAmount(side: TradeSide, amountCents: Long) = if (side == TradeSide.BUY) -amountCents else amountCents
+    /** Balance-only row of a transfer-like movement on [store]. */
+    private fun movementRow(date: LocalDate, store: Store, description: String, money: Money) = ExpenseEntity(
+        date = date,
+        amountCents = money.amountCents,
+        description = description,
+        categoryId = null,
+        store = store,
+        method = PaymentMethod.DIRECT,
+        source = Source.MANUAL,
+        sourceRef = null,
+        kind = TxKind.TRANSFER,
+        currency = money.currency,
+        nativeCents = money.nativeCents,
+        rateState = money.rateState,
+    )
 
     /** Neutral label such as "SYNTH ×10". */
     private fun movementText(ticker: String, quantity: Double) =
@@ -1004,6 +1667,9 @@ class AccountingRepository(private val db: AppDatabase) {
             prices = priceDao.getAll(),
             cryptoTransfers = cryptoTransferDao.getAll(),
             accounts = accountDao.getAll(),
+            currencies = currencyDao.getAll(),
+            accountCurrencies = accountCurrencyDao.getAll(),
+            rates = rateDao.getAll(),
         )
     }
 
@@ -1020,11 +1686,21 @@ class AccountingRepository(private val db: AppDatabase) {
             expenseDao.deleteAll()
             categoryDao.deleteAll()
             accountDao.deleteAll()
+            accountCurrencyDao.deleteAll()
+            currencyDao.deleteAll()
+            rateDao.deleteAll()
             val categoryIds = data.categories.map { it.id }.toSet()
             require(data.expenses.all { it.categoryId == null || it.categoryId in categoryIds }) { "Expense with a missing category" }
             require(data.rules.all { it.categoryId == null || it.categoryId in categoryIds }) { "Rule with a missing category" }
+            val main = data.currencies.firstOrNull { it.main }?.code ?: DEFAULT_MAIN_CURRENCY
+            data.expenses.forEach { requireMoney(main, it.currency, it.nativeCents, it.rateState, it.amountCents) }
+            data.trades.forEach { requireMoney(main, it.currency, it.nativeCents, it.rateState, it.amountCents) }
+            data.cryptoTransfers.forEach { requireMoney(main, it.currency, it.nativeCents, it.rateState, it.amountCents) }
             categoryDao.insertAll(data.categories)
             accountDao.insertAll(data.accounts)
+            currencyDao.upsertAll(data.currencies)
+            accountCurrencyDao.insertAll(data.accountCurrencies)
+            rateDao.upsertAll(data.rates)
             expenseDao.insertAll(data.expenses)
             ruleDao.insertAll(data.rules)
             tradeDao.insertAll(data.trades)
@@ -1038,6 +1714,54 @@ class AccountingRepository(private val db: AppDatabase) {
 private fun gainCategoryId(categories: List<CategoryEntity>): Long? {
     val income = categories.filter { it.kind == CategoryKind.INCOME }
     return (income.firstOrNull { it.key == INVESTMENT_INCOME_CATEGORY_KEY } ?: income.firstOrNull { it.key == OTHER_INCOME_CATEGORY_KEY })?.id
+}
+
+private fun ForeignAmount.negated() = ForeignAmount(currency, -nativeCents, mainCents?.let { -it })
+
+private fun ExpenseEntity.withMoney(m: Money) =
+    copy(amountCents = m.amountCents, currency = m.currency, nativeCents = m.nativeCents, rateState = m.rateState)
+
+private fun TradeEntity.withMoney(m: Money) =
+    copy(amountCents = m.amountCents, currency = m.currency, nativeCents = m.nativeCents, rateState = m.rateState)
+
+private fun CryptoTransferEntity.withMoney(m: Money) =
+    copy(amountCents = m.amountCents, currency = m.currency, nativeCents = m.nativeCents, rateState = m.rateState)
+
+private fun ExpenseEntity.money() = Money(amountCents, currency, nativeCents, rateState)
+
+private fun TradeEntity.money() = Money(amountCents, currency, nativeCents, rateState)
+
+private fun CryptoTransferEntity.money() = Money(amountCents, currency, nativeCents, rateState)
+
+/**
+ * The money of a row once [new] is the main currency (see [AccountingRepository.changeMainCurrency]). A row in [new]
+ * keeps its native amount as the main one. A row in the old main currency keeps its amount as its native one. A typed
+ * (MANUAL) row keeps its currency and converts its old main value. Any other row converts its native amount at [date].
+ * A rate that is missing is added to [missing], and the row keeps its money.
+ */
+private fun Money.toMain(date: LocalDate, old: String, new: String, table: RateTable, missing: MutableSet<String>): Money {
+    if (currency == new) return Money(nativeCents ?: amountCents, null, null, null)
+    // Zero is zero in every currency: a main-currency row of 0 has no native amount to keep.
+    if (currency == null && amountCents == 0L) return this
+    if (currency != null && rateState == RateState.MANUAL) {
+        val converted = table.convert(old, new, amountCents, date) ?: run {
+            missing += table.absent(old, new, date)
+            return this
+        }
+        return Money(converted.amountCents, currency, nativeCents, RateState.MANUAL)
+    }
+    val from = currency ?: old
+    val native = nativeCents ?: amountCents
+    val converted = table.convert(from, new, native, date) ?: run {
+        missing += table.absent(from, new, date)
+        return this
+    }
+    return Money(converted.amountCents, from, native, converted.state)
+}
+
+/** The invariant of the money fields (see [moneyProblem]), as an exception. */
+private fun requireMoney(main: String, currency: String?, nativeCents: Long?, rateState: RateState?, amountCents: Long) {
+    moneyProblem(main, currency, nativeCents, rateState, amountCents)?.let { throw IllegalArgumentException(it) }
 }
 
 /** Key of an account the app numbered (see [AccountingRepository.addAccount]). */

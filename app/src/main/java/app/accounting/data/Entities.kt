@@ -8,6 +8,7 @@ import androidx.room.PrimaryKey
 import app.accounting.model.AssetClass
 import app.accounting.model.CategoryKind
 import app.accounting.model.PaymentMethod
+import app.accounting.model.RateState
 import app.accounting.model.Source
 import app.accounting.model.Store
 import app.accounting.model.TradeSide
@@ -53,6 +54,10 @@ data class ExpenseEntity(
     @ColumnInfo(defaultValue = "'EXPENSE'") val kind: TxKind = TxKind.EXPENSE,
     /** The other row of a transfer between two accounts (each row holds the id of the other); null otherwise. */
     val peerId: Long? = null,
+    /** Currency of [nativeCents]; null (with the two below) = the main currency. [amountCents] is always in the main currency. */
+    val currency: String? = null,
+    val nativeCents: Long? = null,
+    val rateState: RateState? = null,
 )
 
 /** An account the user added. Bank and cash have no row: they always exist. */
@@ -91,6 +96,10 @@ data class TradeEntity(
     val source: Source,
     val movementId: Long?,
     @ColumnInfo(defaultValue = "'STOCK'") val asset: AssetClass = AssetClass.STOCK,
+    /** Currency of [nativeCents] (cost or proceeds); null = the main currency. See [ExpenseEntity.currency]. */
+    val currency: String? = null,
+    val nativeCents: Long? = null,
+    val rateState: RateState? = null,
 )
 
 /** A stock received as a gift: a manual stock buy with no account movement (other manual stock trades always have one). */
@@ -107,6 +116,35 @@ data class CryptoTransferEntity(
     val source: Source,
     /** The linked TRANSFER row in expenses (manual rows); null for imported rows. */
     val movementId: Long?,
+    /** Currency of [nativeCents]; null = the main currency. See [ExpenseEntity.currency]. */
+    val currency: String? = null,
+    val nativeCents: Long? = null,
+    val rateState: RateState? = null,
+)
+
+/** The currencies of an account, in the order the forms offer them. No rows = the main currency only. */
+@Entity(tableName = "account_currencies", primaryKeys = ["store", "currency"])
+data class AccountCurrencyEntity(
+    val store: Store,
+    val currency: String,
+    /** 0 is the currency the forms start with. */
+    val position: Int,
+)
+
+/** A currency the app knows. [main] marks the main currency; [ratesThrough] is the day up to which its rates are final. */
+@Entity(tableName = "currencies")
+data class CurrencyEntity(
+    @PrimaryKey val code: String,
+    val main: Boolean,
+    val ratesThrough: LocalDate?,
+)
+
+/** Units of [currency] for 1 USD on [date] (the close of that day). USD has no rows. */
+@Entity(tableName = "rates", primaryKeys = ["currency", "date"])
+data class RateEntity(
+    val currency: String,
+    val date: LocalDate,
+    val perUsd: Double,
 )
 
 /** Manual price per ticker (uppercase, trimmed). */

@@ -63,8 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.accounting.R
 import app.accounting.data.AccountingRepository
+import app.accounting.data.RateFetch
 import app.accounting.market.SymbolMatch
-import app.accounting.market.fetchEurCents
+import app.accounting.market.fetchPriceCents
 import app.accounting.market.searchSymbols
 import app.accounting.model.AssetClass
 import app.accounting.model.CategoryKind
@@ -166,9 +167,11 @@ internal object BudgetsSetting {
 @Composable
 fun AppShell(
     repository: AccountingRepository,
-    fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchEurCents(it) },
+    fetchPrices: suspend (Collection<String>) -> Map<String, Long?> = { fetchPriceCents(it, mainCurrencyCode) },
     search: suspend (String, Boolean) -> List<SymbolMatch>? = { query, crypto -> searchSymbols(query, crypto) },
     checkUpdates: suspend (Context) -> Outcome = { UpdateChecker.check(it) },
+    // The real network fetch comes from MainActivity; tests keep NO_NETWORK, so they never reach the network.
+    rateFetch: RateFetch = NO_NETWORK,
 ) {
     val context = LocalContext.current
     var buttonHapticsOn by rememberSaveable { mutableStateOf(ButtonHapticsSetting.isOn(context)) }
@@ -209,7 +212,7 @@ fun AppShell(
             CompositionLocalProvider(LocalTapHaptics provides buttonHapticsOn) {
                 // The modifier reads LocalTapHaptics where it is applied, so it sits inside the provider.
                 Box(Modifier.fillMaxSize().tapHaptics()) {
-                    AppContent(repository, buttonHapticsOn, onButtonHaptics, appLockOn, onAppLock, fetchPrices, search, checkUpdates)
+                    AppContent(repository, buttonHapticsOn, onButtonHaptics, appLockOn, onAppLock, fetchPrices, search, checkUpdates, rateFetch)
                 }
             }
         }
@@ -226,9 +229,17 @@ private fun AppContent(
     fetchPrices: suspend (Collection<String>) -> Map<String, Long?>,
     search: suspend (String, Boolean) -> List<SymbolMatch>?,
     checkUpdates: suspend (Context) -> Outcome,
+    rateFetch: RateFetch,
 ) {
     LaunchedEffect(Unit) { repository.ensureDefaultCategories() }
+    // Every screen formats money in the main currency; the database is the source.
+    LaunchedEffect(repository) { repository.observeMainCurrency().collect { mainCurrencyCode = it } }
     val scope = rememberCoroutineScope()
+    val mainCurrencyActions = MainCurrencyActions(
+        scope = scope,
+        hasStoredData = { repository.hasStoredData() },
+        change = { code -> repository.changeMainCurrency(code, fetch = rateFetch) },
+    )
 
     val context = LocalContext.current
     // Practice rows of an interrupted tour go at every start; the tour opens only on an empty ledger.
@@ -504,6 +515,7 @@ private fun AppContent(
                 Opened.TRANSACTION_EDIT -> key(editId, copyId) {
                     TransactionEditScreen(
                         repository, editId, editKind, onDone = close,
+                        ensureRates = { currency, date -> repository.ensureRates(currency, date, fetch = rateFetch) },
                         // Expenses saved during the tour are practice rows; the form shows the hint on top.
                         practice = tutorial != null,
                         // Only the tour moves to Home after a save; otherwise Back returns where the row was opened.
@@ -537,6 +549,7 @@ private fun AppContent(
                 Opened.TRADE_EDIT -> TradeEditScreen(
                     repository, editId, onDone = close,
                     asset = tradeAsset, initialTicker = tradeTicker,
+                    ensureRates = { currency, date -> repository.ensureRates(currency, date, fetch = rateFetch) },
                 )
                 Opened.CATEGORY_ENTRIES -> CategoryEntriesScreen(
                     repository,
@@ -594,6 +607,7 @@ private fun AppContent(
                     onImport = { returnTo = Opened.SETTINGS; opened = Opened.IMPORT },
                     onImportCashew = { returnTo = Opened.SETTINGS; opened = Opened.CASHEW_IMPORT },
                     onBackup = { returnTo = Opened.SETTINGS; opened = Opened.BACKUP },
+                    mainCurrency = mainCurrencyActions,
                     onCheckUpdates = onCheckUpdates,
                     updateCheck = updateCheckOn,
                     onUpdateCheck = onUpdateCheck,
@@ -620,14 +634,40 @@ private fun AppContent(
                     onOpenTransfer = { id -> openTransfer(id, Opened.CRYPTO_CASH) },
                     onAddTransfer = { openTransfer(null, Opened.CRYPTO_CASH) },
                 )
-                Opened.CRYPTO_TRANSFER_EDIT -> CryptoTransferEditScreen(repository, transferId, onDone = close)
-                Opened.ACCOUNT_TRANSFER_EDIT -> AccountTransferEditScreen(repository, accountTransferId, onDone = close)
-                Opened.ACCOUNTS -> AccountsScreen(repository, onBack = close)
+                Opened.CRYPTO_TRANSFER_EDIT -> CryptoTransferEditScreen(
+                    repository, transferId, onDone = close,
+                    ensureRates = { currency, date -> repository.ensureRates(currency, date, fetch = rateFetch) },
+                )
+                Opened.ACCOUNT_TRANSFER_EDIT -> AccountTransferEditScreen(
+                    repository, accountTransferId, onDone = close,
+                    ensureRates = { currency, date -> repository.ensureRates(currency, date, fetch = rateFetch) },
+                )
+                Opened.ACCOUNTS -> AccountsScreen(repository, onBack = close, onCurrencyAdded = {
+                    // In the app's scope, not the page's: a refresh already running goes on after the user leaves.
+                    scope.launch {
+                        try {
+                            repository.refreshRates(fetch = rateFetch)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // Silent: the rates stay as they were; the next try is the next currency added, or the next start.
+                        }
+                    }
+                })
                 Opened.CATEGORIES -> CategoriesScreen(repository, onBack = close)
                 Opened.BUDGETS -> BudgetsScreen(repository, onBack = close)
-                Opened.OPENING_BALANCES -> OpeningBalancesScreen(repository, onBack = close)
-                Opened.IMPORT -> ImportScreen(repository, onBack = close)
-                Opened.CASHEW_IMPORT -> CashewImportScreen(repository, onBack = close)
+                Opened.OPENING_BALANCES -> OpeningBalancesScreen(
+                    repository, onBack = close,
+                    ensureRates = { currency, date -> repository.ensureRates(currency, date, fetch = rateFetch) },
+                )
+                Opened.IMPORT -> ImportScreen(
+                    repository, onBack = close,
+                    history = { codes, oldest -> repository.ensureHistory(codes, oldest, fetch = rateFetch) },
+                )
+                Opened.CASHEW_IMPORT -> CashewImportScreen(
+                    repository, onBack = close,
+                    history = { codes, oldest -> repository.ensureHistory(codes, oldest, fetch = rateFetch) },
+                )
                 Opened.BACKUP -> BackupScreen(repository, appVersion = currentVersion, onBack = close)
                 Opened.NONE -> Unit
             }

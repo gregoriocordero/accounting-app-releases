@@ -9,7 +9,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.semantics.SemanticsActions
@@ -45,7 +45,7 @@ class TabLabelsTest {
     }
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val composeRule = createAndroidComposeRule<MainActivity>().waitsForDatabase()
 
     private val labels = listOf(
         R.string.tab_home,

@@ -210,18 +210,18 @@ class LedgerRepositoryTest {
         repo.ensureDefaultCategories()
 
         repo.setOpeningBalance(Store.BANK, 5000, LocalDate.of(2031, 1, 1))
-        assertEquals(5000L to LocalDate.of(2031, 1, 1), repo.observeManualOpenings().first()[Store.BANK])
+        assertEquals(5000L to LocalDate.of(2031, 1, 1), repo.observeManualOpenings().first()[Store.BANK]?.get("EUR"))
 
         repo.setOpeningBalance(Store.BANK, 7000, LocalDate.of(2031, 2, 1))
         repo.setOpeningBalance(Store.CASH, 300, LocalDate.of(2031, 1, 1))
         assertEquals(
             mapOf(Store.BANK to (7000L to LocalDate.of(2031, 2, 1)), Store.CASH to (300L to LocalDate.of(2031, 1, 1))),
-            repo.observeManualOpenings().first(),
+            repo.observeManualOpenings().first().mapValues { it.value.getValue("EUR") },
         )
         assertEquals(2, db.expenseDao().getAll().count { it.kind == TxKind.OPENING })
 
         repo.setOpeningBalance(Store.BANK, 0, LocalDate.of(2031, 2, 1))
-        assertNull(repo.observeManualOpenings().first()[Store.BANK])
+        assertNull(repo.observeManualOpenings().first()[Store.BANK]?.get("EUR"))
         assertEquals(mapOf(Store.BANK to 0L, Store.CASH to 300L), repo.observeBalances().first())
     }
 
@@ -233,7 +233,7 @@ class LedgerRepositoryTest {
         repo.replaceImported(listOf(imported(TxKind.OPENING, null, 9000, "synthetic!O1")), emptyList())
         repo.replaceImported(emptyList(), emptyList())
 
-        assertEquals(800L, repo.observeManualOpenings().first()[Store.POSTAL]?.first)
+        assertEquals(800L, repo.observeManualOpenings().first()[Store.POSTAL]?.get("EUR")?.first)
     }
 
     @Test
@@ -328,8 +328,8 @@ class LedgerRepositoryTest {
 
         repo.replaceImported(listOf(imported(TxKind.OPENING, null, 9000, "synthetic!O1")), emptyList())
 
-        assertNull(repo.observeManualOpenings().first()[Store.BANK])
-        assertEquals(300L to LocalDate.of(2031, 1, 1), repo.observeManualOpenings().first()[Store.CASH])
+        assertNull(repo.observeManualOpenings().first()[Store.BANK]?.get("EUR"))
+        assertEquals(300L to LocalDate.of(2031, 1, 1), repo.observeManualOpenings().first()[Store.CASH]?.get("EUR"))
         assertEquals(mapOf(Store.BANK to 9000L, Store.CASH to 300L), repo.observeBalances().first())
     }
 

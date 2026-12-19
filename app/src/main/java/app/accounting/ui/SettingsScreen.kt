@@ -1,6 +1,7 @@
 package app.accounting.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,12 +13,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -28,8 +38,12 @@ import androidx.compose.ui.unit.dp
 import app.accounting.R
 import app.accounting.ui.components.SectionHeader
 import app.accounting.ui.components.TopBarBack
+import app.accounting.ui.components.tapHaptics
 import app.accounting.ui.components.ValueRow
 import app.accounting.update.UpdateChecker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -42,6 +56,7 @@ fun SettingsScreen(
     onImport: () -> Unit,
     onImportCashew: () -> Unit,
     onBackup: () -> Unit,
+    mainCurrency: MainCurrencyActions? = null,
     onCheckUpdates: () -> Unit,
     updateCheck: Boolean = false,
     onUpdateCheck: (Boolean) -> Unit = {},
@@ -68,6 +83,7 @@ fun SettingsScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             SectionHeader(stringResource(R.string.settings_group_data), top = 16.dp)
             ValueRow(label = stringResource(R.string.acc_title), value = "", chevron = true, onClick = onAccounts)
+            if (mainCurrency != null) MainCurrencyRow(mainCurrency, onBackup)
             ValueRow(label = stringResource(R.string.categories), value = "", chevron = true, onClick = onCategories)
             if (budgets) ValueRow(label = stringResource(R.string.budgets_title), value = "", chevron = true, onClick = onMonthlyBudgets)
             ValueRow(label = stringResource(R.string.opening_title), value = "", chevron = true, onClick = onOpeningBalances)
@@ -159,6 +175,96 @@ fun SettingsScreen(
                 color = appColors().textSecondary,
             )
         }
+    }
+}
+
+/**
+ * What the main currency row needs from the app. [scope] is the app's scope, not the page's: a change goes on when the
+ * user leaves Settings. [change] converts everything and returns the codes whose rate is missing (nothing changed then).
+ */
+class MainCurrencyActions(
+    val scope: CoroutineScope,
+    val hasStoredData: suspend () -> Boolean,
+    val change: suspend (String) -> Set<String>,
+)
+
+/**
+ * The main currency row and its dialogs. Choosing another currency changes it at once when nothing is stored; otherwise
+ * it asks first. While the change runs, a dialog that cannot be dismissed shows the progress.
+ */
+@Composable
+private fun MainCurrencyRow(actions: MainCurrencyActions, onBackup: () -> Unit) {
+    val current = mainCurrencyCode
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var converting by remember { mutableStateOf<String?>(null) }
+    var missing by remember { mutableStateOf<Set<String>?>(null) }
+    val convert: suspend (String) -> Unit = { code ->
+        converting = code
+        try {
+            val lacking = actions.change(code)
+            if (lacking.isNotEmpty()) missing = lacking.sorted().toSet()
+        } finally {
+            converting = null
+        }
+    }
+
+    ValueRow(label = stringResource(R.string.settings_main_currency), value = current, chevron = true, onClick = { picking = true })
+    if (picking) {
+        CurrencyPickerDialog(
+            chosen = listOf(current),
+            locked = emptySet(),
+            single = true,
+            title = stringResource(R.string.settings_main_currency),
+            onDone = { codes ->
+                picking = false
+                val code = codes.single()
+                if (code != current) actions.scope.launch { if (actions.hasStoredData()) pending = code else convert(code) }
+            },
+            onDismiss = { picking = false },
+        )
+    }
+    pending?.let { code ->
+        AlertDialog(
+            modifier = Modifier.tapHaptics(),
+            onDismissRequest = { pending = null },
+            title = { Text(stringResource(R.string.settings_main_change_title, code)) },
+            text = { Text(stringResource(R.string.settings_main_change_text, current, code)) },
+            confirmButton = {
+                TextButton(onClick = { pending = null; actions.scope.launch { convert(code) } }) {
+                    Text(stringResource(R.string.settings_main_change))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { pending = null; onBackup() }) { Text(stringResource(R.string.settings_main_backup)) }
+                    TextButton(onClick = { pending = null }) { Text(stringResource(R.string.edit_cancel)) }
+                }
+            },
+        )
+    }
+    if (converting != null) {
+        AlertDialog(
+            modifier = Modifier.tapHaptics(),
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.width(16.dp))
+                    Text(stringResource(R.string.settings_main_converting))
+                }
+            },
+            confirmButton = {},
+        )
+    }
+    missing?.let { codes ->
+        AlertDialog(
+            modifier = Modifier.tapHaptics(),
+            onDismissRequest = { missing = null },
+            text = { Text(stringResource(R.string.settings_main_missing, codes.joinToString(", "))) },
+            confirmButton = { TextButton(onClick = { missing = null }) { Text(stringResource(R.string.settings_main_ok)) } },
+        )
     }
 }
 

@@ -21,7 +21,7 @@ class CashewCsvTest {
         "Main Account,1500.0,EUR,Salary,,2026-03-01 09:00:00.000,true,null,Work,,0xff4caf50,work.png,,,",
         "Main Account,-200.0,EUR,Main Account Transfer Out,\"Transferred Balance\nMain Account → Savings\",2026-03-04 10:00:30.000,false,null,Balance Correction,,0xff607d8b,charts.png,,,",
         "Savings,200.0,EUR,Savings Transfer In,\"Transferred Balance\nMain Account → Savings\",2026-03-04 10:00:31.000,true,null,Balance Correction,,0xff607d8b,charts.png,,,",
-        "Travel Card,-42.75,USD,Hotel,,2026-03-06 19:45:00.000,false,null,Travel,,0xff9c27b0,hotel.png,,,",
+        "Travel Card,-42.75,zzz,Hotel,,2026-03-06 19:45:00.000,false,null,Travel,,0xff9c27b0,hotel.png,,,",
         "Main Account,900.0,EUR,Loan from a friend,,2026-03-07 12:00:00.000,true,TransactionSpecialType.debt,Loans,,0xff795548,,,,",
     )
 
@@ -32,26 +32,39 @@ class CashewCsvTest {
         val file = CashewCsv.parse(fixture)
         assertEquals(
             listOf(
-                CashewRow(LocalDate.of(2026, 3, 2), 1250, TxKind.EXPENSE, "Lunch · Restaurants", "Main Account", "Food", 2),
-                CashewRow(LocalDate.of(2026, 3, 3), 700, TxKind.EXPENSE, "Coffee, \"big\" size", "Main Account", "Food", 3),
-                CashewRow(LocalDate.of(2026, 3, 3), -400, TxKind.EXPENSE, "Money back", "Main Account", "Food", 4),
-                CashewRow(LocalDate.of(2026, 3, 1), 150000, TxKind.INCOME, "Salary", "Main Account", "Work", 5),
+                CashewRow(LocalDate.of(2026, 3, 2), 1250, TxKind.EXPENSE, "Lunch · Restaurants", "Main Account", "Food", 2, "EUR"),
+                CashewRow(LocalDate.of(2026, 3, 3), 700, TxKind.EXPENSE, "Coffee, \"big\" size", "Main Account", "Food", 3, "EUR"),
+                CashewRow(LocalDate.of(2026, 3, 3), -400, TxKind.EXPENSE, "Money back", "Main Account", "Food", 4, "EUR"),
+                CashewRow(LocalDate.of(2026, 3, 1), 150000, TxKind.INCOME, "Salary", "Main Account", "Work", 5, "EUR"),
                 CashewRow(
                     LocalDate.of(2026, 3, 4), -20000, TxKind.TRANSFER,
-                    "Main Account Transfer Out · Transferred Balance Main Account → Savings", "Main Account", null, 6,
+                    "Main Account Transfer Out · Transferred Balance Main Account → Savings", "Main Account", null, 6, "EUR",
                 ),
                 CashewRow(
                     LocalDate.of(2026, 3, 4), 20000, TxKind.TRANSFER,
-                    "Savings Transfer In · Transferred Balance Main Account → Savings", "Savings", null, 7,
+                    "Savings Transfer In · Transferred Balance Main Account → Savings", "Savings", null, 7, "EUR",
                 ),
-                CashewRow(LocalDate.of(2026, 3, 7), 90000, TxKind.TRANSFER, "Loan from a friend", "Main Account", null, 9),
+                CashewRow(LocalDate.of(2026, 3, 7), 90000, TxKind.TRANSFER, "Loan from a friend", "Main Account", null, 9, "EUR"),
             ),
             file.rows,
         )
         assertEquals(listOf("Main Account", "Savings"), file.accounts)
         assertEquals(emptyMap<SkipReason, Int>(), file.skipped)
         assertEquals(0, file.badDates)
-        assertEquals(mapOf("USD" to 1), file.otherCurrencies)
+        assertEquals(mapOf("ZZZ" to 1), file.otherCurrencies)
+    }
+
+    @Test
+    fun rowsInOtherCurrencyCodesKeepTheirCodeAndUnknownCodesAreListed() {
+        val file = CashewCsv.parse(
+            csv(
+                "Main Account,-10.0,usd,Dinner,,2026-03-04 19:00:00.000,false,null,Food,,0x,cutlery.png,,,",
+                "Main Account,-1500.0,JPY,Sushi,,2026-03-05 19:00:00.000,false,null,Food,,0x,cutlery.png,,,",
+                "Main Account,-0.5,zzz,Coin,,2026-03-06 19:00:00.000,false,null,Food,,0x,cutlery.png,,,",
+            ),
+        )
+        assertEquals(listOf("USD", "JPY"), file.rows.map { it.currency })
+        assertEquals(mapOf("ZZZ" to 1), file.otherCurrencies)
     }
 
     @Test
@@ -79,14 +92,14 @@ class CashewCsvTest {
         val rows = CashewCsv.parse(
             csv("Main Account,-30.0,EUR,Stats,,2026-03-05 09:00:00.000,false,null,Charts,,0x,charts.png,,,"),
         ).rows
-        assertEquals(CashewRow(LocalDate.of(2026, 3, 5), 3000, TxKind.EXPENSE, "Stats", "Main Account", "Charts", 2), rows.single())
+        assertEquals(CashewRow(LocalDate.of(2026, 3, 5), 3000, TxKind.EXPENSE, "Stats", "Main Account", "Charts", 2, "EUR"), rows.single())
     }
 
     @Test
     fun columnsAreFoundByNameInAnyOrder() {
         val text = "date,AMOUNT,Currency, account ,category name,title\r\n2026-03-02 13:05:00.000,-12.5,eur,Main Account,Food,Lunch"
         assertEquals(
-            CashewRow(LocalDate.of(2026, 3, 2), 1250, TxKind.EXPENSE, "Lunch", "Main Account", "Food", 2),
+            CashewRow(LocalDate.of(2026, 3, 2), 1250, TxKind.EXPENSE, "Lunch", "Main Account", "Food", 2, "EUR"),
             CashewCsv.parse(text).rows.single(),
         )
     }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cur_title">Currencies</string>
+    <string name="cur_currencies">Currencies</string>
+    <string name="cur_search">Search by name or code</string>
+    <string name="cur_has_entries">Has entries</string>
+    <string name="cur_note">Exchange rates come from Yahoo Finance. Only currency codes and dates are sent.</string>
+    <string name="cur_rates_date">Rates: Yahoo Finance, %1$s</string>
+    <string name="cur_rates_date_pattern">MMM d</string>
+    <string name="cur_no_rate">No rate for %1$s: not in the total</string>
+    <string name="cur_approx">≈ %1$s</string>
+    <string name="settings_main_currency">Main currency</string>
+    <string name="settings_main_change_title">Change to %1$s?</string>
+    <string name="settings_main_change_text">Totals, budgets and prices are converted from %1$s to %2$s: each entry with the rate of the day before its date, from Yahoo Finance. Your accounts keep their currencies. Export a backup first.</string>
+    <string name="settings_main_change">Change</string>
+    <string name="settings_main_backup">Backup</string>
+    <string name="settings_main_converting">Converting…</string>
+    <string name="settings_main_missing">No exchange rates for %1$s. Nothing was changed. Check the internet connection and try again.</string>
+    <string name="settings_main_ok">OK</string>
+</resources>

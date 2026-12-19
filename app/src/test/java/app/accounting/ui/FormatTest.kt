@@ -50,6 +50,58 @@ class FormatTest {
         assertNull(parseAmountToCents("€"))
     }
 
+    @Test
+    fun formatCentsOtherCurrencies() {
+        assertEquals("$1,234.56", formatCents(123456, Locale.US, "USD").plainSpaces())
+        assertEquals("£1,234.56", formatCents(123456, Locale.UK, "GBP").plainSpaces())
+        assertEquals("1.234,56 USD", formatCents(123456, Locale.ITALY, "USD").plainSpaces())
+        assertEquals("¥1,235", formatCents(123456, Locale.US, "JPY").plainSpaces())
+        assertEquals("1.235 JPY", formatCents(123456, Locale.ITALY, "JPY").plainSpaces())
+        assertEquals("CA$1,234.56", formatCents(123456, Locale.US, "CAD").plainSpaces())
+    }
+
+    @Test
+    fun formatCentsNegativeAndHalfUpWithoutDecimals() {
+        assertEquals("−$1,234.56", formatCents(-123456, Locale.US, "USD").plainSpaces())
+        assertEquals("−¥2", formatCents(-150, Locale.US, "JPY").plainSpaces())
+        assertEquals("¥2", formatCents(150, Locale.US, "JPY").plainSpaces())
+    }
+
+    @Test
+    fun formatCentsDefaultsToTheMainCurrency() {
+        assertEquals("€1,234.56", formatCents(123456, Locale.US).plainSpaces())
+        try {
+            mainCurrencyCode = "USD"
+            assertEquals("$1,234.56", formatCents(123456, Locale.US).plainSpaces())
+        } finally {
+            mainCurrencyCode = "EUR"
+        }
+        assertEquals("€1,234.56", formatCents(123456, Locale.US).plainSpaces())
+    }
+
+    @Test
+    fun currencyNameStartsWithCapital() {
+        assertEquals("US Dollar", currencyName("USD", Locale.US))
+        assertEquals("Dollaro statunitense", currencyName("USD", Locale.ITALY))
+    }
+
+    @Test
+    fun parseAcceptsCurrencyMarks() {
+        assertEquals(1250L, parseAmountToCents("US$ 12,50"))
+        assertEquals(1250L, parseAmountToCents("12.50 USD"))
+        assertEquals(1250L, parseAmountToCents("12,50 usd"))
+        assertEquals(300L, parseAmountToCents("CA$3"))
+        assertEquals(120000L, parseAmountToCents("¥ 1.200"))
+        assertNull(parseAmountToCents("1 234,56 USD"))
+        assertNull(parseAmountToCents("USD"))
+    }
+
+    @Test
+    fun parseSignedCentsAcceptsCurrencyMarks() {
+        assertEquals(-1200L, parseSignedCents("-12 USD"))
+        assertEquals(1200L, parseSignedCents("€ 12"))
+    }
+
     private fun dec(text: String) = parseDecimalInput(text)?.toPlainString()
 
     @Test

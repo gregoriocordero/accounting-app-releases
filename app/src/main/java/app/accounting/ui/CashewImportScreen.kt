@@ -53,11 +53,16 @@ import app.accounting.ui.components.screenPadding
 import app.accounting.ui.components.tapHaptics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun CashewImportScreen(repository: AccountingRepository, onBack: () -> Unit) {
+fun CashewImportScreen(
+    repository: AccountingRepository,
+    onBack: () -> Unit,
+    history: HistoryFetch = { codes, oldest -> repository.ensureHistory(codes, oldest) },
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -70,12 +75,14 @@ fun CashewImportScreen(repository: AccountingRepository, onBack: () -> Unit) {
     // Counts the picks, so that choosing the same file again (the same uri) reads it again.
     var picks by rememberSaveable { mutableIntStateOf(0) }
     var reading by remember { mutableStateOf(false) }
+    var readingRates by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var confirming by remember { mutableStateOf(false) }
     var choosingFor by remember { mutableStateOf<String?>(null) }
     val accounts by remember { repository.observeAccounts() }.collectAsState(initial = null)
     val categories by remember { repository.observeCategories() }.collectAsState(initial = null)
+    val main by remember { repository.observeMainCurrency() }.collectAsState(initial = null)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
         if (picked != null) {
@@ -114,6 +121,17 @@ fun CashewImportScreen(repository: AccountingRepository, onBack: () -> Unit) {
             busy = true
             errorText = null
             try {
+                val mainCode = repository.observeMainCurrency().first()
+                readingRates = true
+                val failed = try {
+                    fetchImportRates(rows.map { it.currency }.toSet() - mainCode, mainCode, rows.minOfOrNull { it.date }, history)
+                } finally {
+                    readingRates = false
+                }
+                if (failed.isNotEmpty()) {
+                    errorText = context.getString(R.string.import_rates_failed, failed.sorted().joinToString(", "))
+                    return@launch
+                }
                 withContext(Dispatchers.IO) { repository.replaceCashew(rows, accountMap) }
                 imported = rows.size
                 // Forget the file, so a rotation does not offer the same import again.
@@ -233,6 +251,7 @@ fun CashewImportScreen(repository: AccountingRepository, onBack: () -> Unit) {
             }
 
             if (reading || busy) Column(Modifier.screenPadding()) { CircularProgressIndicator() }
+            if (readingRates) Column(Modifier.screenPadding()) { Text(stringResource(R.string.import_rates_reading)) }
 
             errorText?.let { Column(Modifier.screenPadding()) { Text(it, color = MaterialTheme.colorScheme.error) } }
 
@@ -253,13 +272,28 @@ fun CashewImportScreen(repository: AccountingRepository, onBack: () -> Unit) {
                     Column {
                         loadedFile.accounts.forEach { name ->
                             val store = accountMap[name]
+                            val codes = loadedFile.rows.filter { it.account.equals(name, ignoreCase = true) }.map { it.currency }.distinct()
                             ValueRow(
                                 label = name.ifBlank { stringResource(R.string.cashew_default_name) },
                                 value = if (store == null) stringResource(R.string.cashew_new_account) else storeLabel(store, loadedAccounts),
+                                supporting = if (main != null && codes.any { it != main }) {
+                                    stringResource(R.string.cashew_account_currencies, codes.joinToString(", "))
+                                } else {
+                                    null
+                                },
                                 chevron = true,
                                 onClick = { choosingFor = name },
                             )
                         }
+                    }
+                }
+                if (main != null && loadedFile.rows.any { it.currency != main }) {
+                    Column(Modifier.screenPadding()) {
+                        Text(
+                            stringResource(R.string.cur_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors().textSecondary,
+                        )
                     }
                 }
                 if (newNames.isNotEmpty() || hasSkipped(loadedFile)) {

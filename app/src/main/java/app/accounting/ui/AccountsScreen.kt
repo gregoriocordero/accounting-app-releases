@@ -40,26 +40,35 @@ import app.accounting.ui.components.FormField
 import app.accounting.ui.components.PillButton
 import app.accounting.ui.components.SectionHeader
 import app.accounting.ui.components.TopBarBack
+import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
 import kotlinx.coroutines.launch
 
 /**
- * Bank and cash, the user's open accounts and the closed ones. Close and Delete show only after the balances and
- * the used stores have loaded, so the wrong one never flashes.
+ * Bank and cash, the user's open accounts and the closed ones. A tap on an open account opens its dialog: the name
+ * (the user's accounts only) and its currencies. Close and Delete show only after the balances and the used stores
+ * have loaded, so the wrong one never flashes. [onCurrencyAdded] runs when a save adds a currency to an account.
  */
 @Composable
-fun AccountsScreen(repository: AccountingRepository, onBack: () -> Unit) {
+fun AccountsScreen(
+    repository: AccountingRepository,
+    onBack: () -> Unit,
+    onCurrencyAdded: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     val t = appColors()
     val accounts = rememberAccounts(repository)
-    val balances by remember { repository.observeBalances() }.collectAsState(initial = null)
+    val currencyBalances by remember { repository.observeCurrencyBalances() }.collectAsState(initial = null)
+    val listedCurrencies by remember { repository.observeAccountCurrencies() }.collectAsState(initial = emptyMap())
+    val entryCurrencies by remember { repository.observeEntryCurrencies() }.collectAsState(initial = emptyMap())
     val used by remember { repository.observeUsedStores() }.collectAsState(initial = null)
-    val ready = balances != null && used != null
+    val ready = currencyBalances != null && used != null
+    val main = mainCurrencyCode
     val open = accounts.filter { !it.closed }
     val closed = accounts.filter { it.closed }
 
     var addOpen by rememberSaveable { mutableStateOf(false) }
-    var renameStore by rememberSaveable { mutableStateOf<Store?>(null) }
+    var editStore by rememberSaveable { mutableStateOf<Store?>(null) }
     var closeStore by rememberSaveable { mutableStateOf<Store?>(null) }
     var notEmptyStore by rememberSaveable { mutableStateOf<Store?>(null) }
     var deleteStore by rememberSaveable { mutableStateOf<Store?>(null) }
@@ -72,27 +81,32 @@ fun AccountsScreen(repository: AccountingRepository, onBack: () -> Unit) {
         it.store to listOf(storeLabel(it.store, accounts), storeLabel(it.store, accounts, short = true))
     }
 
+    /** The currencies of an account: the listed ones, else the main currency alone. */
+    fun currenciesOf(store: Store): List<String> = listedCurrencies[store] ?: listOf(main)
+    /** Currencies with a non-zero balance: an account closes only when all of them are zero. */
+    fun nonZeroOf(store: Store): Map<String, Long> = currencyBalances?.get(store).orEmpty().filterValues { it != 0L }
+
     fun closeNameDialog() {
         addOpen = false
-        renameStore = null
+        editStore = null
         dialogError = null
     }
 
-    /** Checks the name locally for localized messages; the repository re-checks and its messages are shown. */
-    fun submitName(typed: String, exceptStore: Store?, apply: suspend (String) -> Unit) {
-        val problem = accountNameProblem(typed, exceptStore, shownNames)
-        if (problem != null) {
-            dialogError = if (problem == AccountNameProblem.BLANK) blankMsg else duplicateMsg
-            return
-        }
-        val clean = typed.trim()
+    /** A typed name's error message for the dialog, or null when it is fine. */
+    fun nameError(typed: String, exceptStore: Store?): String? =
+        accountNameProblem(typed, exceptStore, shownNames)?.let { if (it == AccountNameProblem.BLANK) blankMsg else duplicateMsg }
+
+    /** Runs a save of a dialog and closes it; the repository's messages show in the dialog. */
+    fun save(addedCurrency: Boolean, write: suspend () -> Unit) {
         scope.launch {
             try {
-                apply(clean)
+                write()
                 closeNameDialog()
             } catch (e: IllegalArgumentException) {
                 dialogError = e.message
+                return@launch
             }
+            if (addedCurrency) onCurrencyAdded()
         }
     }
 
@@ -110,17 +124,20 @@ fun AccountsScreen(repository: AccountingRepository, onBack: () -> Unit) {
             }
             items(open, key = { it.store.name }) { account ->
                 val label = storeLabel(account.store, accounts)
+                val codes = currenciesOf(account.store)
+                val supporting = codes.joinToString(", ").takeIf { codes != listOf(main) }
                 if (isBuiltIn(account)) {
-                    AccountRow(label = label, onClick = null, action = null)
+                    AccountRow(label = label, supporting = supporting, onClick = { dialogError = null; editStore = account.store }, action = null)
                 } else {
                     val isUsed = used?.contains(account.store) == true
                     val closeDesc = stringResource(R.string.acc_close_named, label)
                     val deleteDesc = stringResource(R.string.cat_delete_named, label)
                     AccountRow(
                         label = label,
+                        supporting = supporting,
                         onClick = {
                             dialogError = null
-                            renameStore = account.store
+                            editStore = account.store
                         },
                         action = if (!ready) {
                             null
@@ -128,7 +145,7 @@ fun AccountsScreen(repository: AccountingRepository, onBack: () -> Unit) {
                             {
                                 TextButton(
                                     onClick = {
-                                        if ((balances?.get(account.store) ?: 0L) == 0L) {
+                                        if (nonZeroOf(account.store).isEmpty()) {
                                             closeStore = account.store
                                         } else {
                                             notEmptyStore = account.store
@@ -156,6 +173,7 @@ fun AccountsScreen(repository: AccountingRepository, onBack: () -> Unit) {
                     val reopenDesc = stringResource(R.string.acc_reopen_named, label)
                     AccountRow(
                         label = label,
+                        supporting = null,
                         onClick = null,
                         action = {
                             TextButton(
@@ -181,26 +199,50 @@ fun AccountsScreen(repository: AccountingRepository, onBack: () -> Unit) {
     }
 
     if (addOpen) {
-        AccountNameDialog(
+        AccountDialog(
             title = stringResource(R.string.acc_add),
-            initial = "",
+            initialName = "",
+            initialCurrencies = listOf(main),
+            locked = emptySet(),
             error = dialogError,
-            onConfirm = { typed -> submitName(typed, null) { repository.addAccount(it) } },
+            onConfirm = { typed, codes ->
+                val name = typed.orEmpty().trim()
+                val problem = nameError(name, null)
+                if (problem != null) {
+                    dialogError = problem
+                } else {
+                    save(addedCurrency = codes != listOf(main)) {
+                        val store = repository.addAccount(name)
+                        repository.setAccountCurrencies(store, codes)
+                    }
+                }
+            },
             onDismiss = ::closeNameDialog,
         )
     }
 
-    val renaming = renameStore
-    if (renaming != null) {
-        val shownName = storeLabel(renaming, accounts)
-        AccountNameDialog(
-            title = stringResource(R.string.acc_rename_title),
-            initial = shownName,
+    val editing = editStore
+    if (editing != null) {
+        val shownName = storeLabel(editing, accounts)
+        val userAccount = editing != Store.BANK && editing != Store.CASH
+        AccountDialog(
+            title = if (userAccount) stringResource(R.string.acc_rename_title) else shownName,
+            // Bank and cash have no name to change; the postal account keeps its shown (localized) name unless the user types another.
+            initialName = if (userAccount) shownName else null,
+            initialCurrencies = currenciesOf(editing),
+            locked = entryCurrencies[editing].orEmpty(),
             error = dialogError,
-            // Unchanged name: close without saving, or the postal account would store its shown (localized) text.
-            onConfirm = { typed ->
-                if (typed.trim() == shownName) closeNameDialog()
-                else submitName(typed, renaming) { repository.renameAccount(renaming, it) }
+            onConfirm = { typed, codes ->
+                val newName = typed?.trim()?.takeIf { it != shownName }
+                val problem = newName?.let { nameError(it, editing) }
+                if (problem != null) {
+                    dialogError = problem
+                } else {
+                    save(addedCurrency = codes.any { it !in currenciesOf(editing) }) {
+                        if (newName != null) repository.renameAccount(editing, newName)
+                        if (codes != currenciesOf(editing)) repository.setAccountCurrencies(editing, codes)
+                    }
+                }
             },
             onDismiss = ::closeNameDialog,
         )
@@ -228,7 +270,8 @@ fun AccountsScreen(repository: AccountingRepository, onBack: () -> Unit) {
 
     notEmptyStore?.let { store ->
         val name = storeLabel(store, accounts)
-        val balance = formatCents(balances?.get(store) ?: 0L)
+        // Every currency with a balance: the account closes only at zero in each of them.
+        val balance = nonZeroOf(store).entries.joinToString(" · ") { formatCents(it.value, currency = it.key) }
         AlertDialog(
             modifier = Modifier.tapHaptics(),
             onDismissRequest = { notEmptyStore = null },
@@ -283,54 +326,87 @@ internal fun clampAccountName(typed: String): String = typed.take(MAX_ACCOUNT_NA
 /** Bank and cash: always there, no row in the accounts table, nothing to change. */
 private fun isBuiltIn(account: AccountEntity) = account.store == Store.BANK || account.store == Store.CASH
 
-/** One account: a label, and at its end an optional action (a text button). */
+/** One account: a label with the codes of its currencies under it when [supporting] is set, and at its end an optional action (a text button). */
 @Composable
-private fun AccountRow(label: String, onClick: (() -> Unit)?, action: (@Composable () -> Unit)?) {
+private fun AccountRow(label: String, supporting: String?, onClick: (() -> Unit)?, action: (@Composable () -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(start = 24.dp, end = if (action != null) 12.dp else 24.dp),
+            .padding(start = 24.dp, end = if (action != null) 12.dp else 24.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = appColors().textPrimary,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodyLarge, color = appColors().textPrimary)
+            if (supporting != null) {
+                Text(text = supporting, style = MaterialTheme.typography.bodySmall, color = appColors().textSecondary)
+            }
+        }
         action?.invoke()
     }
 }
 
+/**
+ * The dialog of an account, new or open: the name when [initialName] is set (bank and cash have none), and the row of
+ * its currencies, which opens the picker. [locked] currencies cannot be removed. [onConfirm] gets the typed name (null
+ * without a name field) and the chosen codes, first one first.
+ */
 @Composable
-private fun AccountNameDialog(
+private fun AccountDialog(
     title: String,
-    initial: String,
+    initialName: String?,
+    initialCurrencies: List<String>,
+    locked: Set<String>,
     error: String?,
-    onConfirm: (String) -> Unit,
+    onConfirm: (name: String?, currencies: List<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(initial) }
+    var name by rememberSaveable { mutableStateOf(initialName.orEmpty()) }
+    var currencies by rememberSaveable(stateSaver = CurrencyListSaver) { mutableStateOf(initialCurrencies) }
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         modifier = Modifier.tapHaptics(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            FormField(
-                value = name,
-                // The name stops at the limit: the rest of a longer typed or pasted text is dropped.
-                onValueChange = { name = clampAccountName(it) },
-                label = stringResource(R.string.cat_name),
-                error = error,
-            )
+            Column {
+                if (initialName != null) {
+                    FormField(
+                        value = name,
+                        // The name stops at the limit: the rest of a longer typed or pasted text is dropped.
+                        onValueChange = { name = clampAccountName(it) },
+                        label = stringResource(R.string.cat_name),
+                        error = error,
+                    )
+                } else if (error != null) {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                }
+                ValueRow(
+                    label = stringResource(R.string.cur_currencies),
+                    value = currencies.joinToString(", "),
+                    onClick = { pickerOpen = true },
+                    chevron = true,
+                )
+            }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name) }) { Text(stringResource(R.string.edit_save)) }
+            TextButton(onClick = { onConfirm(if (initialName != null) name else null, currencies) }) { Text(stringResource(R.string.edit_save)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.edit_cancel)) }
         },
     )
+    if (pickerOpen) {
+        CurrencyPickerDialog(
+            chosen = currencies,
+            locked = locked,
+            single = false,
+            onDone = {
+                currencies = it
+                pickerOpen = false
+            },
+            onDismiss = { pickerOpen = false },
+        )
+    }
 }

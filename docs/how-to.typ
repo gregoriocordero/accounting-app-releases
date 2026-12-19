@@ -35,9 +35,9 @@ Bold words are the buttons, tabs and titles on the screen, written as in the Eng
 
 == What the app does <howto-overview>
 
-Accounting tracks your money on your Android phone: the balance of each account (your bank account, your cash and any other account you add, such as savings), what you spent and earned by category, month and year, your refunds, your stock and crypto investments, and charts of how it all changes. You type your entries by hand, or import them from your Excel workbook or from a Cashew export.
+Accounting tracks your money on your Android phone: the balance of each account (your bank account, your cash and any other account you add, such as savings), what you spent and earned by category, month and year, your refunds, your stock and crypto investments, and charts of how it all changes. You type your entries by hand, or import them from your Excel workbook or from a Cashew export. An account can hold other currencies too (see *Other currencies*).
 
-Your data stays on the phone. The app needs no account and no internet connection, apart from the check for a new version, which runs only when you ask or, if you turn it on, once a day (see *Update the app*), the two manuals in *Help*, which open online (see *Settings and language*), and the prices of your holdings if you turn on *Market prices* (*Prezzi di mercato*) (see *Turn on market prices*), and the Yahoo Finance page of a holding, which opens in the browser when you tap *Open on Yahoo Finance* (*Apri su Yahoo Finance*) (see *Open a stock on Yahoo Finance*).
+Your data stays on the phone. The app needs no account and no internet connection, apart from the check for a new version, which runs only when you ask or, if you turn it on, once a day (see *Update the app*), the two manuals in *Help*, which open online (see *Settings and language*), and the prices of your holdings if you turn on *Market prices* (*Prezzi di mercato*) (see *Turn on market prices*), the exchange rates, only while you use a currency other than the main one (see *Other currencies*), and the Yahoo Finance page of a holding, which opens in the browser when you tap *Open on Yahoo Finance* (*Apri su Yahoo Finance*) (see *Open a stock on Yahoo Finance*).
 
 == Install the app <howto-install>
 
@@ -148,14 +148,14 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 
 The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in *About* (*Informazioni*) in *Settings*, is off by default, also after an update. Turn it on to check once a day, when the app opens. While it is off, the app contacts GitHub only when you tap *Check for updates*. It also reminds you once a week: a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) offers *Check now* (*Controlla ora*), which runs the check, or *Later* (*Più tardi*), which waits another week. The reminder does not show at the first start or while the tour runs.
 
-#shot("settings.png", [The *Settings* page, with its five groups and the installed version in *About*.])
+#shot("settings.png", [The *Settings* page: the groups *Data*, *Investments* and *App*. The row *Main currency* is the second one of *Data*.])
 
 *Result:* the update keeps your data. Before each update the app saves a copy of its database in its own folder, and keeps the three most recent copies. The check reads only the public list of releases and sends no personal data.
 
 // ---------------------------------------------------------------- 2 Workbook
 = Bring in your data
 
-Your money can come into the app from an Excel workbook#idx("Excel workbook") or from a Cashew export. The Excel import reads the year sheets, the opening balances and the investment sheet, and never changes your workbook. The Cashew import reads the CSV file that Cashew saves, and does not change it either. Both are in *Settings*, under *Data*.
+Your money can come into the app from an Excel workbook#idx("Excel workbook") or from a Cashew export. The Excel import reads the year sheets, the opening balances and the investment sheet, and never changes your workbook. The workbook is in euro: with another main currency, its amounts are converted with the rate of their day. The Cashew import reads the CSV file that Cashew saves, and does not change it either. Both are in *Settings*, under *Data*.
 
 == Start from the example <howto-example>
 
@@ -270,9 +270,9 @@ Cashew is another budget app. It can save your entries as a CSV file, and the ap
 + If the app already holds entries, export a backup first (see *Back up and restore your data*): an import cannot be undone with one tap.
 + Tap *Import* (*Importa*). A dialog says that the entries of an earlier Cashew import are replaced and that the entries you added by hand or from Excel stay. Tap *Import* again to confirm, or *Cancel* (*Annulla*) to stop.
 
-#shot("import_cashew.png", [The *Import from Cashew* page: the file, the preview and the account rows.])
+#shot("import_cashew.png", [The *Import from Cashew* page: the file, the preview, the account rows and a skipped row with an unknown currency.])
 
-The preview shows, when they apply: the rows to import, the expenses (with how many are refunds), the earnings, *Transfers, balance corrections and loans*, one row for each Cashew account, the *New categories* that will be created, and *Skipped rows*: rows whose amount is not a number, zero amounts, unreadable dates, and rows in another currency, shown as *Not in euro*.
+The preview shows, when they apply: the rows to import, the expenses (with how many are refunds), the earnings, *Transfers, balance corrections and loans*, one row for each Cashew account, the *New categories* that will be created, and *Skipped rows*: rows whose amount is not a number, zero amounts, unreadable dates, and rows whose currency the app does not offer, shown as *Unknown currency*.
 
 How the rows are read:
 
@@ -280,7 +280,7 @@ How the rows are read:
 - *Transfers.* Transfers between your accounts, balance corrections and loans marked as lent or borrowed change only the balances. Long-term loans cannot be told apart from other entries, so they count as expenses or earnings.
 - *Descriptions.* The title, the subcategory and the note become the description, separated by " · ".
 - *Categories.* A Cashew category with the same name as a category of the app, in the language of the phone, uses that category. Other names become new categories.
-- *Currency.* Only euro accounts are imported. Rows in another currency are counted under *Skipped rows*.
+- *Currency.* Each row keeps its own currency, and its account gets that currency. Rows whose currency the app does not offer are counted under *Skipped rows*, as *Unknown currency* (*Valuta sconosciuta*). The import reads the exchange rates first; if one is missing, nothing is imported.
 - *Not read.* Budgets, goals, and unpaid or future entries are not in the CSV file, so they are not imported.
 
 *Starting balance.*#idx("Cashew", "starting balance") Cashew saves the starting amount of a new account as a balance correction (*Balance Correction*, or *Correzione saldo* in Italian). The import brings it in as a balance change, so no opening balance is needed. After the import, compare the balance of each account with Cashew. If you typed an opening balance for that account in the app, set it to zero (see *Set the opening balances*).
@@ -389,7 +389,111 @@ Use this when you do not import a workbook, to record the money each account hel
   shot("howto_opening_filled.png", [The same page with three amounts and dates.]),
 )
 
-*Result:* the balances on *Home*#idx("Home", "account balances") start from these amounts. A new account starts at zero, and its starting amount is typed here. Each account has one opening balance: saving a new value replaces the old one, and zero removes it. An import replaces the opening balance of any account the workbook sets (see *What an import replaces and what it keeps*).
+*Result:* the balances on *Home*#idx("Home", "account balances") start from these amounts. A new account starts at zero, and its starting amount is typed here. Each account has one opening balance for each currency it holds: saving a new value replaces the old one, and zero removes it. An import replaces the opening balance of any account the workbook sets (see *What an import replaces and what it keeps*).
+
+// ---------------------------------------------------------------- 3b Other currencies
+= Other currencies <howto-currencies>
+
+An account can hold money in more than one currency. Your totals are always in one currency, the *main currency* (*Valuta principale*)#idx("Main currency"), which is euro at first. An amount in another currency is turned into the main currency with an *exchange rate* (*tasso di cambio*)#idx("Exchange rate") from Yahoo Finance. If you use only euro, nothing here applies to you, and the app works as before.#idx("Currencies")
+
+== Add a currency to an account#idx("Accounts page", "currencies") <howto-currency-add>
+
++ Open *Settings* (the gear at the top right of *Home*) and tap *Accounts* (*Conti*). Tap an account. The dialog opens for every account, the bank account and cash too.
++ Tap *Currencies* (*Valute*)#idx("Currencies", "of an account"). In the picker, search by name or code, tap the currencies you want, and tap *Save* (*Salva*).
++ Tap *Save* (*Salva*) in the account dialog.
+
+#shot("account_currencies.png", [The *Currencies* picker of an account: *Euro* and *US Dollar* are ticked, and both say *Has entries*.])
+
+The currencies you chose are listed in the order you chose them. The first one is the one the forms start with. A currency that already has entries says *Has entries* (*Ha voci*) and cannot be removed.
+
+*Result:* the account holds the currency, with a balance of its own. Each currency of an account has its own balance.
+
+== Use an account in one other currency only#idx("Currencies", "one currency only") <howto-currency-only>
+
++ Open *Settings*, tap *Accounts* (*Conti*), tap the account and tap *Currencies* (*Valute*).
++ Untick the euro and choose the other currency only. Tap *Save* (*Salva*) in the picker, then in the account dialog.
+
+*Result:* the account holds only that currency. Its entries and its balance are in that currency, and its row on *Home* shows its own amount, with the value in the main currency under it. A currency with entries cannot be unticked, so do this before the first entry of the account.
+
+== Enter an expense in another currency#idx("Currencies", "expense") <howto-currency-expense>
+
++ On *Home*, tap *Add expense* (*Aggiungi spesa*). Choose the account.
++ If the account holds more than one currency, the chips *Currency* (*Valuta*) appear under the account chips. Tap the currency you paid in.
++ Type the amount. The label shows the symbol of the currency, for example *Amount (\$)* (*Importo (\$)*).
++ Read the row *In EUR* (*In EUR*)#idx("Currencies", "value in the main currency"), with EUR as main currency. It shows the value in the main currency and the rate, for example `1 USD = €0.9371 · Dec 18, 2026`. The date uses the medium date style of the phone language. The rate is the one of the day before the date of the entry, so an entry of 19 December uses the rate of 18 December.
++ Tap *Save* (*Salva*).
+
+#shot("expense_currency.png", [An expense of 50 US dollars: the row *In EUR* shows €46.86 at the rate of 18 December, for an entry of 19 December.])
+
+*Result:* the entry counts in *Spent*, in its category and in the balance of its account, in the main currency. The entry keeps its own amount: its row in *Activity* shows its own amount, and the line under it starts with ≈ and the value in the main currency. If the row says *Rate not final yet* (*Tasso non ancora definitivo*)#idx("Not final yet"), the rate of that day is not complete yet. The app recalculates the entry after the next refresh of the rates.
+
+== Correct the value by hand, or go back to the rate#idx("Currencies", "typed value")#idx("Use the rate") <howto-currency-correct>
+
+Sometimes the amount that left your account is not the one the rate gives, for example because of the card fee. Then type the value.
+
++ On the entry form, tap the row *In EUR* (with another main currency, its code). The dialog *Value in EUR* (*Valore in EUR*) opens.
++ Type the value in the main currency, and tap *Save* (*Salva*).
++ To go back to the rate, open the dialog again and tap *Use the rate* (*Usa il tasso*). This button is shown only when you have typed a value.
+
+*Result:* the row says *Typed by you* (*Inserito da te*). A refresh of the rates never changes a value you typed. The value counts in *Activity*, *Summary* and the budgets. *Home* shows each balance at the newest rate, so a typed value does not change *Home*. Without a rate, for example without an internet connection, the row says *No rate: enter the value in EUR* (*Nessun tasso: inserisci il valore in EUR*), and *Save* stays off until you type the value.
+
+== Move money between two currencies#idx("Transfer", "between currencies")#idx("Currencies", "transfer") <howto-currency-transfer>
+
++ On *Home*, tap *Transfer* (*Trasferimento*). Choose the *From* account and its currency, then the *To* account and its currency.
++ Type *Amount sent (€)* (*Importo inviato (€)*), in the currency of the *From* account. The field shows the symbol of that currency.
++ If the two currencies differ, *Amount received* (*Importo ricevuto*) is filled in with the exchange rate. Type it if the bank gave you another one.
++ Tap *Save* (*Salva*).
+
+#shot("transfer_currency.png", [A transfer inside the *Travel card* account, from euro to US dollars: 100 sent and 106.71 received.])
+
+*Result:* the *From* account goes down by the amount sent, and the *To* account goes up by the amount received, each in its own currency. A transfer is neither spending nor earning. When one side is in the main currency, both rows book the amount of that side. The two rows are linked, and you change or delete the transfer as any other transfer (see *Move money between accounts*).
+
+The two sides can be the same account. To change money inside one account, for example from euro to US dollars, choose that account as *From* and as *To*, each with its currency.
+
+== Buy or sell in another currency#idx("Trade", "another currency")#idx("Currencies", "trade") <howto-currency-trade>
+
++ Open *Investments* (*Investimenti*) and tap *Add trade* (*Aggiungi operazione*), or tap *Trade* (*Operazione*) on *Home*.
++ Choose *Buy* (*Acquisto*) or *Sell* (*Vendita*), then type the ticker or the coin, the quantity and the price.
++ If the account holds more than one currency, tap the currency of the price under *Currency* (*Valuta*). The price label shows its symbol, for example *Price per share (\$)* (*Prezzo per azione (\$)*). A coin takes one of the currencies its exchange holds cash in, with the main currency first.
++ Tap *Save* (*Salva*).
+
+#shot("trade_currency.png", [A purchase of 10 shares at \$25 in US dollars: the total is \$250.00, and the row *In EUR* shows €234.28 at the rate of 18 December.])
+
+*Result:* the trade is booked in its currency: a stock trade on its account, a coin trade on the cash of the exchange in that currency. The costs and gains are shown in the main currency, and the cost of a trade is at the rate of the day before it. A gift has no currency and is always in the main currency.
+
+== Set the opening balance of each currency#idx("Opening balance", "each currency") <howto-currency-opening>
+
++ Open *Settings*, then *Opening balances* (*Saldi iniziali*).
++ Each account shows one line for each currency it holds. Type the amount in that currency. The date of the account is the same for all its lines.
++ A foreign amount takes the value of its date's rate, unless you typed the value in the main currency, as in the entry form. Without a rate, *Save* waits for that line.
++ A zero clears the opening balance of that currency.
+
+#shot("opening_currency.png", [The *Opening balances* page: the lines *Travel card · EUR* and *Travel card · USD*, one for each currency of the account.])
+
+*Result:* the balance of each currency starts from its own opening balance.
+
+== Read Home with several currencies#idx("Home", "several currencies") <howto-currency-home>
+
++ An account with only the main currency looks as before.
++ An account with one other currency shows its own amount. Under its name, the value in the main currency is shown with *≈* (for example `≈ €46.86`).
++ An account with several currencies shows its total in the main currency. Under its name, the amount of each currency is listed, for example `€500.00 · $1,200.00`.
++ When another currency is in use, a line under the total says *Rates: Yahoo Finance, Dec 19* (*Tassi: Yahoo Finance, 19 dic*). It is the earliest date up to which the rates of the currencies in use are complete.
++ A currency with no rate is left out of the total, and the line *No rate for USD: not in the total* (*Nessun tasso per USD: non incluso nel totale*) names it.
+
+#shot("home_currencies.png", [*Home* with the *Savings* account in euro and US dollars: the total, the amounts under the name, and the rates line.])
+
+*Result:* the total uses the newest rate of each currency. A rate that was final never changes a saved entry. An entry with *Rate not final yet* is recalculated after the next refresh.
+
+== Change the main currency#idx("Main currency", "change") <howto-main-currency>
+
+The main currency is the one of all totals, budgets and prices. Before you change it, export a backup (see *Back up and restore your data*). A backup made with this version cannot be restored with an older version of the app.
+
++ Open *Settings*, tap *Main currency* (*Valuta principale*), the second row of the *Data* group (see the figure of *Settings*), and choose the new currency. If the ledger holds entries, budgets or prices, the dialog *Change to USD?* (*Passare a USD?*) asks first. It says: *Totals, budgets and prices are converted from EUR to USD: each entry with the rate of the day before its date, from Yahoo Finance. Your accounts keep their currencies. Export a backup first.* (*I totali, i budget e i prezzi sono convertiti da EUR a USD: ogni voce con il tasso del giorno precedente alla sua data, da Yahoo Finance. I tuoi conti mantengono le loro valute. Esporta prima un backup.*) Its buttons are *Change* (*Cambia*), *Backup* (*Backup*) and *Cancel* (*Annulla*). Without stored data the change is made at once.
++ Wait for *Converting…* (*Conversione in corso…*). The app reads the rates of every currency in use.
++ If a rate is missing, nothing changes. The dialog says *No exchange rates for USD. Nothing was changed. Check the internet connection and try again.* (*Nessun tasso di cambio per USD. Non è cambiato nulla. Controlla la connessione a Internet e riprova.*), with the missing codes separated by commas.
+
+
+*Result:* the totals, budgets and prices are shown in the new currency. Every entry keeps its own currency, and its value in the new main currency comes from the rate of its date. A value you typed by hand on an entry in another currency is converted too, at the rate of its date, and stays marked *Typed by you*. An entry already in the new main currency loses its typed value, since it has no second value any more. Changing back gives that entry the rate of its date, not the mark *Typed by you*: only a backup made before the change brings such a typed value back. Budgets and prices are converted at the newest rate. A transfer with one side in the new main currency books the amount of that side on both rows. Your accounts keep their currencies.
 
 // ---------------------------------------------------------------- 4 Everyday entries
 = Everyday entries
@@ -458,7 +562,7 @@ This works for an expense, a refund, an earning or a transfer. A transfer betwee
 
 #pair(
   shot("activity.png", [The *Activity* tab with its filters.]),
-  shot("howto_edit_expense.png", [The *Edit expense* form, with *Delete* under *Save*.]),
+  shot("howto_edit_expense.png", [The *Edit expense* form, with *Duplicate* and *Delete* under *Save*.]),
 )
 
 *Result:* the entry is changed, or deleted for good.
@@ -470,7 +574,7 @@ Two kinds of entry are special. The bank row of an investment trade changes only
 Use this for an expense, a refund or an earning that you make again, for example a regular purchase. The copy is a new entry, and the original does not change.
 
 + Open *Activity* (*Movimenti*), move to the month, and tap the entry you want to repeat. Its form opens with the saved values, titled *Edit expense* (*Modifica spesa*) or *Edit earning* (*Modifica entrata*).
-+ Tap *Duplicate* (*Duplica*)#idx("Duplicate"), between *Save* and *Delete*. A new form opens, titled *Add expense* (*Aggiungi spesa*) or *Add earning* (*Aggiungi entrata*), with the same amount, type, category, account, payment method and description as the original, and with today's date.
++ Tap *Duplicate* (*Duplica*)#idx("Duplicate"), under *Save* (*Salva*), above *Delete*. With the *Currency* chips on the form, scroll down to reach it. A new form opens, titled *Add expense* (*Aggiungi spesa*) or *Add earning* (*Aggiungi entrata*), with the same amount, type, category, account, payment method and description as the original, and with today's date.
 + Change what is different, for example the date or the amount, and tap *Save*.
 
 *Result:* the new entry appears in *Activity* and counts like any other entry. Nothing is stored until you tap *Save*, and the original stays as it was. Changes you typed in the original form and did not save are not copied. A refund is copied as a refund. Transfers, trades and opening balances have no *Duplicate* button. If the account of the original is closed, the copy starts on *Bank* (*Banca*).
@@ -593,7 +697,7 @@ Set the current price#idx("Price")#idx("Price", "typing") of a holding so that i
 == See the trades of one stock <howto-stock>
 
 + Open *Investments* and tap a holding or a closed position, for example *AAA*.#idx("Stock page")#idx("Investments", "stock page")
-+ The stock page shows its *Value* (*Valore*) with the shares, the average cost#idx("Average cost") and the gain in percent, then the *Price per share (€)* and, with a price, the *Unrealized gain*#idx("Unrealized gain") (*Utile non realizzato*) row with the gain in euro and percent. A closed position adds *Realized gain*#idx("Realized gain") (*Utile realizzato*) with its percent. Gains are green and losses red, with the sign kept.
++ The stock page shows its *Value* (*Valore*) with the shares, the average cost#idx("Average cost") and the gain in percent, then the *Price per share (€)* and, with a price, the *Unrealized gain*#idx("Unrealized gain") (*Utile non realizzato*) row with the gain in the main currency and percent. A closed position adds *Realized gain*#idx("Realized gain") (*Utile realizzato*) with its percent. Gains are green and losses red, with the sign kept.
 + Below, the trades of the stock are listed by day, newest first, each with its quantity and price per share. A purchase received as a gift is listed as *Gift*.
 + Tap a trade to open its form. *Save* or *Back* returns to the stock page, and Back again to *Investments*.
 
@@ -643,7 +747,7 @@ The top of the *Stocks* chip shows figures for stocks only. Crypto has its own c
 
 - *Market value*#idx("Market value") (*Valore di mercato*): the open holdings at their prices. When a price is missing, the label reads *Value (missing prices at cost)* (*Valore (prezzi mancanti al costo)*) and that holding counts at its cost.
 - *Invested* (*Investito*): the money you put into the open holdings.
-- *Unrealized* (*Non realizzato*): the gain or loss, in euro and percent, of the open holdings that have a price. It appears only when known.
+- *Unrealized* (*Non realizzato*): the gain or loss, in the main currency and percent, of the open holdings that have a price. It appears only when known.
 - *Realized* (*Realizzato*): the gain or loss of your sales, shown only when it is not zero. It counts as *Investment income* in *Earnings*, in the month of the sale, and a loss lowers that income. The sale itself is not an earning and no balance changes. A sale whose purchase is not in the app, such as a workbook sale missing from *Titoli*, has no gain to count.
 
 Gains are green and losses red, with the sign kept; zero stays in the normal colour.
@@ -882,7 +986,7 @@ The app starts with 24 spending categories#idx("Default categories") and 6 earni
 
 The gear at the top right of *Home* opens *Settings*#idx("Settings"), which has five groups with a heading each: *Data* (*Dati*), *Investments* (*Investimenti*), *App* (*App*), *Help* (*Aiuto*) and *About* (*Informazioni*).
 
-- *Data* holds *Accounts* (*Conti*), where you add, rename, close and delete accounts (see *Add an account*), *Categories*, where you add, rename and delete categories (see the section above), *Monthly budgets* (*Budget mensili*), where you set a budget for each category (see *Set a monthly budget*), *Opening balances* (*Saldi iniziali*), *Import from Excel* (*Importa da Excel*), *Import from Cashew* (*Importa da Cashew*) and *Export and restore* (*Esporta e ripristina*).
+- *Data* holds *Accounts* (*Conti*), where you add, rename, close and delete accounts (see *Add an account*), the currencies of each account (see *Add a currency to an account*), *Main currency* (*Valuta principale*), where you change the currency of the totals (see *Change the main currency*), *Categories*, where you add, rename and delete categories (see the section above), *Monthly budgets* (*Budget mensili*), where you set a budget for each category (see *Set a monthly budget*), *Opening balances* (*Saldi iniziali*), *Import from Excel* (*Importa da Excel*), *Import from Cashew* (*Importa da Cashew*) and *Export and restore* (*Esporta e ripristina*).
 - *Investments* holds two switches. *Investments tab* (*Scheda Investimenti*) is on by default. Off hides the tab, *Trade* and the *Investments* row on *Home*, but keeps your trades and other data, and the profits of sales still count in *Earned*. *Market prices* (*Prezzi di mercato*) is off by default and fetches prices from the internet (see *Turn on market prices*).
 - *App* holds three switches. *Budgets* (*Budget*) is on by default. Off hides the budgets on *Summary* and the *Monthly budgets* row, but keeps the budgets you set (see *Check your budgets on Summary*). *Button vibration* (*Vibrazione dei pulsanti*) is on by default (see *Turn button vibration on or off*). *App lock* (*Blocco dell'app*) is off by default (see *Lock the app*).
 - *Help*#idx("Help") holds *Show the tour*#idx("Show the tour") (*Mostra la guida*), which replays the first-start tour without deleting your entries, *User manual*#idx("User manual") (*Manuale d'uso*) and *App documentation*#idx("App documentation") (*Documentazione dell'app*). The last two open this manual and the reference of the screens as PDFs for your installed version, in the browser, and need an internet connection.
@@ -922,7 +1026,7 @@ The preview shows how many rows had no matching rule.#idx("Problems", "many rows
 
 == Some rows are missing after the Cashew import <howto-problem-cashew>
 
-- Look at *Skipped rows* in the preview. A line *Not in euro* counts the rows of other currencies, which are not imported (see *Import from Cashew*).#idx("Problems", "rows missing after the Cashew import")
+- Look at *Skipped rows* in the preview. A line *Unknown currency* counts the rows whose currency the app does not offer, which are not imported (see *Import from Cashew*).#idx("Problems", "rows missing after the Cashew import")
 - Check that the export used *All Time*, and that the account of the missing rows was selected in Cashew's export. Export again and import again: the new import replaces the earlier Cashew entries.
 
 == The balances do not match my workbook <howto-problem-balance>
@@ -948,7 +1052,7 @@ Menu names differ between phone makers. Clearing the storage deletes all entries
 
 == Where is my data stored, and is it sent anywhere? <howto-problem-privacy>
 
-Only on the phone#idx("Privacy"), in the private storage of the app. The app sends no entries, balances or documents to any server. It goes online#idx("Internet") only for the daily update check, which reads the public list of releases on GitHub, when you open the manuals from *Help*, and, if you turn on *Market prices*, to fetch prices. Only the ticker symbols are sent for prices. The row *Open on Yahoo Finance* opens a page in the browser when you tap it: the app sends nothing for it, and the browser sends the symbol in the address. The app does not turn off the backup of Android, so if your phone backs up app data to your Google account, that backup may include your data. Check the backup settings of your phone.
+Only on the phone#idx("Privacy"), in the private storage of the app. The app sends no entries, balances or documents to any server. It goes online#idx("Internet") only for the daily update check, which reads the public list of releases on GitHub, when you open the manuals from *Help*, and, if you turn on *Market prices*, to fetch prices. Only the ticker symbols are sent for prices. The exchange rates come from Yahoo Finance only while the app uses another currency (an account or an entry in a currency other than the main one); then only the currency codes and dates are sent. With one currency, nothing is sent for rates. The row *Open on Yahoo Finance* opens a page in the browser when you tap it: the app sends nothing for it, and the browser sends the symbol in the address. The app does not turn off the backup of Android, so if your phone backs up app data to your Google account, that backup may include your data. Check the backup settings of your phone.
 
 // ---------------------------------------------------------------- 9 Glossary
 = Glossary <howto-glossary>
@@ -981,6 +1085,9 @@ Only on the phone#idx("Privacy"), in the private storage of the app. The app sen
   [Movement], [A line that changes an account balance, shown in the list of an account, in a total, or in *Activity*.],
   [Budget], [A monthly spending limit for one expense category, set in *Monthly budgets*. *Summary* shows how much of it you have used.],
   [Market symbol], [The symbol that *Market prices* uses to fetch the price of a stock or coin, for example with an exchange suffix such as `.DE`.],
+  [Main currency], [The currency of all totals, budgets and prices. Euro at first. You can change it in *Settings*, *Main currency*.],
+  [Exchange rate], [How much one unit of a currency is worth in the main currency on a day. The app gets it from Yahoo Finance.],
+  [Not final yet], [A rate that the app may still recalculate: the rate of an entry that is newer than the last complete refresh of its currency. Shown as *Rate not final yet*.],
   [Cashew export], [The CSV file that the budget app Cashew writes with *Export CSV File*. *Import from Cashew* reads it.],
   [Backup], [A copy of all your data in one zip file with an Excel workbook and your rules, made with *Export* or *Automatic backup* and loaded with *Restore from a file*. Keep it private.],
 )
@@ -990,7 +1097,7 @@ Only on the phone#idx("Privacy"), in the private storage of the app. The app sen
 
 = Index
 
-This index lists the subjects of this manual, with the pages where each one is explained. An Italian label of the app points to the English term to look up.#see-also("Riepilogo", "Summary")#see-also("Movimenti", "Activity")#see-also("Andamento", "Trends")#see-also("Investimenti", "Investments")#see-also("Scheda Investimenti", "Investments tab")#see-also("Impostazioni", "Settings")#see-also("Aggiungi spesa", "Add expense")#see-also("Elimina", "Delete")#see-also("Duplica", "Duplicate")#see-also("Conto corrente", "Bank account")#see-also("Contanti", "Cash")#see-also("Conto postale", "Postal account")#see-also("Conti", "Accounts page")#see-also("Categorie", "Categories page")#see-also("Saldi iniziali", "Opening balance")#see-also("Importa da Excel", "Import from Excel")#see-also("Importa da Cashew", "Import from Cashew")#see-also("Esporta e ripristina", "Export and restore")#see-also("Ripristina da un file", "Restore from a file")#see-also("Budget mensili", "Monthly budgets")#see-also("Prezzi di mercato", "Market prices")#see-also("Blocco dell'app", "App lock")#see-also("Vibrazione dei pulsanti", "Button vibration")#see-also("Simbolo di mercato", "Market symbol")#see-also("Apri su Yahoo Finance", "Open on Yahoo Finance")#see-also("Entrata", "Earning")#see-also("Trasferimento", "Transfer")#see-also("Operazione", "Trade")#see-also("Rimborso", "Refund")#see-also("Speso", "Spent")#see-also("Entrate", "Earned")#see-also("Azioni", "Stocks")#see-also("Cripto", "Crypto")#see-also("Regalo", "Gift")#see-also("Carta di credito", "Credit card")#see-also("Metodo di pagamento", "Payment method")#see-also("Aggiorna prezzi", "Refresh prices")#see-also("Prezzi non trovati", "Prices not found")#see-also("Posizioni chiuse", "Closed positions")#see-also("Posizioni aperte", "Holdings")#see-also("Cerca", "Search")#see-also("Analizza", "Analyze")#see-also("Importa", "Import")#see-also("Mostra la guida", "Show the tour")#see-also("Manuale d'uso", "User manual")#see-also("Documentazione dell'app", "App documentation")#see-also("Aiuto", "Help")#see-also("Informazioni", "About")#see-also("Mese", "Period")#see-also("Anno", "Period")#see-also("Altro", "Other category")#see-also("Altre entrate", "Other income")#see-also("Carte", "Cards")#see-also("Per categoria", "By category")#see-also("Liquidità sull'exchange", "Cash on the exchange")#see-also("Altri investimenti", "Other investments")#see-also("Fondo pensione", "Pension fund")#see-also("Saldo", "Balance")
+This index lists the subjects of this manual, with the pages where each one is explained. An Italian label of the app points to the English term to look up.#see-also("Riepilogo", "Summary")#see-also("Movimenti", "Activity")#see-also("Andamento", "Trends")#see-also("Investimenti", "Investments")#see-also("Scheda Investimenti", "Investments tab")#see-also("Impostazioni", "Settings")#see-also("Aggiungi spesa", "Add expense")#see-also("Elimina", "Delete")#see-also("Duplica", "Duplicate")#see-also("Conto corrente", "Bank account")#see-also("Contanti", "Cash")#see-also("Conto postale", "Postal account")#see-also("Conti", "Accounts page")#see-also("Categorie", "Categories page")#see-also("Saldi iniziali", "Opening balance")#see-also("Importa da Excel", "Import from Excel")#see-also("Importa da Cashew", "Import from Cashew")#see-also("Valute", "Currencies")#see-also("Valuta principale", "Main currency")#see-also("Tasso di cambio", "Exchange rate")#see-also("Tasso non ancora definitivo", "Not final yet")#see-also("Esporta e ripristina", "Export and restore")#see-also("Ripristina da un file", "Restore from a file")#see-also("Budget mensili", "Monthly budgets")#see-also("Prezzi di mercato", "Market prices")#see-also("Blocco dell'app", "App lock")#see-also("Vibrazione dei pulsanti", "Button vibration")#see-also("Simbolo di mercato", "Market symbol")#see-also("Apri su Yahoo Finance", "Open on Yahoo Finance")#see-also("Entrata", "Earning")#see-also("Trasferimento", "Transfer")#see-also("Operazione", "Trade")#see-also("Rimborso", "Refund")#see-also("Speso", "Spent")#see-also("Entrate", "Earned")#see-also("Azioni", "Stocks")#see-also("Cripto", "Crypto")#see-also("Regalo", "Gift")#see-also("Carta di credito", "Credit card")#see-also("Metodo di pagamento", "Payment method")#see-also("Aggiorna prezzi", "Refresh prices")#see-also("Prezzi non trovati", "Prices not found")#see-also("Posizioni chiuse", "Closed positions")#see-also("Posizioni aperte", "Holdings")#see-also("Cerca", "Search")#see-also("Analizza", "Analyze")#see-also("Importa", "Import")#see-also("Mostra la guida", "Show the tour")#see-also("Manuale d'uso", "User manual")#see-also("Documentazione dell'app", "App documentation")#see-also("Aiuto", "Help")#see-also("Informazioni", "About")#see-also("Mese", "Period")#see-also("Anno", "Period")#see-also("Altro", "Other category")#see-also("Altre entrate", "Other income")#see-also("Carte", "Cards")#see-also("Per categoria", "By category")#see-also("Liquidità sull'exchange", "Cash on the exchange")#see-also("Altri investimenti", "Other investments")#see-also("Fondo pensione", "Pension fund")#see-also("Saldo", "Balance")
 
 #analytical-index()
 

@@ -10,6 +10,17 @@ import app.accounting.importer.XlsxReader
 import app.accounting.model.CryptoTransfer
 import app.accounting.model.Trade
 import java.io.InputStream
+import java.time.LocalDate
+
+/** Loads the exchange rates of the codes from [oldest] back (see AccountingRepository.ensureHistory); returns the codes whose request failed. */
+typealias HistoryFetch = suspend (codes: Set<String>, oldest: LocalDate) -> Set<String>
+
+/**
+ * The rates an import needs before it writes: [foreign] (the codes of its rows other than [main]) with [main], from
+ * [oldest], the earliest date it writes. Nothing is asked when [foreign] is empty. Returns the codes whose request failed.
+ */
+suspend fun fetchImportRates(foreign: Set<String>, main: String, oldest: LocalDate?, history: HistoryFetch): Set<String> =
+    if (foreign.isEmpty() || oldest == null) emptySet() else history(foreign + main, oldest)
 
 /**
  * Result of analysing a workbook; nothing is stored until the user confirms.

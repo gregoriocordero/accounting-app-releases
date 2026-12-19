@@ -43,7 +43,7 @@ class CashewImportTest {
     }
 
     private fun cashew(category: String?, cents: Long, kind: TxKind, account: String = "Main Account", row: Int = 2) =
-        CashewRow(day, cents, kind, "synthetic $row", account, category, row)
+        CashewRow(day, cents, kind, "synthetic $row", account, category, row, "EUR")
 
     /** Expense 12.50 Food, refund 4.00 Food, salary 1500.00, transfer out 200.00, transfer in 200.00 to Savings, loan in 900.00. */
     private fun sample() = listOf(

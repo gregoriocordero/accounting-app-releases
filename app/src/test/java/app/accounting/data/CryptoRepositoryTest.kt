@@ -17,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -166,13 +167,13 @@ class CryptoRepositoryTest {
     }
 
     @Test
-    fun observeCryptoCashSumsTransfersAndCryptoTrades() = runTest {
+    fun observeExchangeCashSumsTransfersAndCryptoTradesOfTheMainCurrency() = runTest {
         repo.addCryptoTransfer(day, 50_000, "", Store.BANK)
         repo.addCryptoTransfer(day, -20_000, "", Store.BANK)
         repo.addCryptoTrade(day, "SYNTHCOIN", TradeSide.BUY, 10.0, 10_000, "")
         repo.addCryptoTrade(day, "SYNTHCOIN", TradeSide.SELL, 4.0, 4_000, "")
 
-        val cash = repo.observeCryptoCash().first()
+        val cash = repo.observeExchangeCash().first().byCurrency.getValue("EUR")
 
         assertEquals(50_000L, cash.depositedCents)
         assertEquals(20_000L, cash.withdrawnCents)
@@ -226,4 +227,12 @@ class CryptoRepositoryTest {
         assertEquals(listOf(Source.MANUAL), transfers.map { it.source })
         assertEquals(-7_000L, repo.observeBalances().first()[Store.POSTAL])
     }
+
+    @Test
+    fun hasStoredDataIsFalseUntilARowBudgetOrPriceIsStored() = runTest {
+        assertFalse(repo.hasStoredData())
+        repo.addCryptoTransfer(day, 1_000, "", Store.BANK)
+        assertTrue(repo.hasStoredData())
+    }
 }
+

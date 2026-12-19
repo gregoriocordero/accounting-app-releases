@@ -108,7 +108,7 @@ private fun BudgetDialog(
                     text = it
                     invalid = false
                 },
-                label = stringResource(R.string.budgets_amount_label),
+                label = stringResource(R.string.budgets_amount_label, currencySymbol(mainCurrencyCode)),
                 error = if (invalid) stringResource(R.string.edit_amount_invalid) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )

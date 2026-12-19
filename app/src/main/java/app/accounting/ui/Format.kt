@@ -3,7 +3,9 @@ package app.accounting.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.accounting.R
@@ -11,26 +13,84 @@ import app.accounting.data.AccountEntity
 import app.accounting.data.AccountingRepository
 import app.accounting.data.CategoryEntity
 import app.accounting.data.displayName
+import app.accounting.market.CURRENCY_CODES
 import app.accounting.model.PaymentMethod
 import app.accounting.model.Store
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.DecimalFormat
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
 
-fun formatCents(cents: Long, locale: Locale = Locale.getDefault()): String =
-    NumberFormat.getCurrencyInstance(locale)
-        .apply { currency = Currency.getInstance("EUR") }
-        .format(BigDecimal.valueOf(cents, 2))
+/** Main currency of the totals, set from Settings; every screen that formats money follows it. */
+var mainCurrencyCode by mutableStateOf("EUR")
+    internal set
+
+/** [cents] (hundredths of [currency]) as money; a currency without decimals is shown without them, rounded half up. */
+fun formatCents(cents: Long, locale: Locale = Locale.getDefault(), currency: String = mainCurrencyCode): String =
+    formatMoney(BigDecimal.valueOf(cents, 2), currency, locale)
         .replace('-', '−') // U+2212, like Activity; display only, never parsed back
+
+/**
+ * [amount] in [currency] as [locale] writes money: symbol and separators by the locale, [decimals] fraction digits
+ * (the currency's own by default), rounded half up. Every money text goes through here.
+ */
+fun formatMoney(
+    amount: BigDecimal,
+    currency: String,
+    locale: Locale = Locale.getDefault(),
+    decimals: Int = Currency.getInstance(currency).defaultFractionDigits,
+): String {
+    val code = Currency.getInstance(currency)
+    val format = NumberFormat.getCurrencyInstance(locale)
+    format.currency = code
+    format.minimumFractionDigits = decimals
+    format.maximumFractionDigits = decimals
+    format.roundingMode = RoundingMode.HALF_UP
+    symbolShownAsCode(code.currencyCode, locale)?.let { symbol ->
+        (format as DecimalFormat).decimalFormatSymbols = format.decimalFormatSymbols.apply { currencySymbol = symbol }
+    }
+    return format.format(amount)
+}
+
+/** The symbol [formatCents] shows for [code] (the code when another offered currency has the same symbol). */
+fun currencySymbol(code: String, locale: Locale = Locale.getDefault()): String =
+    symbolShownAsCode(code, locale) ?: Currency.getInstance(code).getSymbol(locale)
+
+/** The code, not the symbol, when another offered currency has the same symbol in [locale]; never for the locale's own currency. */
+private fun symbolShownAsCode(code: String, locale: Locale): String? {
+    val local = runCatching { Currency.getInstance(locale).currencyCode }.getOrNull()
+    if (code == local) return null
+    val symbol = Currency.getInstance(code).getSymbol(locale)
+    val clash = CURRENCY_CODES.any { it != code && Currency.getInstance(it).getSymbol(locale) == symbol }
+    return if (clash) code else null
+}
+
+/** Localized name of a currency with a capital first letter: "US Dollar", "Dollaro statunitense". */
+fun currencyName(code: String, locale: Locale): String =
+    Currency.getInstance(code).getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
+
+/** Symbols and codes of the offered currencies, longest first so that "US$" goes before "$". */
+private val currencyMarks: List<String> by lazy {
+    val locales = listOf(Locale.US, Locale.UK, Locale.ITALY, Locale.getDefault())
+    CURRENCY_CODES.flatMap { code -> listOf(code) + locales.map { Currency.getInstance(code).getSymbol(it) } }
+        .distinct().sortedByDescending { it.length }
+}
+
+/** [text] without the symbols and codes of the offered currencies, trimmed. Amount parsers read the result. */
+internal fun stripCurrencyMarks(text: String): String {
+    var s = text
+    for (mark in currencyMarks) s = s.replace(mark, "", ignoreCase = true)
+    return s.trim()
+}
 
 /**
  * Parses a user amount into cents. The last '.' or ',' followed by 1-2 digits at the end is the
  * decimal separator; other '.' or ',' are thousands separators. Returns null if invalid or not positive.
  */
 fun parseAmountToCents(text: String): Long? {
-    val s = text.replace("€", "").trim()
+    val s = stripCurrencyMarks(text)
     if (s.isEmpty() || s.any { it !in '0'..'9' && it != '.' && it != ',' }) return null
     val last = s.indexOfLast { it == '.' || it == ',' }
     val hasDecimals = last >= 0 && s.length - last - 1 in 1..2
@@ -48,7 +108,7 @@ fun parseAmountToCents(text: String): Long? {
 
 /**
  * Parses a decimal typed in a trade field (quantity, price per share, crypto amount, price dialog).
- * Spaces, U+00A0, U+202F and "€" are ignored; only digits, '.' and ',' are allowed.
+ * Spaces, U+00A0 and U+202F and the currency marks ([stripCurrencyMarks]) are ignored; only digits, '.' and ',' are allowed.
  * - Both kinds present: the one that comes last is the decimal separator and appears once; the other
  *   is a thousands separator, only before it ("1.234,5678" = 1234.5678, "1,234.56" = 1234.56).
  * - One kind, once: the decimal separator ("12.345" = 12.345, "0,00012345" = 0.00012345).
@@ -57,7 +117,7 @@ fun parseAmountToCents(text: String): Long? {
  * [maxDecimals] decimals, or if the value is not positive.
  */
 fun parseDecimalInput(text: String, maxDecimals: Int = 8): BigDecimal? {
-    val s = text.filter { it !in "   €" }
+    val s = stripCurrencyMarks(text).filter { it !in "   " }
     if (s.none { it in '0'..'9' } || s.any { it !in '0'..'9' && it != '.' && it != ',' }) return null
     val lastSep = s.indexOfLast { it == '.' || it == ',' }
     // A separator that is last and appears once is the decimal one; the rest is grouping.

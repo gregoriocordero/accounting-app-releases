@@ -15,7 +15,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -77,7 +77,7 @@ class AccountsScreenTest {
     }
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createAndroidComposeRule<ComponentActivity>().waitsForDatabase()
 
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
@@ -173,6 +173,8 @@ class AccountsScreenTest {
         composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("Savings 2")
         dialogButton(str(R.string.edit_save)).performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) { accounts().any { it.name == "Savings 2" } }
+        // The save writes the account and then its currencies, so the dialog closes after the name is stored.
+        composeRule.waitUntil(timeoutMillis = 10_000) { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         composeRule.onAllNodes(isDialog()).assertCountEquals(0)
         composeRule.onNodeWithText("Savings 2").assertIsDisplayed()
     }
@@ -197,8 +199,11 @@ class AccountsScreenTest {
         showPage()
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.store_bank)), timeoutMillis = 10_000)
         composeRule.onNodeWithText(str(R.string.store_cash)).assertIsDisplayed()
-        composeRule.onAllNodes(hasText(str(R.string.store_bank)) and hasClickAction()).assertCountEquals(0)
-        composeRule.onAllNodes(hasText(str(R.string.store_cash)) and hasClickAction()).assertCountEquals(0)
+        // A tap opens the currency dialog, which has no name field for them.
+        composeRule.onNode(hasText(str(R.string.store_bank)) and hasClickAction()).performClick()
+        composeRule.onNodeWithText(str(R.string.cur_currencies)).assertIsDisplayed()
+        composeRule.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog())).assertCountEquals(0)
+        dialogButton(str(R.string.edit_cancel)).performClick()
         composeRule.onAllNodesWithText(str(R.string.acc_close)).assertCountEquals(0)
         composeRule.onAllNodesWithText(str(R.string.acc_reopen)).assertCountEquals(0)
         composeRule.onAllNodesWithText(str(R.string.edit_delete)).assertCountEquals(0)
@@ -318,9 +323,9 @@ class AccountsScreenTest {
         composeRule.onAllNodes(hasSetTextAction())[2].performTextReplacement("20")
         composeRule.onNodeWithText(str(R.string.edit_save)).performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            runBlocking { repo.observeManualOpenings().first() }[savings]?.first == 2000L
+            runBlocking { repo.observeManualOpenings().first() }[savings]?.get("EUR")?.first == 2000L
         }
-        assertEquals(500L, runBlocking { repo.observeManualOpenings().first() }[prepaid]?.first)
+        assertEquals(500L, runBlocking { repo.observeManualOpenings().first() }[prepaid]?.get("EUR")?.first)
     }
 }
 

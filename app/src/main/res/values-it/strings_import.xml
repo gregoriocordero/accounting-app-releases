@@ -44,7 +44,10 @@
     <string name="cashew_count_transfers">Trasferimenti, correzioni del saldo e prestiti: %1$d</string>
     <string name="cashew_new_categories">Nuove categorie: %1$s</string>
     <string name="cashew_bad_dates">Date non leggibili</string>
-    <string name="cashew_other_currency">Non in euro (%1$s)</string>
+    <string name="cashew_other_currency">Valuta sconosciuta (%1$s)</string>
+    <string name="cashew_account_currencies">Valute: %1$s</string>
+    <string name="import_rates_reading">Lettura dei tassi di cambio…</string>
+    <string name="import_rates_failed">Nessun tasso di cambio per %1$s. Controlla la connessione a Internet e riprova.</string>
     <string name="cashew_empty">Nessuna voce da importare in questo file.</string>
     <string name="cashew_not_cashew">Questo non è un CSV esportato da Cashew. Colonne mancanti: %1$s</string>
     <string name="cashew_confirm">Le voci di una precedente importazione da Cashew verranno sostituite. Le voci inserite a mano o da Excel restano.</string>

@@ -18,6 +18,9 @@ import app.accounting.model.DEFAULT_INCOME_CATEGORY_KEYS
         PriceEntity::class,
         CryptoTransferEntity::class,
         AccountEntity::class,
+        AccountCurrencyEntity::class,
+        CurrencyEntity::class,
+        RateEntity::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = true,
@@ -38,9 +41,15 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun accountDao(): AccountDao
 
+    abstract fun accountCurrencyDao(): AccountCurrencyDao
+
+    abstract fun currencyDao(): CurrencyDao
+
+    abstract fun rateDao(): RateDao
+
     companion object {
         /** Schema version. Bump it with a migration added to ALL_MIGRATIONS and a new committed schema JSON. */
-        const val VERSION = 7
+        const val VERSION = 8
 
         /**
          * v1 -> v2: categories get a kind, expenses get a kind and a nullable category, rules get a nullable
@@ -178,6 +187,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v7 -> v8: expenses, trades and crypto_transfers get the currency columns (all null = main currency), and the
+         * account_currencies, currencies and rates tables are added. Rows are kept; no row is rewritten.
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for (table in listOf("expenses", "trades", "crypto_transfers")) {
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `currency` TEXT")
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `nativeCents` INTEGER")
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `rateState` TEXT")
+                }
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `account_currencies` (`store` TEXT NOT NULL, `currency` TEXT NOT NULL, " +
+                        "`position` INTEGER NOT NULL, PRIMARY KEY(`store`, `currency`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `currencies` (`code` TEXT NOT NULL, `main` INTEGER NOT NULL, " +
+                        "`ratesThrough` TEXT, PRIMARY KEY(`code`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `rates` (`currency` TEXT NOT NULL, `date` TEXT NOT NULL, " +
+                        "`perUsd` REAL NOT NULL, PRIMARY KEY(`currency`, `date`))",
+                )
+            }
+        }
+
         /** Every migration. Opening an older database runs the chain from its version to the current one. */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -186,6 +221,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_4_5,
             MIGRATION_5_6,
             MIGRATION_6_7,
+            MIGRATION_7_8,
         )
 
         @Volatile
