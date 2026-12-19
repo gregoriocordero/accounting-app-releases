@@ -333,9 +333,38 @@ The app can save a backup by itself#idx("Backup", "automatic") every day, week o
 
 Choosing another frequency keeps the same file. *Off* (*Disattivato*) stops the backups and forgets the file, and cancelling the picker leaves the backup *Off*.
 
-If a backup fails, for example because the file was moved or the storage app took back the access, the page shows in red "The last automatic backup failed on ...". Check that the file still exists, or tap *Change file* and choose it again.
+If a backup fails, for example because the file was moved or the storage app took back the access, the page shows in red "The last automatic backup failed on ...". Check that the file still exists, or tap *Change file* and choose it again. The app builds the whole backup before it opens the file, so most failures leave the last good backup as it was. Only a break while the file is being written can damage it: export a copy from time to time.
 
-#shot("backup_auto.png", [The *Export and restore* page with *Automatic backup* set to *Every week*.])
+#shot("backup_auto.png", [The *Automatic backup* section with *Every week* chosen and a file: *Back up now* is above *Change file*, and *Save to Google Drive* is above the choices.])
+
+== Save the backup to Google Drive <howto-drive>
+
+The app does not sign in to your Google account and has no access to Google Drive#idx("Google Drive")#see-also("Drive", "Google Drive")#see-also("Cloud", "Google Drive"). The *Google Drive* app saves the file: the app only writes the backup to the place you choose in the phone's file picker.
+
+The app shows these steps under *Automatic backup* (*Backup automatico*), in *Save to Google Drive* (*Salva su Google Drive*):
+
++ Install the *Google Drive* app and sign in.
++ Choose how often to back up. If a file is already chosen, tap *Change file* (*Cambia file*).
++ In the file picker, open the menu at the top left and choose *Drive*.
++ Choose a folder and save.
+
+*Result:* the backup file is in the folder you chose, in Google Drive. When the *Google Drive* app uploads it is up to that app. The app cannot see the upload, so check the folder in the *Google Drive* app from time to time.
+
+*What goes to Drive.* Only the backup file goes to Drive: the zip with your data and your rules. Nothing else from the phone goes with it. Each backup replaces the file in the folder. The file is not encrypted and holds your whole financial history, so do not choose a shared folder.
+
+#shot("backup_drive_guide.png", [The *Save to Google Drive* guide, opened from *Automatic backup*.])
+
+== Back up now <howto-back-up-now>
+
+*Back up now* (*Esegui backup ora*) makes a backup at once, for example after you enter many entries, without waiting for the schedule.#idx("Backup", "back up now") It does not change the schedule.
+
++ In *Export and restore*, under *Automatic backup* (the figure in *Back up automatically* shows it), check that the page shows *File:* with the file name. The button is shown only when a file is chosen, that is, when the frequency is not *Off* (*Disattivato*).
++ Tap *Back up now* (*Esegui backup ora*). The button is greyed out while the backup runs.
+
+*Result:* "Backup saved." (*Backup salvato.*) appears, and *Last backup:* (*Ultimo backup:*) shows the new date and time. The file now holds this backup.
+
+*If it fails:* the red line "The last automatic backup failed on ..." appears under the section, and no "Backup saved." message is shown. For what a failure does to the file, see *Back up automatically* above.
+
 
 == Fix rows that landed in Other <howto-other-fix>
 

@@ -972,6 +972,49 @@ private fun strf(id: Int, vararg args: Any): String = checkNotNull(ApplicationPr
         db.close()
     }
 
+    @Test
+    fun captureBackupDriveLight() = captureBackupDrive("")
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-night-xxhdpi")
+    fun captureBackupDriveDark() = captureBackupDrive("_dark")
+
+    @Test
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    fun captureBackupDriveItalian() = captureBackupDrive("_it")
+
+    /** The automatic section with a chosen file (backup_auto_now) and the Save to Google Drive guide, in one theme and language. */
+    private fun captureBackupDrive(suffix: String) {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        // Synthetic choice written straight to the preferences: weekly, a file, a last backup at 09:30 today.
+        val autoPrefs = context.getSharedPreferences("auto_backup", Context.MODE_PRIVATE)
+        autoPrefs.edit()
+            .putString("frequency", "WEEKLY")
+            .putString("uri", "content://com.android.externalstorage.documents/document/primary%3ADownload%2Faccounting-backup.zip")
+            .putLong("last_success", LocalDate.now().atTime(9, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+            .commit()
+
+        composeRule.setContent { AppTheme { BackupScreen(repo, appVersion = "2.5.1", onBack = {}) } }
+        awaitText(str(R.string.backup_auto_now))
+        composeRule.onNodeWithText(str(R.string.backup_auto_now)).performScrollTo()
+        capture(outDir, "backup_auto_now$suffix.png")
+
+        composeRule.onNodeWithText(str(R.string.backup_drive_row)).performScrollTo().performClick()
+        awaitText(str(R.string.backup_drive_step_1))
+        captureDialog(outDir, "backup_drive_guide$suffix.png")
+
+        composeRule.onNodeWithText(str(R.string.tour_close)).performClick()
+        composeRule.activity.setContent { }
+        composeRule.waitForIdle()
+        db.close()
+        autoPrefs.edit().clear().commit()
+    }
+
     private fun awaitText(text: String) {
         composeRule.waitUntilAtLeastOneExists(hasText(text), timeoutMillis = 10_000)
         composeRule.waitForIdle()

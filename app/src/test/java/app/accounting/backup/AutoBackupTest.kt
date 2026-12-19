@@ -15,6 +15,7 @@ import app.accounting.model.Store
 import app.accounting.model.TxKind
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -85,6 +86,55 @@ class AutoBackupTest {
         assertFalse(ok)
         assertNotNull(AutoBackup.lastFailure(context))
         assertNull(AutoBackup.lastSuccess(context))
+    }
+
+    private fun synthetic(id: Long, description: String) = ExpenseEntity(
+        id = id, date = LocalDate.of(2031, 1, 5), amountCents = 1_000L, description = description,
+        categoryId = null, store = Store.BANK, method = PaymentMethod.DIRECT, source = Source.MANUAL,
+        sourceRef = null, kind = TxKind.EXPENSE,
+    )
+
+    @Test
+    fun failedExportLeavesTheOldFileUntouchedAndRecordsTheFailure() {
+        runBlocking { repo.addExpense(synthetic(1, "Synthetic shop")) }
+        val old = ByteArrayOutputStream()
+        shadowOf(context.contentResolver).registerOutputStream(uri, old)
+        AutoBackup.enable(context, AutoBackupFrequency.WEEKLY, uri)
+        assertTrue(runBlocking { AutoBackup.run(context, repo, "9.9.9") })
+        val before = old.toByteArray()
+
+        // A database that is closed: the export throws before anything is written.
+        val closed = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        closed.close()
+        val ok = runBlocking { AutoBackup.run(context, AccountingRepository(closed), "9.9.9") }
+
+        assertFalse(ok)
+        assertArrayEquals(before, old.toByteArray())
+        assertNotNull(AutoBackup.lastFailure(context))
+    }
+
+    @Test
+    fun shorterSecondBackupLeavesAReadableZip() {
+        runBlocking {
+            repo.addExpense(synthetic(1, "Synthetic one"))
+            repo.addExpense(synthetic(2, "Synthetic two"))
+            repo.addExpense(synthetic(3, "Synthetic three"))
+        }
+        AutoBackup.enable(context, AutoBackupFrequency.WEEKLY, uri)
+        val first = ByteArrayOutputStream()
+        shadowOf(context.contentResolver).registerOutputStream(uri, first)
+        assertTrue(runBlocking { AutoBackup.run(context, repo, "9.9.9") })
+        runBlocking {
+            repo.deleteExpense(checkNotNull(repo.getExpense(2)))
+            repo.deleteExpense(checkNotNull(repo.getExpense(3)))
+        }
+
+        // The provider truncates the file before the write; this run gets an empty stream.
+        val second = ByteArrayOutputStream()
+        shadowOf(context.contentResolver).registerOutputStream(uri, second)
+        assertTrue(runBlocking { AutoBackup.run(context, repo, "9.9.9") })
+
+        assertEquals(1, BackupZip.read(ByteArrayInputStream(second.toByteArray()), AppDatabase.VERSION).expenses.size)
     }
 
     @Test

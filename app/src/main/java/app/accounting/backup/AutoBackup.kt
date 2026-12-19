@@ -15,8 +15,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -93,16 +97,25 @@ object AutoBackup {
         context.getSystemService(JobScheduler::class.java).schedule(job)
     }
 
-    /** Writes the backup over the saved file. Returns false when there is no file or the write failed. */
-    suspend fun run(context: Context, repository: AccountingRepository, appVersion: String): Boolean =
+    private val runLock = Mutex() // the button and the scheduled job never write the file at the same time
+
+    /**
+     * Writes the backup over the saved file. Returns false when there is no file or the write failed.
+     * The zip is built in memory first, so an export that fails or is cancelled leaves the old file untouched.
+     */
+    suspend fun run(context: Context, repository: AccountingRepository, appVersion: String): Boolean = runLock.withLock {
         withContext(Dispatchers.IO) {
             val uri = uri(context) ?: return@withContext false
             try {
                 val created = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                // Mode "wt" truncates the file: a plain "w" may keep old bytes after a shorter write, leaving a broken zip.
-                context.contentResolver.openOutputStream(uri, "wt")?.use { BackupZip.write(it, repository, appVersion, created) }
-                    ?: throw IOException("Cannot open the backup file")
-                prefs(context).edit().putLong(KEY_LAST_SUCCESS, System.currentTimeMillis()).apply()
+                val buffer = ByteArrayOutputStream()
+                BackupZip.write(buffer, repository, appVersion, created)
+                withContext(NonCancellable) {
+                    // Mode "wt" truncates the file: a plain "w" may keep old bytes after a shorter write, leaving a broken zip.
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(buffer.toByteArray()) }
+                        ?: throw IOException("Cannot open the backup file")
+                    prefs(context).edit().putLong(KEY_LAST_SUCCESS, System.currentTimeMillis()).apply()
+                }
                 true
             } catch (e: CancellationException) {
                 throw e
@@ -111,6 +124,7 @@ object AutoBackup {
                 false
             }
         }
+    }
 
     private fun releaseQuietly(context: Context, uri: Uri) {
         try {

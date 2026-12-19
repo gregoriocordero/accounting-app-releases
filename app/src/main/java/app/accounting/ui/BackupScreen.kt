@@ -50,6 +50,7 @@ import app.accounting.data.AppDatabase
 import app.accounting.ui.components.PillButton
 import app.accounting.ui.components.SectionHeader
 import app.accounting.ui.components.TopBarBack
+import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -82,13 +83,16 @@ fun BackupScreen(
     var auto by remember { mutableStateOf(autoState(context)) }
     // Saveable: the activity can be recreated (e.g. rotation) while the file picker is open.
     var autoWanted by rememberSaveable { mutableStateOf(AutoBackupFrequency.OFF) } // the value the file picker is for
+    var showDriveGuide by rememberSaveable { mutableStateOf(false) }
     val autoFileName = remember(auto.uri) { auto.uri?.let { displayName(context, it) } }
 
     fun runAutoNow() {
         scope.launch {
             busy = true
+            message = null
+            errorText = null
             try {
-                AutoBackup.run(context, repository, appVersion)
+                if (AutoBackup.run(context, repository, appVersion)) message = context.getString(R.string.backup_auto_saved)
             } finally {
                 auto = autoState(context)
                 busy = false
@@ -228,6 +232,8 @@ fun BackupScreen(
         )
     }
 
+    if (showDriveGuide) DriveGuideDialog(onClose = { showDriveGuide = false })
+
     val t = appColors()
     Column(Modifier.fillMaxSize().background(t.background)) {
         TopBarBack(stringResource(R.string.backup_title), onBack)
@@ -271,73 +277,91 @@ fun BackupScreen(
             }
 
             SectionHeader(stringResource(R.string.backup_auto_title), top = 32.dp)
-            Column(Modifier.screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(R.string.backup_auto_text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = t.textSecondary,
-                )
-                Column(Modifier.selectableGroup()) {
-                    listOf(
-                        AutoBackupFrequency.OFF to R.string.backup_auto_off,
-                        AutoBackupFrequency.DAILY to R.string.backup_auto_daily,
-                        AutoBackupFrequency.WEEKLY to R.string.backup_auto_weekly,
-                        AutoBackupFrequency.MONTHLY to R.string.backup_auto_monthly,
-                    ).forEach { (value, label) ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .selectable(
-                                    selected = auto.frequency == value,
-                                    enabled = !busy,
-                                    role = Role.RadioButton,
-                                    onClick = { chooseAuto(value) },
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = auto.frequency == value, onClick = null, enabled = !busy)
-                            Text(stringResource(label), Modifier.padding(start = 8.dp))
-                        }
-                    }
-                }
-                if (auto.frequency != AutoBackupFrequency.OFF) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.screenPadding()) {
                     Text(
-                        stringResource(R.string.backup_auto_file, autoFileName.orEmpty()),
-                        style = MaterialTheme.typography.bodySmall,
+                        stringResource(R.string.backup_auto_text),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = t.textSecondary,
                     )
-                    PillButton(
-                        text = stringResource(R.string.backup_auto_change),
-                        onClick = {
-                            autoWanted = auto.frequency
-                            autoPicker.launch(AUTO_FILE_NAME)
-                        },
-                        primary = false,
-                        tonal = true,
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    val lastSuccess = auto.lastSuccess
-                    val lastFailure = auto.lastFailure
-                    if (lastSuccess != null) {
-                        Text(
-                            stringResource(R.string.backup_auto_last, formatWhen(lastSuccess)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = t.textSecondary,
-                        )
-                    } else {
-                        Text(
-                            stringResource(R.string.backup_auto_none),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = t.textSecondary,
-                        )
+                }
+                ValueRow(
+                    label = stringResource(R.string.backup_drive_row),
+                    value = "",
+                    chevron = true,
+                    onClick = { showDriveGuide = true },
+                )
+                Column(Modifier.screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.selectableGroup()) {
+                        listOf(
+                            AutoBackupFrequency.OFF to R.string.backup_auto_off,
+                            AutoBackupFrequency.DAILY to R.string.backup_auto_daily,
+                            AutoBackupFrequency.WEEKLY to R.string.backup_auto_weekly,
+                            AutoBackupFrequency.MONTHLY to R.string.backup_auto_monthly,
+                        ).forEach { (value, label) ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .selectable(
+                                        selected = auto.frequency == value,
+                                        enabled = !busy,
+                                        role = Role.RadioButton,
+                                        onClick = { chooseAuto(value) },
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = auto.frequency == value, onClick = null, enabled = !busy)
+                                Text(stringResource(label), Modifier.padding(start = 8.dp))
+                            }
+                        }
                     }
-                    if (lastFailure != null && (lastSuccess == null || lastFailure > lastSuccess)) {
+                    if (auto.frequency != AutoBackupFrequency.OFF) {
                         Text(
-                            stringResource(R.string.backup_auto_failed, formatWhen(lastFailure)),
-                            color = MaterialTheme.colorScheme.error,
+                            stringResource(R.string.backup_auto_file, autoFileName.orEmpty()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = t.textSecondary,
                         )
+                        PillButton(
+                            text = stringResource(R.string.backup_auto_now),
+                            onClick = { runAutoNow() },
+                            primary = false,
+                            tonal = true,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        PillButton(
+                            text = stringResource(R.string.backup_auto_change),
+                            onClick = {
+                                autoWanted = auto.frequency
+                                autoPicker.launch(AUTO_FILE_NAME)
+                            },
+                            primary = false,
+                            tonal = true,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        val lastSuccess = auto.lastSuccess
+                        val lastFailure = auto.lastFailure
+                        if (lastSuccess != null) {
+                            Text(
+                                stringResource(R.string.backup_auto_last, formatWhen(lastSuccess)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.textSecondary,
+                            )
+                        } else {
+                            Text(
+                                stringResource(R.string.backup_auto_none),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.textSecondary,
+                            )
+                        }
+                        if (lastFailure != null && (lastSuccess == null || lastFailure > lastSuccess)) {
+                            Text(
+                                stringResource(R.string.backup_auto_failed, formatWhen(lastFailure)),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
             }
@@ -354,6 +378,31 @@ fun BackupScreen(
 
 private const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 private const val AUTO_FILE_NAME = "accounting-backup.zip"
+
+/** How to save the automatic backup to Google Drive, through the file picker of the Drive app. */
+@Composable
+private fun DriveGuideDialog(onClose: () -> Unit) {
+    AlertDialog(
+        modifier = Modifier.tapHaptics(),
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.backup_drive_title)) },
+        text = {
+            Column(
+                Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.backup_drive_step_1))
+                Text(stringResource(R.string.backup_drive_step_2))
+                Text(stringResource(R.string.backup_drive_step_3))
+                Text(stringResource(R.string.backup_drive_step_4))
+                Text(stringResource(R.string.backup_drive_note), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.tour_close)) } },
+    )
+}
 
 /** What the automatic backup section shows; read again after every action. */
 private data class AutoState(

@@ -56,6 +56,15 @@
     <string name="backup_auto_last">Ultimo backup: %1$s</string>
     <string name="backup_auto_none">Ancora nessun backup.</string>
     <string name="backup_auto_failed">Backup automatico del %1$s non riuscito. Controlla che il file esista o sceglilo di nuovo.</string>
+    <string name="backup_auto_now">Esegui backup ora</string>
+    <string name="backup_auto_saved">Backup salvato.</string>
+    <string name="backup_drive_row">Salva su Google Drive</string>
+    <string name="backup_drive_title">Salva su Google Drive</string>
+    <string name="backup_drive_step_1">1. Installa l\'app Google Drive e accedi.</string>
+    <string name="backup_drive_step_2">2. Scegli ogni quanto fare il backup. Se un file è già scelto, tocca Cambia file.</string>
+    <string name="backup_drive_step_3">3. Nella finestra di scelta del file, apri il menu in alto a sinistra e scegli Drive.</string>
+    <string name="backup_drive_step_4">4. Scegli una cartella e salva.</string>
+    <string name="backup_drive_note">Solo questo backup va su Drive, nient\'altro dal telefono. Ogni backup sostituisce il precedente. Il file non è cifrato, quindi non usare una cartella condivisa.</string>
     <string name="add_expense">Aggiungi spesa</string>
     <string name="store_bank">Conto corrente</string>
     <string name="store_cash">Contanti</string>

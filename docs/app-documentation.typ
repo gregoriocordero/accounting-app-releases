@@ -579,8 +579,12 @@ The page shows *File:* with the file name, *Change file* (*Cambia file*), and *L
 
 #figure(
   image("screenshots/backup_auto.png", width: 45%),
-  caption: [The *Automatic backup* section, set to *Every week*.],
+  caption: [The *Automatic backup* section with *Every week* chosen and a file: *Back up now* is above *Change file*, and *Save to Google Drive* is above the choices.],
 ) <fig-backup-auto>
+
+*Save to Google Drive.*#idx("Google Drive")#see-also("Drive", "Google Drive")#see-also("Cloud", "Google Drive") The row *Save to Google Drive* (*Salva su Google Drive*), under the introduction of *Automatic backup*, opens a guide: install the *Google Drive* app and sign in; choose how often to back up, or tap *Change file* (*Cambia file*) if a file is chosen; in the file picker, open the menu at the top left and choose *Drive*; choose a folder and save. A note says that only this backup goes to Drive, that each backup replaces the last, and that the file is not encrypted. *Close* (*Chiudi*) closes the guide. The app has no access to the Google account and makes no network call for this: the file picker writes the file, the *Google Drive* app does the upload, and when the upload happens is up to that app.
+
+*Back up now.*#idx("Backup", "back up now") The button *Back up now* (*Esegui backup ora*) is shown when a file is chosen, above *Change file*. It starts one backup at once and is disabled while it runs. A success shows "Backup saved." (*Backup salvato.*) and refreshes *Last backup:*. A failure shows only the red line, with no success message. A new run clears the old message and error. The button does not change the schedule of the automatic backup.
 
 *Privacy.* The export and every automatic backup are not encrypted and hold your whole financial history, so keep them private. A shared Google Drive folder is not private.
 

@@ -4,13 +4,21 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import android.net.Uri
+import app.accounting.backup.BackupZip
+import org.robolectric.Shadows.shadowOf
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -79,6 +87,7 @@ class BackupScreenTest {
         composeRule.onNodeWithText(str(R.string.backup_auto_title)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.backup_auto_off)).performScrollTo().assertIsSelected()
         assertTrue(composeRule.onAllNodesWithText(str(R.string.backup_auto_change)).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText(str(R.string.backup_auto_now)).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -86,8 +95,66 @@ class BackupScreenTest {
         enableAutoBackupForTest()
         composeRule.setContent { AppTheme { BackupScreen(repo, appVersion = "9.8.7", onBack = {}) } }
         composeRule.onNodeWithText(str(R.string.backup_auto_change)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.backup_auto_now)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.backup_auto_none)).performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun backupNowWritesTheFileAndShowsTheMessageAndANewTime() {
+        enableAutoBackupForTest()
+        val file = ByteArrayOutputStream()
+        shadowOf(context.contentResolver).registerOutputStream(Uri.parse("content://test.backup/accounting-backup.xlsx"), file)
+        composeRule.setContent { AppTheme { BackupScreen(repo, appVersion = "9.8.7", onBack = {}) } }
+
+        composeRule.onNodeWithText(str(R.string.backup_auto_now)).performScrollTo().performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.backup_auto_saved)), timeoutMillis = 10_000)
+
+        BackupZip.read(ByteArrayInputStream(file.toByteArray()), AppDatabase.VERSION)
+        composeRule.onNodeWithText(str(R.string.backup_auto_saved)).performScrollTo().assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText(str(R.string.backup_auto_none)).fetchSemanticsNodes().isEmpty())
+        // The time is in the line too, so a second backup on the same day is visible.
+        val prefix = composeRule.activity.getString(R.string.backup_auto_last, "XX").substringBefore("XX")
+        val shown = composeRule.onNode(hasText(prefix, substring = true)).fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single().text
+        assertTrue(Regex("\\d{1,2}:\\d{2}").containsMatchIn(shown))
+    }
+
+    @Test
+    fun backupNowWithAFailingFileShowsTheRedLineAndNoSuccess() {
+        enableAutoBackupForTest() // no output stream is registered for the file, so the write fails
+        composeRule.setContent { AppTheme { BackupScreen(repo, appVersion = "9.8.7", onBack = {}) } }
+
+        composeRule.onNodeWithText(str(R.string.backup_auto_now)).performScrollTo().performClick()
+        val failedPrefix = composeRule.activity.getString(R.string.backup_auto_failed, "XX").substringBefore("XX")
+        composeRule.waitUntilAtLeastOneExists(hasText(failedPrefix, substring = true), timeoutMillis = 10_000)
+
+        composeRule.onNode(hasText(failedPrefix, substring = true)).performScrollTo().assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText(str(R.string.backup_auto_saved)).fetchSemanticsNodes().isEmpty())
+    }
+
+    private fun driveGuideOpensShowsTheStepsAndCloses() {
+        composeRule.setContent { AppTheme { BackupScreen(repo, appVersion = "9.8.7", onBack = {}) } }
+        composeRule.onNodeWithText(str(R.string.backup_drive_row)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(composeRule.onAllNodesWithText(str(R.string.backup_drive_title)).fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithText(str(R.string.backup_drive_step_1)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.backup_drive_step_2)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.backup_drive_step_3)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.backup_drive_step_4)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.backup_drive_note)).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText(str(R.string.tour_close)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithText(str(R.string.backup_drive_step_1)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun driveGuideOpensShowsTheStepsAndClosesInEnglish() = driveGuideOpensShowsTheStepsAndCloses()
+
+    @Test
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    fun driveGuideOpensShowsTheStepsAndClosesInItalian() = driveGuideOpensShowsTheStepsAndCloses()
 
     @Test
     fun choosingOffRemovesTheFileSectionAndTurnsItOff() {
