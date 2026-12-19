@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="move_offer_title">Trasferire qui i tuoi dati?</string>
+    <string name="move_offer_text">La precedente app Contabilità è su questo telefono. Movimenti, conti, categorie, operazioni e impostazioni possono essere trasferiti qui. Lì non si cancella nulla.</string>
+    <string name="move_move">Trasferisci i miei dati</string>
+    <string name="move_not_now">Non ora</string>
+    <string name="move_old_title">Aggiorna prima l\'app precedente</string>
+    <string name="move_old_text">Apri l\'app precedente. In Impostazioni tocca Controlla aggiornamenti e installa la versione 2.5.2. Poi torna qui.</string>
+    <string name="move_open_old">Apri l\'app precedente</string>
+    <string name="move_unlock_text">L\'app precedente ha il blocco attivo. Sbloccala per trasferire i suoi dati.</string>
+    <string name="move_reading">Lettura dei dati…</string>
+    <string name="move_working">Trasferimento dei dati…</string>
+    <string name="move_confirm_text">Movimenti: %1$d. Operazioni: %2$d. Depositi o prelievi: %3$d. Categorie: %4$d. Nell\'app precedente non si cancella nulla.</string>
+    <plurals name="move_entries">
+        <item quantity="one">%1$d movimento trasferito.</item>
+        <item quantity="other">%1$d movimenti trasferiti.</item>
+    </plurals>
+    <string name="move_done_title">I tuoi dati sono qui</string>
+    <string name="move_done_text">Confronta i saldi con l\'app precedente. Se lì usavi il backup automatico, riattivalo in Esporta e ripristina. Poi disinstalla l\'app precedente.</string>
+    <string name="move_show_old">Mostra l\'app precedente</string>
+    <string name="move_failed_title">I dati non sono stati trasferiti</string>
+    <string name="move_failed_text">Nell\'app precedente non è stato cambiato nulla. Lì tocca Esporta. Qui tocca Ripristina da un file in Esporta e ripristina, e scegli quel file.</string>
+    <string name="move_try_again">Riprova</string>
+    <string name="move_row">Trasferisci dall\'app precedente</string>
+</resources>

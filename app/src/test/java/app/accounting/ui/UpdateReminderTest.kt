@@ -1,7 +1,6 @@
 package app.accounting.ui
 
 import android.content.Context
-import android.content.pm.PackageInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -23,8 +22,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.accounting.R
 import app.accounting.data.AccountingRepository
 import app.accounting.data.AppDatabase
-import app.accounting.move.MoveNotice
-import app.accounting.move.MoveState
 import app.accounting.update.Outcome
 import app.accounting.update.UpdateChecker
 import org.junit.After
@@ -34,17 +31,16 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * The update check at start (switch off by default) and the move notice at start, with a fake checker that counts calls.
+ * The update check at start (switch off by default) and the weekly reminder, with a fake checker that counts calls.
  * Synthetic data only; no network.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
 @OptIn(ExperimentalTestApi::class)
-class UpdateStartTest {
+class UpdateReminderTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>().waitsForDatabase()
@@ -68,9 +64,6 @@ class UpdateStartTest {
         UpdateChecker.autoCheckEnabled = true
         context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("updates", Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("move", Context.MODE_PRIVATE).edit().clear().commit()
-        // Answered just now, so no notice shows unless a test asks for one.
-        MoveState.recordAnswer(context)
     }
 
     @After
@@ -99,9 +92,10 @@ class UpdateStartTest {
         assertTrue("$text is shown", composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty())
     }
 
-    /** Makes the new app appear installed (the test has no real package). */
-    private fun installNewApp() {
-        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = MoveState.NEW_APP })
+    /** Sets the last reminder (and optionally the last check) to [daysAgo] days before now. */
+    private fun setDatesDaysAgo(daysAgo: Long, key: String = UpdateChecker.KEY_LAST_REMINDER) {
+        context.getSharedPreferences("updates", Context.MODE_PRIVATE).edit()
+            .putLong(key, System.currentTimeMillis() - daysAgo * day).commit()
     }
 
     @Test
@@ -120,95 +114,56 @@ class UpdateStartTest {
     }
 
     @Test
-    fun firstStartWithoutTheNewAppShowsTheNoticeAndDownloadChecksOnce() {
-        context.getSharedPreferences("move", Context.MODE_PRIVATE).edit().clear().commit()
-        launch()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.move_title)), timeoutMillis = 10_000)
-        composeRule.onNodeWithText(str(R.string.move_not_installed_text)).assertIsDisplayed()
-        assertEquals(0, checks)
-        composeRule.onNodeWithText(str(R.string.update_download)).performClick()
-        composeRule.waitUntil(timeoutMillis = 10_000) { checks == 1 }
-        composeRule.waitForIdle()
-        assertAbsent(str(R.string.move_title))
-    }
-
-    @Test
-    fun laterClosesTheNotice() {
-        context.getSharedPreferences("move", Context.MODE_PRIVATE).edit().clear().commit()
-        launch()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.move_title)), timeoutMillis = 10_000)
-        composeRule.onNodeWithText(str(R.string.update_later)).performClick()
-        composeRule.waitForIdle()
-        assertAbsent(str(R.string.move_title))
-    }
-
-    @Test
-    fun aNoticeAnsweredLessThanAWeekAgoDoesNotShow() {
-        MoveState.recordAnswer(context, System.currentTimeMillis() - 6 * day)
+    fun firstStartShowsNoReminderAndRecordsTheDate() {
         launch()
         settle()
-        assertAbsent(str(R.string.move_title))
-    }
-
-    @Test
-    fun aNoticeAnsweredAWeekAgoShowsAgain() {
-        MoveState.recordAnswer(context, System.currentTimeMillis() - 8 * day)
-        launch()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.move_title)), timeoutMillis = 10_000)
+        assertAbsent(str(R.string.update_reminder_title))
+        val recorded = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
+            .getLong(UpdateChecker.KEY_LAST_REMINDER, 0L)
+        assertTrue(recorded > 0L)
         assertEquals(0, checks)
     }
 
     @Test
-    fun aCheckDoesNotHideTheNotice() {
-        context.getSharedPreferences("move", Context.MODE_PRIVATE).edit().clear().commit()
-        context.getSharedPreferences("updates", Context.MODE_PRIVATE).edit()
-            .putLong(UpdateChecker.KEY_LAST_CHECK, System.currentTimeMillis() - day).commit()
+    fun oldReminderShowsDialogAndCheckNowRunsTheCheckOnce() {
+        setDatesDaysAgo(8)
         launch()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.move_title)), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.update_reminder_title)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(str(R.string.update_reminder_text)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.update_reminder_check)).performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) { checks == 1 }
+        composeRule.waitForIdle()
+        assertEquals(1, checks)
+        assertAbsent(str(R.string.update_reminder_title))
     }
 
     @Test
-    fun installedNewAppShowsItsNotice() {
-        installNewApp()
+    fun laterRecordsTheDateAndTheDialogDoesNotComeBackOnTheNextStart() {
+        setDatesDaysAgo(8)
         launch()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.move_installed_text)), timeoutMillis = 10_000)
-        composeRule.onNodeWithText(str(R.string.move_open_new_app)).assertIsDisplayed()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.update_reminder_title)), timeoutMillis = 10_000)
         composeRule.onNodeWithText(str(R.string.update_later)).performClick()
         composeRule.waitForIdle()
-        assertAbsent(str(R.string.move_installed_text))
+        assertAbsent(str(R.string.update_reminder_title))
+        assertEquals(0, checks)
+        val recorded = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
+            .getLong(UpdateChecker.KEY_LAST_REMINDER, 0L)
+        assertTrue(System.currentTimeMillis() - recorded < day)
+
+        launch()
+        settle()
+        assertAbsent(str(R.string.update_reminder_title))
         assertEquals(0, checks)
     }
 
     @Test
-    fun doneShowsTheDoneNotice() {
-        installNewApp()
-        MoveState.markDone(context)
+    fun aRecentCheckPreventsTheReminderEvenWithAnOldReminderDate() {
+        setDatesDaysAgo(30, UpdateChecker.KEY_LAST_REMINDER)
+        // A check a day ago (manual or automatic): the later of check and reminder is recent, so no reminder.
+        setDatesDaysAgo(1, UpdateChecker.KEY_LAST_CHECK)
         launch()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.move_done_title)), timeoutMillis = 10_000)
-        composeRule.onNodeWithText(str(R.string.move_done_text)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.update_later)).performClick()
-        composeRule.waitForIdle()
-        assertAbsent(str(R.string.move_done_title))
-    }
-
-    @Test
-    fun doneWithoutTheNewAppFallsBackToTheInstallNotice() {
-        MoveState.markDone(context)
-        MoveState.recordAnswer(context, System.currentTimeMillis() - 8 * day)
-        launch()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.move_title)), timeoutMillis = 10_000)
-        composeRule.onNodeWithText(str(R.string.move_not_installed_text)).assertIsDisplayed()
-    }
-
-    @Test
-    fun tourStartShowsNoNoticeAndTheNextStartShowsIt() {
-        context.getSharedPreferences("move", Context.MODE_PRIVATE).edit().clear().commit()
-        Tutorial.autoStartEnabled = true
-        launch()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.tutorial_start)), timeoutMillis = 10_000)
-        assertAbsent(str(R.string.move_title))
-        // Nothing was recorded, so the next start (not the tour's) gets the notice.
-        assertEquals(MoveNotice.NOT_INSTALLED, MoveState.noticeAtStart(context))
+        settle()
+        assertAbsent(str(R.string.update_reminder_title))
     }
 
     @Test

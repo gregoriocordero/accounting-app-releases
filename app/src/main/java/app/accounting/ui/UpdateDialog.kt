@@ -15,10 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.accounting.R
-import app.accounting.move.MoveState
 import app.accounting.update.Release
 
-/** Offer of a newer release; "Later" hides that version from the automatic check. 3.0.0 and later install as a new app. */
+/** Offer of a newer release; "Later" hides that version from the automatic check. */
 @Composable
 fun UpdateDialog(release: Release, currentVersion: String, onDownload: () -> Unit, onLater: () -> Unit) {
     val small = MaterialTheme.typography.bodySmall
@@ -30,7 +29,7 @@ fun UpdateDialog(release: Release, currentVersion: String, onDownload: () -> Uni
             Column {
                 Text(stringResource(R.string.update_text, release.tag.removePrefix("v"), currentVersion))
                 Text(
-                    stringResource(if (MoveState.installsNewApp(release.tag)) R.string.update_data_note_new else R.string.update_data_note),
+                    stringResource(R.string.update_data_note),
                     style = small,
                     modifier = Modifier.padding(top = 12.dp),
                 )
@@ -47,6 +46,19 @@ fun UpdateDialog(release: Release, currentVersion: String, onDownload: () -> Uni
             }
         },
         confirmButton = { TextButton(onClick = onDownload) { Text(stringResource(R.string.update_download)) } },
+        dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.update_later)) } },
+    )
+}
+
+/** Weekly reminder to check for updates (only while the automatic check is off). Back counts as Later. */
+@Composable
+fun UpdateReminderDialog(onCheckNow: () -> Unit, onLater: () -> Unit) {
+    AlertDialog(
+        modifier = Modifier.tapHaptics(),
+        onDismissRequest = onLater,
+        title = { Text(stringResource(R.string.update_reminder_title)) },
+        text = { Text(stringResource(R.string.update_reminder_text)) },
+        confirmButton = { TextButton(onClick = onCheckNow) { Text(stringResource(R.string.update_reminder_check)) } },
         dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.update_later)) } },
     )
 }

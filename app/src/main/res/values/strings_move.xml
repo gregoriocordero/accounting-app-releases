@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="move_offer_title">Move your data here?</string>
+    <string name="move_offer_text">The previous Accounting app is on this phone. Its entries, accounts, categories, trades and settings can move here. Nothing is deleted there.</string>
+    <string name="move_move">Move my data</string>
+    <string name="move_not_now">Not now</string>
+    <string name="move_old_title">Update the previous app first</string>
+    <string name="move_old_text">Open the previous app. In Settings, tap Check for updates and install version 2.5.2. Then come back here.</string>
+    <string name="move_open_old">Open the previous app</string>
+    <string name="move_unlock_text">The previous app has its lock on. Unlock it to move its data.</string>
+    <string name="move_reading">Reading your data…</string>
+    <string name="move_working">Moving your data…</string>
+    <string name="move_confirm_text">Entries: %1$d. Trades: %2$d. Deposits or withdrawals: %3$d. Categories: %4$d. Nothing is deleted in the previous app.</string>
+    <plurals name="move_entries">
+        <item quantity="one">%1$d entry moved.</item>
+        <item quantity="other">%1$d entries moved.</item>
+    </plurals>
+    <string name="move_done_title">Your data is here</string>
+    <string name="move_done_text">Compare the balances with the previous app. If you used Automatic backup there, set it again in Export and restore. Then uninstall the previous app.</string>
+    <string name="move_show_old">Show the previous app</string>
+    <string name="move_failed_title">The data did not move</string>
+    <string name="move_failed_text">Nothing was changed in the previous app. There, tap Export. Here, tap Restore from a file in Export and restore, and choose that file.</string>
+    <string name="move_try_again">Try again</string>
+    <string name="move_row">Move from the previous app</string>
+</resources>

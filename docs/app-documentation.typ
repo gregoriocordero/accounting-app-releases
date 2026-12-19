@@ -415,7 +415,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help*#idx("Help") (*Aiuto*) has three rows. *Show the tour*#idx("Show the tour") (*Mostra la guida*) replays the first-run tour (see @tour). *User manual*#idx("User manual") (*Manuale d'uso*) and *App documentation*#idx("App documentation") (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About*#idx("About") (*Informazioni*) shows the app name and its version, for example *Version 2.5.2*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About*#idx("About") (*Informazioni*) shows the app name and its version, for example *Version 3.0.0*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>
@@ -681,7 +681,7 @@ How the rows are read:
 // ---------------------------------------------------------------- 11. Building
 = Building from source
 
-The project is an Android app written in Kotlin, with Jetpack Compose and Room. It needs JDK 21, the Android SDK with platform 36 (`compileSdk` 36), a `local.properties` file in the project root with the line `sdk.dir=/path/to/Android/Sdk`, and the included Gradle wrapper (`./gradlew`, Gradle 8.14.3). The minimum supported Android version is 8.0 (API 26). The version comes from `-PappVersion=MAJOR.MINOR.PATCH`, and without it the build is 1.0.0.
+The project is an Android app written in Kotlin, with Jetpack Compose and Room. It needs JDK 21, the Android SDK with platform 36 (`compileSdk` 36), a `local.properties` file in the project root with the line `sdk.dir=/path/to/Android/Sdk`, and the included Gradle wrapper (`./gradlew`, Gradle 8.14.3). The minimum supported Android version is 8.0 (API 26). The version and the application ID are plain values in `app/build.gradle.kts` (`versionName` and `versionCode`, and `applicationId`); there is no `-PappVersion` option. `./gradlew assembleRelease` without the four `RELEASE_*` signing variables gives an unsigned APK.
 
 *Commands,* run from the project root:
 

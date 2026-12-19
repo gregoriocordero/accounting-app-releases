@@ -38,11 +38,11 @@ BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail 
 EXPECTED="$(tr -d '[:space:]' < release-cert-sha256.txt | tr 'A-F' 'a-f')"
 gh auth status >/dev/null 2>&1 || fail "gh is not logged in (run: gh auth login)"
 
-LATEST="$(gh release list --repo "$RELEASES_REPO" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // ""')"
-if [ -n "$LATEST" ]; then
-  HIGHEST="$(printf '%s\n%s\n' "${LATEST#v}" "$VERSION" | sort -V | tail -n 1)"
-  [ "$HIGHEST" = "$VERSION" ] && [ "${LATEST#v}" != "$VERSION" ] || fail "$VERSION is not higher than the latest release $LATEST"
-fi
+# Highest version number of all published releases (not the one GitHub marks Latest).
+PUBLISHED="$(gh release list --repo "$RELEASES_REPO" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')"
+HIGHEST_PUBLISHED="$(printf '%s\n' "$PUBLISHED" | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
+[ "$(printf '%s\n%s\n' "$HIGHEST_PUBLISHED" "$VERSION" | sort -V | tail -n 1)" = "$VERSION" ] && [ "$HIGHEST_PUBLISHED" != "$VERSION" ] \
+  || fail "$VERSION is not higher than the highest published release $HIGHEST_PUBLISHED"
 
 git fetch -q origin main
 if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
@@ -66,12 +66,22 @@ cleanup() {
 }
 trap cleanup EXIT
 git worktree add -q --detach "$WORK" "$REF"
+# The version lives in app/build.gradle.kts as plain literals (F-Droid reads them too).
+IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+CODE=$((10#$MAJOR * 10000 + 10#$MINOR * 100 + 10#$PATCH))
+grep -Fxq "        versionName = \"$VERSION\"" "$WORK/app/build.gradle.kts" || fail "app/build.gradle.kts versionName is not \"$VERSION\""
+grep -Fxq "        versionCode = $CODE" "$WORK/app/build.gradle.kts" || fail "app/build.gradle.kts versionCode is not $CODE"
+for LOCALE in en-US it-IT; do
+  CHANGELOG="$WORK/fastlane/metadata/android/$LOCALE/changelogs/$CODE.txt"
+  [ -s "$CHANGELOG" ] || fail "missing or empty changelog: fastlane/metadata/android/$LOCALE/changelogs/$CODE.txt"
+  [ "$(LC_ALL=C.UTF-8 wc -m < "$CHANGELOG")" -le 500 ] || fail "changelog over 500 characters: fastlane/metadata/android/$LOCALE/changelogs/$CODE.txt"
+done
 PASSWORD="$(cat "$KEY_DIR/password.txt")"
 (
   cd "$WORK"
   RELEASE_KEYSTORE_FILE="$KEY_DIR/accounting-release.p12" RELEASE_KEYSTORE_PASSWORD="$PASSWORD" \
   RELEASE_KEY_ALIAS=accounting RELEASE_KEY_PASSWORD="$PASSWORD" \
-    ./gradlew --no-daemon testDebugUnitTest assembleRelease -PappVersion="$VERSION"
+    ./gradlew --no-daemon testDebugUnitTest assembleRelease
 )
 unset PASSWORD
 # A build that changes the Room schema needs a new database version first.
@@ -82,7 +92,9 @@ APK="$WORK/app/build/outputs/apk/release/app-release.apk"
 ACTUAL="$(awk '/certificate SHA-256 digest/ && !d { d = $NF } END { print d }' "$WORK/certs.txt")"
 [ "$ACTUAL" = "$EXPECTED" ] || fail "the APK is not signed with the release key (certificate $ACTUAL)"
 "$BUILD_TOOLS/aapt2" dump badging "$APK" > "$WORK/badging.txt"
-grep "versionName='$VERSION'" "$WORK/badging.txt" >/dev/null || fail "the APK version is not $VERSION"
+grep -F "package: name='io.github.gregoriocordero.accounting' " "$WORK/badging.txt" >/dev/null || fail "the APK package name is not io.github.gregoriocordero.accounting"
+grep -F " versionCode='$CODE' " "$WORK/badging.txt" >/dev/null || fail "the APK versionCode is not $CODE"
+grep -F " versionName='$VERSION'" "$WORK/badging.txt" >/dev/null || fail "the APK version is not $VERSION"
 
 mkdir -p "$ROOT/build/release"
 FINAL="$ROOT/build/release/accounting-$VERSION.apk"
@@ -126,5 +138,7 @@ fi
 git -C "$PUBLIC" push -q origin HEAD:main
 SOURCE_SHA="$(git -C "$PUBLIC" rev-parse HEAD)"
 
-gh release create "$TAG" "$FINAL" "$RULES_EXAMPLE" "$WORKBOOK_EXAMPLE" "$HOW_TO" "$APP_DOCS" --repo "$RELEASES_REPO" --target "$SOURCE_SHA" --title "Accounting $VERSION" --notes-file "$NOTES"
+# --latest=false: releases up to 2.5.1 read the release marked Latest and must find 2.5.2, the last one
+# with the old application ID, which hands their data to the new app. From 2.5.2 on, the app looks for the highest version.
+gh release create "$TAG" "$FINAL" "$RULES_EXAMPLE" "$WORKBOOK_EXAMPLE" "$HOW_TO" "$APP_DOCS" --repo "$RELEASES_REPO" --target "$SOURCE_SHA" --title "Accounting $VERSION" --notes-file "$NOTES" --latest=false
 echo "Published https://github.com/$RELEASES_REPO/releases/tag/$TAG"

@@ -4,8 +4,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- The previous app, for the move of its data (see move/OldApp.kt). -->
     <queries>
-        <package android:name="io.github.gregoriocordero.accounting" />
+        <package android:name="app.accounting" />
     </queries>
 
     <application
@@ -26,11 +27,6 @@
             android:name=".backup.AutoBackupJob"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="false" />
-        <!-- Exported without a permission: MoveProvider checks the caller's signature on every entry point. -->
-        <provider
-            android:name=".move.MoveProvider"
-            android:authorities="app.accounting.move"
-            android:exported="true" />
     </application>
 
 </manifest>

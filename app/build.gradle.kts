@@ -1,5 +1,3 @@
-import org.gradle.api.execution.TaskExecutionGraph
-import org.gradle.kotlin.dsl.closureOf
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -9,46 +7,29 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Version from -PappVersion=MAJOR.MINOR.PATCH (scripts/release.sh passes the release version). versionCode must only grow,
-// or Android refuses to install the update over the old app and the user would lose the data.
-val appVersion: String = (findProperty("appVersion") as String?) ?: "1.0.0"
-val appVersionCode: Int = run {
-    val parts = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(appVersion)?.destructured
-        ?: throw GradleException("appVersion '$appVersion' must be MAJOR.MINOR.PATCH with numbers only, e.g. 1.2.3")
-    val (major, minor, patch) = parts.toList().map { it.toLong() }
-    if (minor >= 100 || patch >= 100) {
-        throw GradleException("appVersion '$appVersion': minor and patch must be below 100 (versionCode = major*10000 + minor*100 + patch)")
-    }
-    val code = major * 10000 + minor * 100 + patch
-    if (code > Int.MAX_VALUE) throw GradleException("appVersion '$appVersion' gives a versionCode above ${Int.MAX_VALUE}")
-    code.toInt()
-}
-
 // Release signing comes only from these env vars. There is no fallback to the debug key.
+// Without them the release APK is unsigned, as F-Droid needs.
 val releaseSigningVars = listOf("RELEASE_KEYSTORE_FILE", "RELEASE_KEYSTORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD")
 val missingReleaseVars = releaseSigningVars.filter { System.getenv(it).isNullOrEmpty() }
-
-gradle.taskGraph.whenReady(
-    closureOf<TaskExecutionGraph> {
-        if (missingReleaseVars.isNotEmpty() && allTasks.any { it.name.matches(Regex("(assemble|bundle|install)Release")) }) {
-            throw GradleException(
-                "Release build needs signing env vars that are not set: ${missingReleaseVars.joinToString(", ")}. " +
-                    "Debug builds do not need them. See .github/workflows/release.yml.",
-            )
-        }
-    },
-)
 
 android {
     namespace = "app.accounting"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.accounting"
+        applicationId = "io.github.gregoriocordero.accounting"
         minSdk = 26
         targetSdk = 36
-        versionCode = appVersionCode
-        versionName = appVersion
+        // Plain literals: F-Droid reads them with a regular expression and never runs this file.
+        // The code is major*10000 + minor*100 + patch. It must only grow, or Android refuses the update.
+        versionCode = 30000
+        versionName = "3.0.0"
+    }
+
+    // This block is encrypted with a Google key, F-Droid's scanner reports it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     signingConfigs {
@@ -65,6 +46,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Git state would make the APK differ between two builds of the same source.
+            vcsInfo.include = false
             if (missingReleaseVars.isEmpty()) signingConfig = signingConfigs.getByName("release")
         }
     }

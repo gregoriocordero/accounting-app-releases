@@ -11,11 +11,7 @@
     <string name="update_failed">Impossibile controllare gli aggiornamenti. Controlla la connessione.</string>
     <string name="update_auto_title">Controlla gli aggiornamenti automaticamente</string>
     <string name="update_auto_supporting">Una volta al giorno, all\'apertura dell\'app</string>
-    <string name="update_data_note_new">Si installa come nuova app e prende i tuoi dati quando la apri. Tieni questa app fino ad allora.</string>
-    <string name="move_title">Una nuova app sostituisce questa</string>
-    <string name="move_not_installed_text">Contabilità continua come nuova app. Installala, aprila e tocca Trasferisci i miei dati. Tieni questa app finché i dati non sono lì.</string>
-    <string name="move_installed_text">La nuova app è su questo telefono. Aprila e tocca Trasferisci i miei dati.</string>
-    <string name="move_done_title">I tuoi dati sono nella nuova app</string>
-    <string name="move_done_text">Da ora usa la nuova app: ciò che aggiungi qui non la raggiunge. Controlla i saldi lì, poi disinstalla questa app.</string>
-    <string name="move_open_new_app">Apri la nuova app</string>
+    <string name="update_reminder_title">Controllare gli aggiornamenti?</string>
+    <string name="update_reminder_text">È passata una settimana. Questa app controlla gli aggiornamenti solo quando glielo chiedi tu.</string>
+    <string name="update_reminder_check">Controlla ora</string>
 </resources>

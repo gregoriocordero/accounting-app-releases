@@ -61,7 +61,9 @@ Two PDF manuals come with every release. The app opens them in the browser, from
 
 ## Install
 
-Download the APK of the latest release from the [releases page](https://github.com/gregoriocordero/accounting-app-releases/releases) (`accounting-<version>.apk`) and install it on an Android phone (Android 8.0 or later). Install the release APK, not a debug build: later updates cannot be installed over a debug build.
+New users: download the APK of the highest version number on the [releases page](https://github.com/gregoriocordero/accounting-app-releases/releases) (`accounting-<version>.apk`) and install it on an Android phone (Android 8.0 or later). Install the release APK, not a debug build: later updates cannot be installed over a debug build. The release marked *Latest* on GitHub is 2.5.2, which is only for phones that already have the app (2.5.1 or older).
+
+Moving from 2.5.1 or older: install 2.5.2 like an update (your data is kept). Then the app offers the new app, version 3.0.0, which has a new application ID (`io.github.gregoriocordero.accounting`). It installs next to the old app, with the same name and icon. Open it and tap *Move my data* when it asks; it copies the data and settings itself. Set *Automatic backup* again with a file, compare the balances, and uninstall the old app only after that, because uninstalling deletes its data. The user manual (*Move to version 3.0.0*) has the details.
 
 The app checks for a newer release when you tap *Settings*, *Check for updates*, and offers to download it. The switch *Check for updates automatically*, in *Settings*, *About*, is off by default; turn it on to check once a day when the app opens. While it is off, the app reminds you once a week to check. Updates keep your data.
 
@@ -71,6 +73,7 @@ The app checks for a newer release when you tap *Settings*, *Check for updates*,
 - Android SDK with platform `android-36` and build-tools `36.1.0`.
 - A `local.properties` file in the project root with `sdk.dir=/path/to/Android/Sdk`, or set `ANDROID_HOME` instead.
 - The Gradle wrapper (`./gradlew`) is included; it runs Gradle 8.14.3.
+- The version (`versionName`, `versionCode`) and the application ID are plain values in `app/build.gradle.kts`. `./gradlew assembleRelease` without the four `RELEASE_*` signing variables gives an unsigned APK, which anyone can build from the public source.
 
 ```sh
 ./gradlew assembleDebug          # APK: app/build/outputs/apk/debug/app-debug.apk
@@ -152,11 +155,12 @@ coffee bar;DINING
 - `app/src/main/java/app/accounting/data`: Room entities, DAOs, database and repository.
 - `app/src/main/java/app/accounting/backup`: the backup format (a zip with the Excel .xlsx backup and rules.csv; validated restore, which also reads older .xlsx backups) and the xlsx writer.
 - `app/src/main/java/app/accounting/ui`: Compose screens, charts, shared components and the app shell.
+- `fastlane/metadata/android/` (`en-US` and `it-IT`): the store texts and pictures for F-Droid. Each release has a `changelogs/<versionCode>.txt` in both languages, at most 500 characters; `scripts/release.sh` checks it.
 - `docs/`: the manuals and their PDFs, the examples, the release notes and the screenshots. The development notes are kept in the private development repository, not here.
 
 ## Privacy
 
-The app has four Android permissions. Internet is used for the update check, which asks GitHub for the latest release of the public releases repository and sends no personal data. It runs when you tap *Check for updates*, and once a day when the app opens only if *Check for updates automatically* is on. The weekly reminder makes no request. When *Market prices* is on (it is off by default), the app asks Yahoo Finance for the prices of your holdings, when you open the Investments tab or tap *Refresh prices*, never in the background; only the ticker symbols (or the market symbols you set) are sent, and the text you type when you search for a symbol. The exchange rates are asked from Yahoo Finance only while the app uses another currency (an account or an entry in a currency other than the main one), and then only the currency codes and the dates are sent. With one currency, nothing is sent for rates. The two manuals in *Settings*, *Help* open their PDFs in the browser, which fetches them; the app sends nothing for them. The two biometric permissions (USE_BIOMETRIC, USE_FINGERPRINT) let the app lock show the phone's unlock prompt. The app never receives fingerprint or face data, only whether the unlock succeeded. RECEIVE_BOOT_COMPLETED lets the automatic backup schedule survive a phone restart. Entries, balances, rules and files never leave the phone, except a backup file that you save to Google Drive or another storage app.
+The app has four Android permissions. Internet is used for the update check, which asks GitHub for the latest release of the public releases repository and sends no personal data. It runs when you tap *Check for updates*, and once a day when the app opens only if *Check for updates automatically* is on. The weekly reminder makes no request. When *Market prices* is on (it is off by default), the app asks Yahoo Finance for the prices of your holdings, when you open the Investments tab or tap *Refresh prices*, never in the background; only the ticker symbols (or the market symbols you set) are sent, and the text you type when you search for a symbol. The exchange rates are asked from Yahoo Finance only while the app uses another currency (an account or an entry in a currency other than the main one), and then only the currency codes and the dates are sent. With one currency, nothing is sent for rates. The two manuals in *Settings*, *Help* open their PDFs in the browser, which fetches them; the app sends nothing for them. The two biometric permissions (USE_BIOMETRIC, USE_FINGERPRINT) let the app lock show the phone's unlock prompt. The app never receives fingerprint or face data, only whether the unlock succeeded. RECEIVE_BOOT_COMPLETED lets the automatic backup schedule survive a phone restart. Entries, balances, rules and files never leave the phone, except a backup file that you save to Google Drive or another storage app. The move to version 3.0.0 hands the data only to an app signed with the same key, on the phone.
 
 Personal spreadsheets, extracts and rules files are never committed. `.gitignore` blocks `*.xlsx`, `*.xls`, `*.csv` and `*.zip`, except the two example files. Tests use synthetic data only.
 
@@ -166,7 +170,7 @@ For maintainers. Releases are built and signed on the owner's computer and publi
 
 Each release also publishes the source of its tag to that repository. The source is a copy of the tag's files, without git history, and without the notes kept in the private development repository (every `CLAUDE.md`, `docs/PROJECT_MEMORY.md` and `scripts/private-name-scan.py`). The public tag `vX.Y.Z` points at that source commit.
 
-1. Write the release notes in `docs/release-notes/X.Y.Z.md` and merge them into `main`. They are public: no personal data.
+1. Write the release notes in `docs/release-notes/X.Y.Z.md` and merge them into `main`. They are public: no personal data. Also write `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` and the `it-IT` one (at most 500 characters each).
 2. On a clean `main` equal to `origin/main`, run `scripts/release.sh X.Y.Z`, with X.Y.Z higher than the latest release (minor and patch below 100).
 
 The script runs the unit tests and builds the signed APK from a clean checkout of the release commit. It then checks that the Room schema in `app/schemas` is unchanged and that the signing certificate matches `release-cert-sha256.txt`. It then tags the commit `vX.Y.Z`, pushes the tag, copies its source to the releases repository, and creates the release with `accounting-X.Y.Z.apk`, `rules-example.csv`, `workbook-example.xlsx`, `how-to.pdf` and `app-documentation.pdf`. If the tag already exists on GitHub, the script builds that tag. `scripts/release.sh X.Y.Z --build-only` stops before tagging and publishing and leaves the APK in `build/release/`.

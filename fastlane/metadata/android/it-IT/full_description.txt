@@ -1,0 +1,14 @@
+Contabilità tiene traccia del tuo denaro personale: il saldo di ogni conto, le spese e le entrate per categoria, per mese e per anno, e i titoli e le criptovalute che possiedi. I tuoi dati restano sul telefono.
+
+* Conti: il conto corrente e i contanti, più i conti che aggiungi, come un conto di risparmio o una carta prepagata. I trasferimenti tra conti avvengono nella stessa valuta o in due valute.
+* Spese, rimborsi ed entrate. Un rimborso riduce le spese del suo mese e della sua categoria. Duplica apre una copia di una voce salvata, datata oggi.
+* Categorie e Budget mensili: categorie predefinite che puoi aggiungere, rinominare o eliminare, e un limite mensile per ogni categoria di spesa.
+* Riepilogo e Andamento: un grafico ad anello delle spese o delle entrate per categoria, e grafici a barre o a linee di saldo, entrate e spese, risparmiato, per mese o per anno.
+* Più valute: una valuta principale per i totali, e conti o voci in altre valute, convertiti con il tasso di cambio del giorno precedente alla voce.
+* Azioni, ETF e cripto: posizioni con costo medio, guadagni e perdite realizzati e non realizzati, e la scheda Cripto per i depositi e i prelievi dalla piattaforma di scambio.
+* Cerca movimenti: trova le voci di tutti i mesi per descrizione, categoria, conto, metodo di pagamento o importo.
+* Importa da Excel o da Cashew: un file Excel o un CSV esportato da Cashew, con un'anteprima prima di salvare.
+* Esporta e ripristina: un unico file zip con tutti i tuoi dati. Backup automatico ogni giorno, ogni settimana o ogni mese, in un file che scegli.
+* Blocco dell'app: chiede l'impronta, il volto o il blocco schermo del telefono.
+
+L'app usa la rete solo per le funzioni che attivi o che usi. I prezzi di mercato, quando è attiva l'opzione Prezzi di mercato, e i tassi di cambio, mentre un conto o una voce usa un'altra valuta, arrivano da Yahoo Finance: vengono inviati solo i simboli dei titoli, il testo che scrivi per cercarne uno, i codici delle valute e le date. Il controllo degli aggiornamenti, disattivato per impostazione predefinita, chiede a GitHub l'ultima versione. Parte quando tocchi Controlla aggiornamenti, o una volta al giorno se è attivo Controlla gli aggiornamenti automaticamente.

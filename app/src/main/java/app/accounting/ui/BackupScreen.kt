@@ -47,6 +47,8 @@ import app.accounting.backup.BackupZip
 import app.accounting.backup.BackupTooNewException
 import app.accounting.data.AccountingRepository
 import app.accounting.data.AppDatabase
+import app.accounting.move.OldApp
+import app.accounting.move.OldAppState
 import app.accounting.ui.components.PillButton
 import app.accounting.ui.components.SectionHeader
 import app.accounting.ui.components.TopBarBack
@@ -84,6 +86,9 @@ fun BackupScreen(
     // Saveable: the activity can be recreated (e.g. rotation) while the file picker is open.
     var autoWanted by rememberSaveable { mutableStateOf(AutoBackupFrequency.OFF) } // the value the file picker is for
     var showDriveGuide by rememberSaveable { mutableStateOf(false) }
+    // The previous app is on the phone: its data can move here (see MoveFlow). Read once per open.
+    var oldApp by remember { mutableStateOf(OldApp.state(context)) }
+    var moving by rememberSaveable { mutableStateOf(false) }
     val autoFileName = remember(auto.uri) { auto.uri?.let { displayName(context, it) } }
 
     fun runAutoNow() {
@@ -233,6 +238,12 @@ fun BackupScreen(
     }
 
     if (showDriveGuide) DriveGuideDialog(onClose = { showDriveGuide = false })
+    if (moving && oldApp != OldAppState.NONE) {
+        MoveFlow(state = oldApp, repository = repository, onClose = {
+            moving = false
+            oldApp = OldApp.state(context)
+        })
+    }
 
     val t = appColors()
     Column(Modifier.fillMaxSize().background(t.background)) {
@@ -273,6 +284,17 @@ fun BackupScreen(
                     tonal = true,
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (oldApp != OldAppState.NONE) {
+                ValueRow(
+                    label = stringResource(R.string.move_row),
+                    value = "",
+                    chevron = true,
+                    onClick = {
+                        oldApp = OldApp.state(context) // the previous app may have been updated since this page opened
+                        moving = true
+                    },
                 )
             }
 

@@ -24,8 +24,10 @@ object UpdateChecker {
 
     private const val PREFS = "updates"
     internal const val KEY_LAST_CHECK = "lastCheckEpochMs"
+    internal const val KEY_LAST_REMINDER = "lastReminderEpochMs"
     private const val KEY_SKIPPED = "skippedVersion"
     private const val DAY_MS = 24L * 60 * 60 * 1000
+    private const val WEEK_MS = 7 * DAY_MS
 
     /** Tests set this to false so the smoke test never reaches the network. */
     @Volatile
@@ -130,6 +132,29 @@ object UpdateChecker {
         if (System.currentTimeMillis() - last < DAY_MS) return null
         val newer = (checker(context) as? Outcome.Newer)?.release ?: return null
         return newer.takeUnless { it.tag == prefs(context).getString(KEY_SKIPPED, null) }
+    }
+
+    /** Weekly reminder, only while the automatic check is off: true when 7 days passed since the later of the last check and the last reminder. Missing dates (0): false. */
+    fun shouldRemind(now: Long, lastCheck: Long, lastReminder: Long, autoOn: Boolean): Boolean {
+        val last = maxOf(lastCheck, lastReminder)
+        return !autoOn && last > 0 && now - last >= WEEK_MS
+    }
+
+    /** Start-time reminder decision. The first start (no check and no reminder yet) only records the date and returns false. */
+    fun remindDue(context: Context, autoOn: Boolean, now: Long = System.currentTimeMillis()): Boolean {
+        val prefs = prefs(context)
+        val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
+        val lastReminder = prefs.getLong(KEY_LAST_REMINDER, 0L)
+        if (lastCheck == 0L && lastReminder == 0L) {
+            prefs.edit().putLong(KEY_LAST_REMINDER, now).apply()
+            return false
+        }
+        return shouldRemind(now, lastCheck, lastReminder, autoOn)
+    }
+
+    /** The reminder dialog was answered (Check now or Later): the next reminder is due 7 days later. */
+    fun recordReminder(context: Context) {
+        prefs(context).edit().putLong(KEY_LAST_REMINDER, System.currentTimeMillis()).apply()
     }
 
     /** "Later": hides this exact version from the automatic check. */

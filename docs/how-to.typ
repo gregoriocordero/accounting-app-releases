@@ -42,7 +42,7 @@ Your data stays on the phone. The app needs no account and no internet connectio
 == Install the app <howto-install>
 
 + On the phone, open the releases page at #link("https://github.com/gregoriocordero/accounting-app-releases/releases")[github.com/gregoriocordero/accounting-app-releases/releases] in the browser.
-+ Under the latest release, tap the file `accounting-<version>.apk` to download it.
++ Under the release with the highest version number, tap the file `accounting-<version>.apk` to download it. The release marked *Latest* is 2.5.2, which is only for phones that already have version 2.5.1 or older.
 + If Android asks whether this browser may install apps, allow it, then open the downloaded file.
 + Tap *Install*#idx("Install the app"), then open *Accounting* from the list of apps.
 
