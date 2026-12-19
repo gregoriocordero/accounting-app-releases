@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <queries>
+        <package android:name="io.github.gregoriocordero.accounting" />
+    </queries>
+
     <application
         android:name=".AccountingApp"
         android:icon="@mipmap/ic_launcher"
@@ -22,6 +26,11 @@
             android:name=".backup.AutoBackupJob"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="false" />
+        <!-- Exported without a permission: MoveProvider checks the caller's signature on every entry point. -->
+        <provider
+            android:name=".move.MoveProvider"
+            android:authorities="app.accounting.move"
+            android:exported="true" />
     </application>
 
 </manifest>

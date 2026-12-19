@@ -11,7 +11,11 @@
     <string name="update_failed">Could not check for updates. Check your connection.</string>
     <string name="update_auto_title">Check for updates automatically</string>
     <string name="update_auto_supporting">Once a day, when the app opens</string>
-    <string name="update_reminder_title">Check for updates?</string>
-    <string name="update_reminder_text">A week has passed. This app checks for updates only when you ask it to.</string>
-    <string name="update_reminder_check">Check now</string>
+    <string name="update_data_note_new">It installs as a new app and takes over your data when you open it. Keep this app until then.</string>
+    <string name="move_title">A new app replaces this one</string>
+    <string name="move_not_installed_text">Accounting continues as a new app. Install it, open it and tap Move my data. Keep this app until your data is there.</string>
+    <string name="move_installed_text">The new app is on this phone. Open it and tap Move my data.</string>
+    <string name="move_done_title">Your data is in the new app</string>
+    <string name="move_done_text">Use the new app from now on: what you add here does not reach it. Check your balances there, then uninstall this app.</string>
+    <string name="move_open_new_app">Open the new app</string>
 </resources>

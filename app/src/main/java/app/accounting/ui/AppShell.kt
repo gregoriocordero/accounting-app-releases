@@ -71,6 +71,8 @@ import app.accounting.model.AssetClass
 import app.accounting.model.CategoryKind
 import app.accounting.model.OtherInvestmentKind
 import app.accounting.model.TxKind
+import app.accounting.move.MoveNotice
+import app.accounting.move.MoveState
 import app.accounting.update.Outcome
 import app.accounting.update.Release
 import app.accounting.update.UpdateChecker
@@ -260,8 +262,8 @@ private fun AppContent(
         updateCheckOn = on
         AutoUpdateCheckSetting.set(context, on)
     }
-    // Weekly reminder dialog (only while the automatic check is off): shown at start, never over the tour.
-    var reminderDue by rememberSaveable { mutableStateOf(false) }
+    // Move notice (this version only, see MoveState): decided at start, never over the tour.
+    var moveNotice by rememberSaveable { mutableStateOf(MoveNotice.NONE) }
     LaunchedEffect(Unit) {
         if (tourChecked) return@LaunchedEffect
         tourChecked = true
@@ -274,8 +276,8 @@ private fun AppContent(
                 tourStarts = true
             }
         }
-        // A start with the tour records the date but shows nothing, so the reminder waits for the next start.
-        reminderDue = UpdateChecker.remindDue(context, updateCheckOn) && !tourStarts
+        // A start with the tour shows nothing and records nothing: the notice shows at the next start.
+        if (!tourStarts) moveNotice = MoveState.noticeAtStart(context)
     }
     val currentVersion = remember { UpdateChecker.currentVersion(context) }
     // Release to offer in UpdateDialog: from the daily check (switch on) or from "Check for updates" in Settings.
@@ -308,17 +310,26 @@ private fun AppContent(
         )
     }
 
-    if (reminderDue) {
-        // Check now runs the Settings check; both answers count as the reminder.
-        UpdateReminderDialog(
-            onCheckNow = {
-                UpdateChecker.recordReminder(context)
-                reminderDue = false
-                onCheckUpdates()
+    if (moveNotice != MoveNotice.NONE) {
+        MoveNoticeDialog(
+            notice = moveNotice,
+            onDownload = {
+                // Download checks now; a newer release opens its link, otherwise the releases page.
+                MoveState.recordAnswer(context)
+                moveNotice = MoveNotice.NONE
+                scope.launch {
+                    val newer = (checkUpdates(context) as? Outcome.Newer)?.release
+                    val link = newer?.link ?: "https://github.com/${UpdateChecker.RELEASES_REPO}/releases"
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                }
+            },
+            onOpenNewApp = {
+                moveNotice = MoveNotice.NONE
+                context.packageManager.getLaunchIntentForPackage(MoveState.NEW_APP)?.let(context::startActivity)
             },
             onLater = {
-                UpdateChecker.recordReminder(context)
-                reminderDue = false
+                MoveState.recordAnswer(context)
+                moveNotice = MoveNotice.NONE
             },
         )
     }

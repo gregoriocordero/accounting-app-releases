@@ -2,6 +2,7 @@ package app.accounting.update
 
 import org.json.JSONException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,5 +46,26 @@ class UpdateReleaseTest {
         val json = """{"tag_name":"v1.2.0","html_url":"https://github.com/gregoriocordero/accounting-app-releases/release",
             "assets":[{"name":"app.apk","browser_download_url":"https://example.invalid/app.apk"}]}"""
         assertThrows(IllegalArgumentException::class.java) { UpdateChecker.parseRelease(json) }
+    }
+
+    private fun release(tag: String, extra: String = "") = """{"tag_name":"$tag","html_url":"https://github.com/gregoriocordero/accounting-app-releases/$tag"$extra,"assets":[]}"""
+
+    @Test
+    fun latestListPicksTheHighestVersionNotTheFirstOne() {
+        val json = "[${release("v2.5.2")},${release("v3.0.0")},${release("v2.5.1")}]"
+        assertEquals("v3.0.0", UpdateChecker.parseLatest(json)!!.tag)
+    }
+
+    @Test
+    fun draftsPrereleasesAndTagsThatDoNotParseAreIgnored() {
+        val json = "[${release("v9.0.0", ",\"draft\":true")},${release("v8.0.0", ",\"prerelease\":true")}," +
+            "${release("latest-build")},${release("v2.5.2")}]"
+        assertEquals("v2.5.2", UpdateChecker.parseLatest(json)!!.tag)
+    }
+
+    @Test
+    fun emptyListOrOnlyDraftsMeansNoRelease() {
+        assertNull(UpdateChecker.parseLatest("[]"))
+        assertNull(UpdateChecker.parseLatest("[${release("v3.0.0", ",\"draft\":true")}]"))
     }
 }

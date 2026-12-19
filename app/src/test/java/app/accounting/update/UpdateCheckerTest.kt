@@ -33,6 +33,12 @@ class UpdateCheckerTest {
     }
 
     @Test
+    fun aNewerMajorVersionIsNewer() {
+        assertTrue(UpdateChecker.isNewer("v3.0.0", "2.5.2"))
+        assertFalse(UpdateChecker.isNewer("v2.5.2", "2.5.2"))
+    }
+
+    @Test
     fun garbageIsNeverNewer() {
         assertFalse(UpdateChecker.isNewer("latest", "1.0"))
         assertFalse(UpdateChecker.isNewer("v2.0.0", "1.x"))

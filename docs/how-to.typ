@@ -150,7 +150,28 @@ The switch *Check for updates automatically* (*Controlla gli aggiornamenti autom
 
 #shot("settings.png", [The *Settings* page: the groups *Data*, *Investments* and *App*. The row *Main currency* is the second one of *Data*.])
 
-*Result:* the update keeps your data. Before each update the app saves a copy of its database in its own folder, and keeps the three most recent copies. The check reads only the public list of releases and sends no personal data.
+*Result:* an update keeps your data. Before each update the app saves a copy of its database in its own folder, and keeps the three most recent copies. The check reads only the public list of releases and sends no personal data. Version 2.5.2 installs over 2.5.1 and older like any update. Version 3.0.0 is the one exception: see the next section.
+
+=== Move to version 3.0.0 <howto-move-version>
+
+Version 3.0.0 is a new app for the phone. It has a new application ID, so it installs next to the old app, with the same name and icon, and it does not update it. Your data moves in one step. The move is needed once; from version 3.0.0 on, updates keep your data as usual.#idx("Update the app", "version 3.0.0")#idx("Backup", "moving to version 3.0.0")
+
+*Version 2.5.2* prepares the move. It installs over 2.5.1 or older like any update, and keeps your data. From then on, a window *A new app replaces this one* (*Una nuova app sostituisce questa*) shows at the start, and again every 7 days: *Download* (*Scarica*) opens the new app, *Later* (*Più tardi*) closes it. *Check for updates* in *Settings* offers the new app too. If your app is older than 2.5.2, the new one says so: open the old app, check for updates, install 2.5.2, then come back.
+
++ Open the new app for the first time. It finds the old app on the phone and asks *Move your data here?* (*Trasferire qui i tuoi dati?*). Tap *Move my data* (*Trasferisci i miei dati*), or *Not now* (*Non ora*).
++ Before anything is copied, the app shows the numbers of rows, trades, deposits or withdrawals and categories. The move restores everything in one step and compares the result with the old app's data.
++ The move also takes over the settings: *App lock* (*Blocco dell'app*, the app asks for the unlock first if it was on), *Market prices* (*Prezzi di mercato*), *Budgets* (*Budget*), *Investments tab* (*Scheda Investimenti*), *Button vibration* (*Vibrazione dei pulsanti*), *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), the *Bars* (*Barre*) or *Lines* (*Linee*) choice in *Trends* (*Andamento*), and the market symbols you set by hand for a stock or ETF.
++ Set *Automatic backup* (*Backup automatico*) again, and choose a file. A file permission cannot pass from one app to another. The old app stops its own automatic backup; its last file stays where it is.
++ Compare the balances on *Home* with the old app. The old app shows *Your data is in the new app* (*I tuoi dati sono nella nuova app*). Nothing is deleted there, but entries you add to the old app after the move do not reach the new app.
++ When the balances match, uninstall the old app.
+
+*Warning:* uninstalling the old app deletes all its data. Do it only after step 5.
+
+*Later.* After *Not now* (*Non ora*), in the new app, *Settings*, *Export and restore* (*Esporta e ripristina*), then *Move from the previous app* (*Trasferisci dall'app precedente*). This row is there only while the old app is installed.
+
+*If the move does not work:* in the old app, *Export* (*Esporta*) a file; in the new app, *Restore from a file* (*Ripristina da un file*) and choose it. The settings are then set again by hand, as in *Back up and restore your data*.
+
+*Result:* the new app has your data, the old app is unchanged until you uninstall it.
 
 // ---------------------------------------------------------------- 2 Workbook
 = Bring in your data
@@ -314,7 +335,7 @@ The zip holds#idx("Backup", "contents") `accounting-backup.xlsx`, a workbook wit
 
 *Result:* "Restored: 40 rows." appears, and *Home* and *Activity* show the restored data. The restore is a single step: either all the data is replaced or nothing changes.
 
-The settings of the app are not in the file#idx("Backup", "settings not included"): the switches *Investments tab*, *Budgets*, *Market prices*, *Button vibration* and *App lock*, the chart style (*Bars* or *Lines*) and the first-start tour. Set them again after a restore if you need them. The monthly budgets of your categories are in the file, so they come back with the restore.
+The settings of the app are not in the file#idx("Backup", "settings not included"): the switches *Investments tab* (*Scheda Investimenti*), *Budgets* (*Budget*), *Market prices* (*Prezzi di mercato*), *Button vibration* (*Vibrazione dei pulsanti*), *App lock* (*Blocco dell'app*) and *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), the chart style (*Bars* or *Lines*), the first-start tour, the file and the schedule of *Automatic backup* (*Backup automatico*), and the market symbol you set by hand for a stock or ETF (see *Set the market symbol of a stock*). Set them again after a restore if you need them, and choose the file of *Automatic backup* again. The move to version 3.0.0 takes the settings over (see *Move to version 3.0.0*). The monthly budgets of your categories are in the file, so they come back with the restore.
 
 The app refuses a file that is not a backup of this app or is damaged, and a file saved by a newer version ("Update the app and try again"). Your data stays as it was. A workbook from *Import from Excel* is not a backup either. A backup saved by this version cannot be restored in an older version of the app, which refuses it with the same message about a newer version. Restore it with this version, or update the older app first.
 
@@ -1067,7 +1088,7 @@ The preview shows how many rows had no matching rule.#idx("Problems", "many rows
 
 == Android says the app was not installed when I update <howto-problem-install>
 
-Android refuses an update signed with a different key.#idx("Problems", "app not installed on update") That happens when the installed app is a debug build or a copy from another source. Uninstall it and install the release again. *Uninstalling deletes all data on the phone.* Import your workbook again and re-enter your opening balances. Only the official releases from the releases page update in place.
+Android refuses an update signed with a different key.#idx("Problems", "app not installed on update") That happens when the installed app is a debug build or a copy from another source. Uninstall it and install the release again. *Uninstalling deletes all data on the phone.* Import your workbook again and re-enter your opening balances. Only the official releases from the releases page update in place. Version 3.0.0 does not update 2.5.1 or older at all: it installs next to them (see *Move to version 3.0.0*).
 
 == I want to start again from a blank sheet <howto-problem-blank>
 

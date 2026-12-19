@@ -1,6 +1,7 @@
 package app.accounting.update
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -23,10 +24,8 @@ object UpdateChecker {
 
     private const val PREFS = "updates"
     internal const val KEY_LAST_CHECK = "lastCheckEpochMs"
-    internal const val KEY_LAST_REMINDER = "lastReminderEpochMs"
     private const val KEY_SKIPPED = "skippedVersion"
     private const val DAY_MS = 24L * 60 * 60 * 1000
-    private const val WEEK_MS = 7 * DAY_MS
 
     /** Tests set this to false so the smoke test never reaches the network. */
     @Volatile
@@ -50,9 +49,27 @@ object UpdateChecker {
         return r.zip(c).map { (a, b) -> a.compareTo(b) }.firstOrNull { it != 0 }?.let { it > 0 } ?: false
     }
 
-    /** Reads the latest-release JSON. Throws JSONException when a required field is missing. */
-    fun parseRelease(json: String): Release {
-        val o = JSONObject(json)
+    /** Reads one release object. Throws JSONException when a required field is missing. */
+    fun parseRelease(json: String): Release = parseReleaseObject(JSONObject(json))
+
+    /**
+     * Reads the releases list (GitHub order, newest first) and returns the highest version. Drafts, prereleases and
+     * tags that do not parse are ignored. An empty list, or none left, gives null.
+     */
+    fun parseLatest(json: String): Release? {
+        val releases = JSONArray(json)
+        var best: JSONObject? = null
+        for (i in 0 until releases.length()) {
+            val o = releases.getJSONObject(i)
+            if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue
+            val tag = o.optString("tag_name")
+            if (parseVersion(tag) == null) continue
+            if (best == null || isNewer(tag, best.optString("tag_name"))) best = o
+        }
+        return best?.let(::parseReleaseObject)
+    }
+
+    private fun parseReleaseObject(o: JSONObject): Release {
         val assets = o.optJSONArray("assets")
         val apk = (0 until (assets?.length() ?: 0))
             .mapNotNull { assets?.optJSONObject(it) }
@@ -66,9 +83,12 @@ object UpdateChecker {
         return Release(tag = o.getString("tag_name"), notes = notes, link = link)
     }
 
-    /** Latest release, or null when the repository has none yet (HTTP 404). Throws on any other failure. */
+    /**
+     * Highest release (not "latest": 2.5.2 stays marked latest for old installations), or null when the repository has
+     * none (empty list, or HTTP 404). Throws on any other failure.
+     */
     suspend fun fetchLatest(): Release? = withContext(Dispatchers.IO) {
-        val conn = URL("https://api.github.com/repos/$RELEASES_REPO/releases/latest").openConnection() as HttpURLConnection
+        val conn = URL("https://api.github.com/repos/$RELEASES_REPO/releases?per_page=100").openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "GET"
             conn.setRequestProperty("Accept", "application/vnd.github+json")
@@ -77,7 +97,7 @@ object UpdateChecker {
             conn.readTimeout = 10_000
             when (conn.responseCode) {
                 404 -> null
-                200 -> parseRelease(conn.inputStream.bufferedReader().use { it.readText() })
+                200 -> parseLatest(conn.inputStream.bufferedReader().use { it.readText() })
                 else -> throw IOException("HTTP ${conn.responseCode}")
             }
         } finally {
@@ -110,29 +130,6 @@ object UpdateChecker {
         if (System.currentTimeMillis() - last < DAY_MS) return null
         val newer = (checker(context) as? Outcome.Newer)?.release ?: return null
         return newer.takeUnless { it.tag == prefs(context).getString(KEY_SKIPPED, null) }
-    }
-
-    /** Weekly reminder, only while the automatic check is off: true when 7 days passed since the later of the last check and the last reminder. Missing dates (0): false. */
-    fun shouldRemind(now: Long, lastCheck: Long, lastReminder: Long, autoOn: Boolean): Boolean {
-        val last = maxOf(lastCheck, lastReminder)
-        return !autoOn && last > 0 && now - last >= WEEK_MS
-    }
-
-    /** Start-time reminder decision. The first start (no check and no reminder yet) only records the date and returns false. */
-    fun remindDue(context: Context, autoOn: Boolean, now: Long = System.currentTimeMillis()): Boolean {
-        val prefs = prefs(context)
-        val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
-        val lastReminder = prefs.getLong(KEY_LAST_REMINDER, 0L)
-        if (lastCheck == 0L && lastReminder == 0L) {
-            prefs.edit().putLong(KEY_LAST_REMINDER, now).apply()
-            return false
-        }
-        return shouldRemind(now, lastCheck, lastReminder, autoOn)
-    }
-
-    /** The reminder dialog was answered (Check now or Later): the next reminder is due 7 days later. */
-    fun recordReminder(context: Context) {
-        prefs(context).edit().putLong(KEY_LAST_REMINDER, System.currentTimeMillis()).apply()
     }
 
     /** "Later": hides this exact version from the automatic check. */
