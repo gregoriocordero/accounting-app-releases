@@ -14,4 +14,6 @@
     <string name="update_reminder_title">Controllare gli aggiornamenti?</string>
     <string name="update_reminder_text">È passata una settimana. Questa app controlla gli aggiornamenti solo quando glielo chiedi tu.</string>
     <string name="update_reminder_check">Controlla ora</string>
+    <string name="whats_new_title">Novità della versione %1$s</string>
+    <string name="whats_new_ok">OK</string>
 </resources>

@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.accounting.R
 import app.accounting.update.Release
+import app.accounting.update.WhatsNew
 
 /** Offer of a newer release; "Later" hides that version from the automatic check. */
 @Composable
@@ -60,5 +61,30 @@ fun UpdateReminderDialog(onCheckNow: () -> Unit, onLater: () -> Unit) {
         text = { Text(stringResource(R.string.update_reminder_text)) },
         confirmButton = { TextButton(onClick = onCheckNow) { Text(stringResource(R.string.update_reminder_check)) } },
         dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.update_later)) } },
+    )
+}
+
+/** What's new after an update: the store notes of the versions since the last start (one heading per version when there are several). OK stores the version. */
+@Composable
+fun WhatsNewDialog(notes: List<WhatsNew.Note>, currentVersion: String, onClose: () -> Unit) {
+    AlertDialog(
+        modifier = Modifier.tapHaptics(),
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.whats_new_title, currentVersion)) },
+        text = {
+            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                notes.forEachIndexed { i, note ->
+                    if (notes.size > 1) {
+                        Text(
+                            WhatsNew.versionName(note.code),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = if (i == 0) 0.dp else 12.dp),
+                        )
+                    }
+                    Text(note.text, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.whats_new_ok)) } },
     )
 }

@@ -1,0 +1,31 @@
+AntiFeatures:
+  NonFreeNet:
+    en-US: Market prices and exchange rates come from Yahoo Finance.
+Categories:
+  - Finance Manager
+License: GPL-3.0-only
+AuthorName: gregoriocordero
+SourceCode: https://github.com/gregoriocordero/accounting-app-releases
+IssueTracker: https://github.com/gregoriocordero/accounting-app-releases/issues
+Changelog: https://github.com/gregoriocordero/accounting-app-releases/releases
+
+AutoName: Accounting
+
+RepoType: git
+Repo: https://github.com/gregoriocordero/accounting-app-releases.git
+Binaries: https://github.com/gregoriocordero/accounting-app-releases/releases/download/v%v/accounting-%v.apk
+
+Builds:
+  - versionName: 3.0.0
+    versionCode: 30000
+    commit: 48c75c489072f739de2666f15028bb614470c284
+    subdir: app
+    gradle:
+      - yes
+
+AllowedAPKSigningKeys: 87376ef0da3be5e0eb7cabc33103121f13e4b20e34f7629f045c442bec0b9a15
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 3.0.0
+CurrentVersionCode: 30000

@@ -42,7 +42,7 @@ Your data stays on the phone. The app needs no account and no internet connectio
 == Install the app <howto-install>
 
 + On the phone, open the releases page at #link("https://github.com/gregoriocordero/accounting-app-releases/releases")[github.com/gregoriocordero/accounting-app-releases/releases] in the browser.
-+ Under the release with the highest version number, tap the file `accounting-<version>.apk` to download it. The release marked *Latest* is 2.5.2, which is only for phones that already have version 2.5.1 or older.
++ Under the release with the highest version number, tap the file `accounting-<version>.apk` to download it. Chrome may say "File might be harmful" for any app file that does not come from the Play Store: tap *Download anyway*. The release marked *Latest* is 2.5.2, which is only for phones that already have version 2.5.1 or older.
 + If Android asks whether this browser may install apps, allow it, then open the downloaded file.
 + Tap *Install*#idx("Install the app"), then open *Accounting* from the list of apps.
 
@@ -146,6 +146,8 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 
 *Later* (*Più tardi*) in that dialog skips this version, and the app offers a newer one later.
 
+After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.0.1* (*Novità della versione 3.0.1*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
+
 The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in *About* (*Informazioni*) in *Settings*, is off by default, also after an update. Turn it on to check once a day, when the app opens. While it is off, the app contacts GitHub only when you tap *Check for updates*. It also reminds you once a week: a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) offers *Check now* (*Controlla ora*), which runs the check, or *Later* (*Più tardi*), which waits another week. The reminder does not show at the first start or while the tour runs.
 
 #shot("settings.png", [The *Settings* page: the groups *Data*, *Investments* and *App*. The row *Main currency* is the second one of *Data*.])
@@ -154,7 +156,7 @@ The switch *Check for updates automatically* (*Controlla gli aggiornamenti autom
 
 === Move to version 3.0.0 <howto-move-version>
 
-Version 3.0.0 is a new app for the phone. It has a new application ID, so it installs next to the old app, with the same name and icon, and it does not update it. Your data moves in one step. The move is needed once; from version 3.0.0 on, updates keep your data as usual.#idx("Update the app", "version 3.0.0")#idx("Backup", "moving to version 3.0.0")
+Version 3.0.0 is a new app for the phone. Download it from the releases page as in *Install the app*; Chrome may say "File might be harmful" for it too, so tap *Download anyway*. It has a new application ID, so it installs next to the old app, with the same name and icon, and it does not update it. Your data moves in one step. The move is needed once; from version 3.0.0 on, updates keep your data as usual.#idx("Update the app", "version 3.0.0")#idx("Backup", "moving to version 3.0.0")
 
 *Version 2.5.2* prepares the move. It installs over 2.5.1 or older like any update, and keeps your data. From then on, a window *A new app replaces this one* (*Una nuova app sostituisce questa*) shows at the start, and again every 7 days: *Download* (*Scarica*) opens the new app, *Later* (*Più tardi*) closes it. *Check for updates* in *Settings* offers the new app too. If your app is older than 2.5.2, the new one says so: open the old app, check for updates, install 2.5.2, then come back.
 

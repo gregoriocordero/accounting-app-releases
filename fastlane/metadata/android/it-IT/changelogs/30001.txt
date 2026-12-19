@@ -1,0 +1,1 @@
+Dopo un aggiornamento, l'app mostra le novità della versione installata, nella lingua dell'app, senza connessione a internet. I tuoi dati restano.

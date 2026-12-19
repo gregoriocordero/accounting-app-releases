@@ -76,6 +76,7 @@ import app.accounting.move.OldAppState
 import app.accounting.update.Outcome
 import app.accounting.update.Release
 import app.accounting.update.UpdateChecker
+import app.accounting.update.WhatsNew
 import app.accounting.ui.components.BarChartIcon
 import app.accounting.ui.components.HomeIcon
 import app.accounting.ui.components.InvestmentsIcon
@@ -264,6 +265,8 @@ private fun AppContent(
     }
     // Weekly reminder dialog (only while the automatic check is off): shown at start, never over the tour or the move.
     var reminderDue by rememberSaveable { mutableStateOf(false) }
+    // What's new after an update (WhatsNew): shown at start, never over the tour or the move; the code is stored when it closes.
+    var whatsNewOn by rememberSaveable { mutableStateOf(false) }
     // Move from the previous app, offered on an empty ledger before the tour; NONE when there is nothing to offer.
     var moveFirst by rememberSaveable { mutableStateOf(OldAppState.NONE) }
     LaunchedEffect(Unit) {
@@ -282,7 +285,10 @@ private fun AppContent(
             }
         }
         // A start with the tour records the date but shows nothing, so the reminder waits for the next start.
-        reminderDue = UpdateChecker.remindDue(context, updateCheckOn) && !tourStarts && moveFirst == OldAppState.NONE
+        // What's new: a start with the tour or the move shows nothing, and a version without notes shows nothing; the code is stored at once.
+        val notes = WhatsNew.notesFor(context)
+        if (tourStarts || moveFirst != OldAppState.NONE || notes.isEmpty()) WhatsNew.markSeen(context) else whatsNewOn = true
+        reminderDue = UpdateChecker.remindDue(context, updateCheckOn) && !tourStarts && moveFirst == OldAppState.NONE && !whatsNewOn
     }
     val currentVersion = remember { UpdateChecker.currentVersion(context) }
     // Release to offer in UpdateDialog: from the daily check (switch on) or from "Check for updates" in Settings.
@@ -300,7 +306,7 @@ private fun AppContent(
         }
         Unit
     }
-    offered?.takeIf { moveFirst == OldAppState.NONE }?.let { release ->
+    offered?.takeIf { moveFirst == OldAppState.NONE && !whatsNewOn }?.let { release ->
         UpdateDialog(
             release = release,
             currentVersion = currentVersion,
@@ -320,6 +326,13 @@ private fun AppContent(
             moveFirst = OldAppState.NONE
             tutorial = TutorialStep.WELCOME
             askOptions = true
+        })
+    }
+
+    if (whatsNewOn) {
+        WhatsNewDialog(notes = remember { WhatsNew.notesFor(context) }, currentVersion = currentVersion, onClose = {
+            WhatsNew.markSeen(context)
+            whatsNewOn = false
         })
     }
 

@@ -1,0 +1,1 @@
+After an update, the app shows what is new in the installed version, in the app's language, without the internet. Your data is kept.

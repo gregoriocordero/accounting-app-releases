@@ -22,8 +22,8 @@ android {
         targetSdk = 36
         // Plain literals: F-Droid reads them with a regular expression and never runs this file.
         // The code is major*10000 + minor*100 + patch. It must only grow, or Android refuses the update.
-        versionCode = 30000
-        versionName = "3.0.0"
+        versionCode = 30001
+        versionName = "3.0.1"
     }
 
     // This block is encrypted with a Google key, F-Droid's scanner reports it.
@@ -74,6 +74,39 @@ ksp {
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+// The store changelogs (fastlane/metadata, one text per version code and language) go into the APK as assets, for the
+// What's new dialog (update/WhatsNew.kt). Only the .txt files: the store pictures stay out.
+abstract class ChangelogAssets : DefaultTask() {
+    @get:InputDirectory
+    abstract val source: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copyTexts() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        for (locale in listOf("en-US", "it-IT")) {
+            val files = source.get().asFile.resolve("$locale/changelogs").listFiles { f -> f.name.endsWith(".txt") }
+                ?: throw GradleException("No changelogs for $locale")
+            val target = out.resolve("changelogs/$locale").apply { mkdirs() }
+            files.forEach { it.copyTo(target.resolve(it.name)) }
+        }
+    }
+}
+
+val changelogAssets = tasks.register<ChangelogAssets>("changelogAssets") {
+    source.set(rootProject.layout.projectDirectory.dir("fastlane/metadata/android"))
+    outputDir.set(layout.buildDirectory.dir("generated/changelogAssets"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(changelogAssets, ChangelogAssets::outputDir)
     }
 }
 
