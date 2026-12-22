@@ -1,0 +1,1 @@
+Il backup automatico non sostituisce più un backup precedente quando l'app è ancora vuota, per esempio dopo una reinstallazione o su un telefono nuovo. Se il file scelto contiene già un backup, l'app chiede prima. Ogni backup viene controllato dopo la scrittura. I tuoi dati restano.

@@ -146,7 +146,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 
 *Later* (*Più tardi*) in that dialog skips this version, and the app offers a newer one later.
 
-After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.0.1* (*Novità della versione 3.0.1*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
+After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.0.2* (*Novità della versione 3.0.2*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
 
 The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in *About* (*Informazioni*) in *Settings*, is off by default, also after an update. Turn it on to check once a day, when the app opens. While it is off, the app contacts GitHub only when you tap *Check for updates*. It also reminds you once a week: a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) offers *Check now* (*Controlla ora*), which runs the check, or *Later* (*Più tardi*), which waits another week. The reminder does not show at the first start or while the tour runs.
 
@@ -350,13 +350,16 @@ The app can save a backup by itself#idx("Backup", "automatic") every day, week o
 + In *Export and restore*, go to the section *Automatic backup* (*Backup automatico*).
 + Tap how often you want it: *Every day* (*Ogni giorno*), *Every week* (*Ogni settimana*) or *Every month* (*Ogni mese*). The Android file picker opens with the name `accounting-backup.zip`.
 + Choose where the file goes: a folder on the phone such as *Downloads*, *Google Drive* (only if its app is installed and you are signed in) or another storage app.
++ If the file already holds a backup, the app asks "Replace the backup in this file?" (*Sostituire il backup in questo file?*) and shows its date and counts. To keep that backup, close the message and use *Restore from a file* (*Ripristina da un file*) first. *Replace* (*Sostituisci*) goes on, and *Choose another file* (*Scegli un altro file*) opens the file picker again. While the app is empty, *Replace* does not change the file yet: the first backup after you have added something replaces it.
 + Confirm the file. The app writes the first backup at once, and the page shows *File:* with its name, a *Change file* (*Cambia file*) button, and *Last backup:* (*Ultimo backup:*) with the date and time.
 
 *Result:* Android runs the backup in the background at the frequency you chose, when the battery is not low, so the time can vary. Each backup replaces the previous one in the same file, and the schedule survives a restart. The file is as private as any backup, so a shared Google Drive folder is not a safe place.
 
 Choosing another frequency keeps the same file. *Off* (*Disattivato*) stops the backups and forgets the file, and cancelling the picker leaves the backup *Off*.
 
-If a backup fails, for example because the file was moved or the storage app took back the access, the page shows in red "The last automatic backup failed on ...". Check that the file still exists, or tap *Change file* and choose it again. The app builds the whole backup before it opens the file, so most failures leave the last good backup as it was. Only a break while the file is being written can damage it: export a copy from time to time.
+If a backup fails, for example because the file was moved or the storage app took back the access, the page shows in red "The last automatic backup failed on ...". Check that the file still exists, or tap *Change file* and choose it again. The app builds the whole backup before it opens the file, so most failures leave the last good backup as it was. It then writes over the file without emptying it first, where the storage app allows it, and reads it back. A break while the file is being written can still damage it: export a copy from time to time.
+
+While the app holds nothing of yours, for example just after a reinstall or on a new phone, it does not replace a backup that holds entries. The page says "there is nothing to back up yet, so the backup in the file was kept." (*non c'è ancora niente da salvare, quindi il backup nel file è stato conservato.*)
 
 #shot("backup_auto.png", [The *Automatic backup* section with *Every week* chosen and a file: *Back up now* is above *Change file*, and *Save to Google Drive* is above the choices.])
 

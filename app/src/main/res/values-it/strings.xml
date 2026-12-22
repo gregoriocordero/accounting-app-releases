@@ -57,6 +57,13 @@
     <string name="backup_auto_none">Ancora nessun backup.</string>
     <string name="backup_auto_failed">Backup automatico del %1$s non riuscito. Controlla che il file esista o sceglilo di nuovo.</string>
     <string name="backup_auto_now">Esegui backup ora</string>
+    <string name="backup_auto_kept">%1$s: non c\'è ancora niente da salvare, quindi il backup nel file è stato conservato.</string>
+    <string name="backup_replace_title">Sostituire il backup in questo file?</string>
+    <string name="backup_replace_text">Questo file contiene già un backup del %1$s. %2$d movimenti, %3$d operazioni, %4$d depositi o prelievi. Se lo sostituisci, in questo file quel backup va perso. Per caricarlo prima nell\'app, chiudi questo messaggio e usa \"Ripristina da un file\".</string>
+    <string name="backup_replace_newer">Questo file contiene un backup creato con una versione più recente dell\'app. Se lo sostituisci, in questo file quel backup va perso. Per caricarlo prima nell\'app, aggiorna l\'app e poi usa \"Ripristina da un file\".</string>
+    <string name="backup_replace_empty">Finché l\'app è vuota, il file resta com\'è: lo sostituirà il primo backup fatto dopo che avrai aggiunto qualcosa.</string>
+    <string name="backup_replace_confirm">Sostituisci</string>
+    <string name="backup_replace_other">Scegli un altro file</string>
     <string name="backup_auto_saved">Backup salvato.</string>
     <string name="backup_drive_row">Salva su Google Drive</string>
     <string name="backup_drive_title">Salva su Google Drive</string>

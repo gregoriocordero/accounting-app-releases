@@ -1,0 +1,1 @@
+The automatic backup no longer replaces an older backup when the app is still empty, for example after a reinstall or on a new phone. If the file you pick already holds a backup, the app asks first. Each backup is checked after it is written. Your data is kept.

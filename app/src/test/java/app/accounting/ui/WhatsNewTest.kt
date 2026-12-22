@@ -81,6 +81,7 @@ class WhatsNewTest {
         info.firstInstallTime = first
         info.lastUpdateTime = last
         info.longVersionCode = 30001L
+        info.versionName = "3.0.1" // the dialog title; the build is already newer
     }
 
     private fun storeSeen(code: Long) {

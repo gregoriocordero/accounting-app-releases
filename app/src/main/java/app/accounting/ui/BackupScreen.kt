@@ -27,6 +27,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import app.accounting.R
 import app.accounting.backup.AutoBackup
 import app.accounting.backup.AutoBackupFrequency
+import app.accounting.backup.BackupInFile
 import app.accounting.backup.BackupData
 import app.accounting.backup.BackupZip
 import app.accounting.backup.BackupTooNewException
@@ -85,6 +87,10 @@ fun BackupScreen(
     var auto by remember { mutableStateOf(autoState(context)) }
     // Saveable: the activity can be recreated (e.g. rotation) while the file picker is open.
     var autoWanted by rememberSaveable { mutableStateOf(AutoBackupFrequency.OFF) } // the value the file picker is for
+    // The file picked for the automatic backup, not stored until it is accepted; saveable, so the question survives rotation.
+    var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var found by remember { mutableStateOf<BackupInFile?>(null) } // the backup that file already holds
+    var appEmpty by remember { mutableStateOf(false) } // read with [found]
     var showDriveGuide by rememberSaveable { mutableStateOf(false) }
     // The previous app is on the phone: its data can move here (see MoveFlow). Read once per open.
     var oldApp by remember { mutableStateOf(OldApp.state(context)) }
@@ -107,15 +113,47 @@ fun BackupScreen(
 
     val autoPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupZip.ZIP_MIME)) { uri ->
         if (uri != null && autoWanted != AutoBackupFrequency.OFF) {
-            try {
-                AutoBackup.enable(context, autoWanted, uri)
-                auto = autoState(context)
-                runAutoNow()
-            } catch (e: SecurityException) {
-                auto = autoState(context)
-                errorText = context.getString(R.string.backup_export_error)
-            }
+            message = null
+            errorText = null
+            found = null
+            picked = uri
         }
+    }
+
+    fun useFile(uri: Uri) {
+        picked = null
+        found = null
+        try {
+            AutoBackup.enable(context, autoWanted, uri)
+            auto = autoState(context)
+            runAutoNow()
+        } catch (e: SecurityException) {
+            auto = autoState(context)
+            errorText = context.getString(R.string.backup_export_error)
+        }
+    }
+
+    val saveError = stringResource(R.string.backup_export_error)
+
+    // A file that already holds a backup is asked about before the first run.
+    LaunchedEffect(picked) {
+        val uri = picked ?: return@LaunchedEffect
+        busy = true
+        val inFile = try {
+            withContext(Dispatchers.IO) {
+                appEmpty = !AutoBackup.appHoldsEntries(repository)
+                AutoBackup.backupIn(context, uri)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            picked = null
+            errorText = saveError
+            return@LaunchedEffect
+        } finally {
+            busy = false
+        }
+        if (inFile == null) useFile(uri) else found = inFile
     }
 
     fun chooseAuto(value: AutoBackupFrequency) {
@@ -196,6 +234,8 @@ fun BackupScreen(
             errorText = null
             try {
                 withContext(Dispatchers.IO) { repository.restoreBackup(data) }
+                AutoBackup.clearKept(context)
+                auto = autoState(context)
                 message = context.getString(R.string.backup_restored, data.expenses.size)
             } catch (e: CancellationException) {
                 throw e
@@ -233,6 +273,47 @@ fun BackupScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pending = null }) { Text(stringResource(R.string.import_cancel)) }
+            },
+        )
+    }
+
+    val asked = picked
+    val inFile = found
+    if (asked != null && inFile != null) {
+        fun drop() {
+            picked = null
+            found = null
+        }
+        AlertDialog(
+            modifier = Modifier.tapHaptics(),
+            onDismissRequest = { drop() },
+            title = { Text(stringResource(R.string.backup_replace_title)) },
+            text = {
+                val data = inFile.data
+                val question =
+                    if (data == null) {
+                        stringResource(R.string.backup_replace_newer)
+                    } else {
+                        stringResource(
+                            R.string.backup_replace_text,
+                            data.created.substringBefore('T'),
+                            data.expenses.size,
+                            data.trades.size,
+                            data.cryptoTransfers.size,
+                        )
+                    }
+                Text(if (appEmpty) question + " " + stringResource(R.string.backup_replace_empty) else question)
+            },
+            confirmButton = {
+                TextButton(onClick = { useFile(asked) }) {
+                    Text(stringResource(R.string.backup_replace_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    drop()
+                    autoPicker.launch(AUTO_FILE_NAME)
+                }) { Text(stringResource(R.string.backup_replace_other)) }
             },
         )
     }
@@ -378,6 +459,9 @@ fun BackupScreen(
                                 color = t.textSecondary,
                             )
                         }
+                        auto.kept?.let {
+                            Text(stringResource(R.string.backup_auto_kept, formatWhen(it)))
+                        }
                         if (lastFailure != null && (lastSuccess == null || lastFailure > lastSuccess)) {
                             Text(
                                 stringResource(R.string.backup_auto_failed, formatWhen(lastFailure)),
@@ -432,6 +516,7 @@ private data class AutoState(
     val uri: Uri?,
     val lastSuccess: Long?,
     val lastFailure: Long?,
+    val kept: Long?,
 )
 
 private fun autoState(context: Context) = AutoState(
@@ -439,6 +524,7 @@ private fun autoState(context: Context) = AutoState(
     uri = AutoBackup.uri(context),
     lastSuccess = AutoBackup.lastSuccess(context),
     lastFailure = AutoBackup.lastFailure(context),
+    kept = AutoBackup.kept(context),
 )
 
 /** The file name the system picker gave; falls back to the last path segment. */

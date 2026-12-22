@@ -57,6 +57,13 @@
     <string name="backup_auto_none">No backup yet.</string>
     <string name="backup_auto_failed">The last automatic backup failed on %1$s. Check that the file exists, or choose it again.</string>
     <string name="backup_auto_now">Back up now</string>
+    <string name="backup_auto_kept">%1$s: there is nothing to back up yet, so the backup in the file was kept.</string>
+    <string name="backup_replace_title">Replace the backup in this file?</string>
+    <string name="backup_replace_text">This file already holds a backup of %1$s. %2$d rows, %3$d trades, %4$d deposits or withdrawals. If you replace it, this file loses that backup. To bring it into the app first, close this message and use \"Restore from a file\".</string>
+    <string name="backup_replace_newer">This file holds a backup made by a newer version of the app. If you replace it, this file loses that backup. To bring it into the app first, update the app, then use \"Restore from a file\".</string>
+    <string name="backup_replace_empty">While the app is empty, the file stays as it is: the first backup after you have added something replaces it.</string>
+    <string name="backup_replace_confirm">Replace</string>
+    <string name="backup_replace_other">Choose another file</string>
     <string name="backup_auto_saved">Backup saved.</string>
     <string name="backup_drive_row">Save to Google Drive</string>
     <string name="backup_drive_title">Save to Google Drive</string>
