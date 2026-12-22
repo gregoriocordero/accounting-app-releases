@@ -88,7 +88,9 @@ fun HomeScreen(
     val quiet = if (showInvestments) listOf(earning, transfer, trade) else listOf(earning, transfer)
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        ScrollToTopOnReset { scroll.animateScrollTo(0) }
+        Column(Modifier.weight(1f).verticalScroll(scroll)) {
             Box(Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp), contentAlignment = Alignment.CenterEnd) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onShowTour != null) {

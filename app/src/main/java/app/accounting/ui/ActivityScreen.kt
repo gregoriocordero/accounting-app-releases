@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -102,6 +103,15 @@ class ActivityState(
     var filterIndex by mutableStateOf(filterIndex)
     var query by mutableStateOf(query)
     var searchOpen by mutableStateOf(searchOpen)
+
+    /** Back to the values of a new state: this month, all entries, no search. */
+    fun reset() {
+        val fresh = ActivityState()
+        month = fresh.month
+        filterIndex = fresh.filterIndex
+        query = fresh.query
+        searchOpen = fresh.searchOpen
+    }
 
     companion object {
         val Saver = listSaver<ActivityState, Any>(
@@ -324,7 +334,9 @@ private fun ActivityMonthRows(
     // groupBy keeps the newest-first order of the query, so days are newest first too.
     val groups = remember(rows, filter) { rows.filter { filter.matches(it.kind) }.groupBy { it.date } }
     val dayFormat = remember { DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()) }
-    LazyColumn(Modifier.fillMaxSize()) {
+    val listState = rememberLazyListState()
+    ScrollToTopOnReset { listState.animateScrollToItem(0) }
+    LazyColumn(Modifier.fillMaxSize(), state = listState) {
         if (loaded && groups.isEmpty()) {
             item { EmptyState(stringResource(R.string.activity_empty)) }
         }

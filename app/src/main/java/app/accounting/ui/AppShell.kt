@@ -3,6 +3,7 @@ package app.accounting.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -39,14 +40,17 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -97,6 +101,25 @@ internal enum class Tab(val labelRes: Int, val icon: ImageVector) {
     TRENDS(R.string.trends_title, BarChartIcon),
     ACTIVITY(R.string.activity_title, ListIcon),
     INVESTMENTS(R.string.inv_title, InvestmentsIcon),
+}
+
+/** Double taps on the shown tab: its counter, which a page watches to scroll to its top (see [ScrollToTopOnReset]). */
+internal val LocalTabReset = compositionLocalOf { 0 }
+
+/**
+ * Runs [toTop] when the shown tab was double-tapped, i.e. its counter in [LocalTabReset] changed. The counter is read at
+ * the first composition, so entering a tab or coming back after a rotation does not scroll.
+ */
+@Composable
+internal fun ScrollToTopOnReset(toTop: suspend () -> Unit) {
+    val reset = LocalTabReset.current
+    var seen by remember { mutableIntStateOf(reset) }
+    LaunchedEffect(reset) {
+        if (reset != seen) {
+            seen = reset
+            toTop()
+        }
+    }
 }
 
 /** Full-screen destinations that replace the tab content (no bottom bar). */
@@ -758,15 +781,52 @@ private fun AppContent(
 
     val onSelectTab = { target: Tab -> if (target in allowedTabs) showTab(target) }
 
+    // The double-tap counter of each tab; the shown tab's value goes to its page through LocalTabReset.
+    val tabResets = remember { mutableStateMapOf<Tab, Int>() }
+    // Back to the default layout of a tab, as on a fresh start. The Bars or Lines choice of Trends is a saved preference: kept.
+    val resetTab = { target: Tab ->
+        when (target) {
+            Tab.HOME -> Unit
+            Tab.SUMMARY -> {
+                summaryPeriod.reset()
+                summaryEarned = false
+            }
+            Tab.TRENDS -> trendsState.reset()
+            Tab.ACTIVITY -> activityState.reset()
+            Tab.INVESTMENTS -> investmentsSection = InvestmentsSection.STOCKS
+        }
+        tabResets[target] = (tabResets[target] ?: 0) + 1
+    }
+    // Two taps on the same tab within the system double-tap time reset it. The first tap opens the tab at once.
+    // A swipe on the bar is no tap: it forgets the stored tap, so a tap, a swipe and a tap do not count as a double tap.
+    val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var lastTap by remember { mutableStateOf<Pair<Tab, Long>?>(null) }
+    val onTapTab = { target: Tab ->
+        if (target in allowedTabs) {
+            val now = SystemClock.uptimeMillis()
+            val last = lastTap
+            if (last != null && last.first == target && now - last.second < doubleTapTimeout) {
+                lastTap = null
+                resetTab(target)
+            } else {
+                lastTap = target to now
+            }
+            showTab(target)
+        }
+    }
+
     // Swipe left goes to the next tab in the visible list, right to the previous one; no wrap-around. Off during the tour.
-    val stepTab = { step: Int -> if (!tourLocked) tabs.getOrNull(tabs.indexOf(tab) + step)?.let(onSelectTab) }
+    val stepTab = { step: Int ->
+        lastTap = null
+        if (!tourLocked) tabs.getOrNull(tabs.indexOf(tab) + step)?.let(onSelectTab)
+    }
 
     // Tab tour: system Back closes it. First-run tour: Back goes to the previous stop.
     BackHandler(enabled = tabTour != null) { closeTabTour() }
     BackHandler(enabled = tutorial == TutorialStep.TOUR && tourIndex > 0) { goToStop(fullStops, tourIndex - 1) }
     CompositionLocalProvider(LocalTourTargets provides tourTargets) {
         Scaffold(
-            bottomBar = { BottomTabs(tabs, allowed = allowedTabs, selected = tab, onSelect = onSelectTab, onStep = stepTab) },
+            bottomBar = { BottomTabs(tabs, allowed = allowedTabs, selected = tab, onSelect = onTapTab, onStep = stepTab) },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("tab-content")) {
@@ -776,71 +836,73 @@ private fun AppContent(
                         modifier = Modifier.fillMaxSize(),
                         transitionSpec = { slideTransform(tabs.indexOf(targetState) > tabs.indexOf(initialState)) },
                     ) { shownTab ->
-                        when (shownTab) {
-                            Tab.HOME -> HomeScreen(
-                                repository,
-                                onAddExpense = { openTransaction(null, TxKind.EXPENSE) },
-                                onAddEarning = { if (!homeLocked) openTransaction(null, TxKind.INCOME) },
-                                onAddTransfer = { if (!homeLocked) openAccountTransfer(null, Opened.NONE) },
-                                onAddTrade = { if (!homeLocked) openTrade(null, Opened.NONE, AssetClass.STOCK, "") },
-                                showInvestments = investmentsOn,
-                                onOpenInvestments = {
-                                    if (!homeLocked) {
-                                        if (shownTab != Tab.INVESTMENTS) investmentsEntries++
-                                        tab = Tab.INVESTMENTS
-                                    }
-                                },
-                                onOpenSettings = { if (!homeLocked) opened = Opened.SETTINGS },
-                                onOpenMovements = { target -> if (!homeLocked) openMovements(target) },
-                                onShowTour = { startTabTour(Tab.HOME) },
-                            )
-                            Tab.SUMMARY -> SummaryScreen(
-                                repository,
-                                summaryPeriod,
-                                earned = summaryEarned,
-                                onEarned = { summaryEarned = it },
-                                onOpenEntries = openEntries,
-                                onOpenMovements = openMovements,
-                                budgetsOn = budgetsOn,
-                                // Back from the page returns to the tab: returnTo stays NONE.
-                                onOpenBudgets = { opened = Opened.BUDGETS },
-                                onShowTour = { startTabTour(Tab.SUMMARY) },
-                            )
-                            Tab.TRENDS -> TrendsScreen(repository, trendsState, onOpenMovements = openMovements, onOpenCategoryEntries = openTrendsEntries, onShowTour = { startTabTour(Tab.TRENDS) })
-                            Tab.ACTIVITY -> ActivityScreen(repository, onOpen = { id -> openActivityRow(id, Opened.NONE) }, state = activityState, onShowTour = { startTabTour(Tab.ACTIVITY) })
-                            Tab.INVESTMENTS -> InvestmentsScreen(
-                                repository,
-                                marketPricesOn = marketPricesOn,
-                                fetchOnEntry = marketPricesOn && investmentsFetchedEntry != investmentsEntries,
-                                onEntryFetch = { investmentsFetchedEntry = investmentsEntries },
-                                fetchPrices = fetchPrices,
-                                search = search,
-                                priceStatus = priceStatus,
-                                // The new trade starts with the asset of the sub-tab: Crypto on the Crypto sub-tab.
-                                onAddTrade = {
-                                    val asset = if (investmentsSection == InvestmentsSection.CRYPTO) AssetClass.CRYPTO else AssetClass.STOCK
-                                    openTrade(null, Opened.NONE, asset, "")
-                                },
-                                section = investmentsSection,
-                                onSection = { investmentsSection = it },
-                                onOpenTrade = { id -> openTrade(id, Opened.NONE, AssetClass.STOCK, "") },
-                                onOpenStock = { ticker ->
-                                    stockTicker = ticker
-                                    stockAsset = AssetClass.STOCK
-                                    opened = Opened.STOCK_TRADES
-                                },
-                                onOpenCoin = { coin ->
-                                    stockTicker = coin
-                                    stockAsset = AssetClass.CRYPTO
-                                    opened = Opened.STOCK_TRADES
-                                },
-                                onOpenOther = { kind ->
-                                    otherKindIndex = kind.ordinal
-                                    opened = Opened.OTHER_INVESTMENTS
-                                },
-                                onOpenCryptoCash = { opened = Opened.CRYPTO_CASH },
-                                onShowTour = { startTabTour(Tab.INVESTMENTS) },
-                            )
+                        CompositionLocalProvider(LocalTabReset provides (tabResets[shownTab] ?: 0)) {
+                            when (shownTab) {
+                                Tab.HOME -> HomeScreen(
+                                    repository,
+                                    onAddExpense = { openTransaction(null, TxKind.EXPENSE) },
+                                    onAddEarning = { if (!homeLocked) openTransaction(null, TxKind.INCOME) },
+                                    onAddTransfer = { if (!homeLocked) openAccountTransfer(null, Opened.NONE) },
+                                    onAddTrade = { if (!homeLocked) openTrade(null, Opened.NONE, AssetClass.STOCK, "") },
+                                    showInvestments = investmentsOn,
+                                    onOpenInvestments = {
+                                        if (!homeLocked) {
+                                            if (shownTab != Tab.INVESTMENTS) investmentsEntries++
+                                            tab = Tab.INVESTMENTS
+                                        }
+                                    },
+                                    onOpenSettings = { if (!homeLocked) opened = Opened.SETTINGS },
+                                    onOpenMovements = { target -> if (!homeLocked) openMovements(target) },
+                                    onShowTour = { startTabTour(Tab.HOME) },
+                                )
+                                Tab.SUMMARY -> SummaryScreen(
+                                    repository,
+                                    summaryPeriod,
+                                    earned = summaryEarned,
+                                    onEarned = { summaryEarned = it },
+                                    onOpenEntries = openEntries,
+                                    onOpenMovements = openMovements,
+                                    budgetsOn = budgetsOn,
+                                    // Back from the page returns to the tab: returnTo stays NONE.
+                                    onOpenBudgets = { opened = Opened.BUDGETS },
+                                    onShowTour = { startTabTour(Tab.SUMMARY) },
+                                )
+                                Tab.TRENDS -> TrendsScreen(repository, trendsState, onOpenMovements = openMovements, onOpenCategoryEntries = openTrendsEntries, onShowTour = { startTabTour(Tab.TRENDS) })
+                                Tab.ACTIVITY -> ActivityScreen(repository, onOpen = { id -> openActivityRow(id, Opened.NONE) }, state = activityState, onShowTour = { startTabTour(Tab.ACTIVITY) })
+                                Tab.INVESTMENTS -> InvestmentsScreen(
+                                    repository,
+                                    marketPricesOn = marketPricesOn,
+                                    fetchOnEntry = marketPricesOn && investmentsFetchedEntry != investmentsEntries,
+                                    onEntryFetch = { investmentsFetchedEntry = investmentsEntries },
+                                    fetchPrices = fetchPrices,
+                                    search = search,
+                                    priceStatus = priceStatus,
+                                    // The new trade starts with the asset of the sub-tab: Crypto on the Crypto sub-tab.
+                                    onAddTrade = {
+                                        val asset = if (investmentsSection == InvestmentsSection.CRYPTO) AssetClass.CRYPTO else AssetClass.STOCK
+                                        openTrade(null, Opened.NONE, asset, "")
+                                    },
+                                    section = investmentsSection,
+                                    onSection = { investmentsSection = it },
+                                    onOpenTrade = { id -> openTrade(id, Opened.NONE, AssetClass.STOCK, "") },
+                                    onOpenStock = { ticker ->
+                                        stockTicker = ticker
+                                        stockAsset = AssetClass.STOCK
+                                        opened = Opened.STOCK_TRADES
+                                    },
+                                    onOpenCoin = { coin ->
+                                        stockTicker = coin
+                                        stockAsset = AssetClass.CRYPTO
+                                        opened = Opened.STOCK_TRADES
+                                    },
+                                    onOpenOther = { kind ->
+                                        otherKindIndex = kind.ordinal
+                                        opened = Opened.OTHER_INVESTMENTS
+                                    },
+                                    onOpenCryptoCash = { opened = Opened.CRYPTO_CASH },
+                                    onShowTour = { startTabTour(Tab.INVESTMENTS) },
+                                )
+                            }
                         }
                     }
                     // A tour stop dims the content and takes its touches (the card and the bottom bar stay outside).

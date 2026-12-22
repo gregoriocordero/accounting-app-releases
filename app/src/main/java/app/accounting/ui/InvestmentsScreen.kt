@@ -278,6 +278,7 @@ fun InvestmentsScreen(
     // Each sub-tab starts at its top, whatever the other one scrolled to.
     val scroll = rememberScrollState()
     LaunchedEffect(section) { scroll.scrollTo(0) }
+    ScrollToTopOnReset { scroll.animateScrollTo(0) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

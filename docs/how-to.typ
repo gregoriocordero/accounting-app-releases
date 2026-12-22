@@ -137,7 +137,9 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 + On *Summary* (*Riepilogo*), on *Trends* (*Andamento*, in the month view) and on *Activity* (*Movimenti*), swipe left or right anywhere on the page, to move to the previous or next period.
 + The arrows next to the month or year still work as before.
 
-*Result:* the tab or the period changes at once. A tab change slides the whole page. A new month or year slides only the period name and its figures; the title row and the chips stay where they are. The budget bars of *Summary* move to their new values over about half a second.
+*Double tap a tab.*#idx("Double tap", "tab") Tap a tab at the bottom twice quickly to bring its page back to the default view, scrolled to the top. *Summary* (*Riepilogo*) goes back to *Spent* (*Speso*) and *Month* (*Mese*) for the current month; *Trends* (*Andamento*) goes back to *Month* and *All* (*Tutti*) for the current year, and keeps your *Bars* or *Lines* choice; *Activity* (*Movimenti*) goes back to the current month, *All* and no search; *Investments* (*Investimenti*) shows *Stocks* (*Azioni*); *Home* only scrolls to the top. A single tap works as before. Nothing you entered or set changes.
+
+*Result:* the tab or the period changes at once. A tab change slides the whole page. A new month or year slides only the period name and its figures; the title row and the chips stay where they are. The budget bars of *Summary* move to their new values over about half a second. A double tap brings the page back to its default view.
 
 == Update the app <howto-update>
 
@@ -146,7 +148,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 
 *Later* (*Più tardi*) in that dialog skips this version, and the app offers a newer one later.
 
-After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.1.0* (*Novità della versione 3.1.0*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
+After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.1.1* (*Novità della versione 3.1.1*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
 
 The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in *About* (*Informazioni*) in *Settings*, is off by default, also after an update. Turn it on to check once a day, when the app opens. While it is off, the app contacts GitHub only when you tap *Check for updates*. It also reminds you once a week: a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) offers *Check now* (*Controlla ora*), which runs the check, or *Later* (*Più tardi*), which waits another week. The reminder does not show at the first start or while the tour runs.
 

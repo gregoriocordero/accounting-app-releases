@@ -1,0 +1,1 @@
+Double tap a tab at the bottom to bring that page back to its default view, scrolled to the top. Summary shows Spent for the current month, and Activity shows the current month with search closed. Your data is kept.

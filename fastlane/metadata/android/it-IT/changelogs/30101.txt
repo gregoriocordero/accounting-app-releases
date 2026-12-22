@@ -1,0 +1,1 @@
+Tocca due volte una scheda in basso per riportare la pagina alla sua vista predefinita, in cima. Riepilogo mostra le spese del mese corrente, e Movimenti il mese corrente con la ricerca chiusa. I tuoi dati restano.

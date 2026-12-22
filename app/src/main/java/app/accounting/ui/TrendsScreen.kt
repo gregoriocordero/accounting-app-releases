@@ -106,6 +106,16 @@ class TrendsState(
     var year by mutableStateOf(year)
     var categoryId by mutableStateOf(categoryId)
 
+    /** Back to the values of a new state: Month, all accounts, no cards, this year, no category chosen. */
+    fun reset() {
+        val fresh = TrendsState()
+        yearly = fresh.yearly
+        store = fresh.store
+        cards = fresh.cards
+        year = fresh.year
+        categoryId = fresh.categoryId
+    }
+
     companion object {
         // The account key is saved as text: "" is every account.
         val Saver = listSaver<TrendsState, Any>(
@@ -191,7 +201,9 @@ fun TrendsScreen(
             trailing = if (state.yearly) null else yearSelector,
             onHelp = onShowTour, helpModifier = Modifier.tourTarget(TourKeys.TRENDS_HELP),
         )
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        val scroll = rememberScrollState()
+        ScrollToTopOnReset { scroll.animateScrollTo(0) }
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
             FlowRow(Modifier.screenPadding().fillMaxWidth().tourTarget(TourKeys.TRENDS_VIEW), horizontalArrangement = Arrangement.SpaceBetween) {
                 Segmented(

@@ -49,6 +49,14 @@ class BreakdownPeriod(
     var month by mutableStateOf(month)
     var year by mutableStateOf(year)
 
+    /** Back to the values of a new period: Month, this month, this year. */
+    fun reset() {
+        val fresh = BreakdownPeriod()
+        yearly = fresh.yearly
+        month = fresh.month
+        year = fresh.year
+    }
+
     companion object {
         val Saver = listSaver<BreakdownPeriod, Any>(
             save = { listOf(it.yearly, it.month.toString(), it.year) },
@@ -151,7 +159,9 @@ private fun CategoryBreakdownPage(
             stringResource(titleRes), trailing = trailing,
             onHelp = onShowTour, helpModifier = Modifier.tourTarget(TourKeys.SUMMARY_HELP),
         )
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).animateContentSize().padding(bottom = 24.dp)) {
+        val scroll = rememberScrollState()
+        ScrollToTopOnReset { scroll.animateScrollTo(0) }
+        Column(Modifier.weight(1f).verticalScroll(scroll).animateContentSize().padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
             // The period: Month or Year on the left, the selector on the right (it wraps when the width is short).
             FlowRow(

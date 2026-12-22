@@ -18,7 +18,7 @@ An Android app that tracks your personal money: balances, spending, earnings and
 - **Opening balances**, **import** from an Excel workbook or from a Cashew export, and **export and restore** of all your data (see below).
 - **First-run tour**: on an empty app, a short *Your options* dialog comes after the welcome, then a tour adds a practice expense and walks through every tab. The practice expense is deleted at the end. *Settings*, *Show the tour* replays it.
 - **Tab tours**: each tab has a question mark (?) button at the top right that shows a short tour of that tab.
-- **Swipe**: swipe left or right on the tab bar at the bottom for the next or previous tab. On *Summary*, *Trends* (monthly) and *Activity*, swipe anywhere on the page to change the month or year. The page slides in from the side when the tab, month or year changes.
+- **Swipe**: swipe left or right on the tab bar at the bottom for the next or previous tab. On *Summary*, *Trends* (monthly) and *Activity*, swipe anywhere on the page to change the month or year. The page slides in from the side when the tab, month or year changes. A double tap on a tab brings its page back to the default view, at the top.
 - **Settings**: *Data* (accounts and their currencies, main currency, categories, monthly budgets, opening balances, import and export), *Investments* (the Investments tab and Market prices switches), *App* (the language, the budgets, button vibration and app lock switches), *Help* (the tour, the user manual and the app documentation) and *About*.
 - **Languages**: English and Italian. The app follows the phone's language, or the one you choose in *Settings*, *App*, *Language*: *Phone language*, *English* or *Italiano*.
 
