@@ -79,8 +79,11 @@ fun ScreenTitle(
     Column(modifier.fillMaxWidth()) {
         if (onHelp != null) {
             Box(Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp), contentAlignment = Alignment.CenterEnd) {
-                IconButton(onClick = onHelp, modifier = helpModifier.size(48.dp)) {
-                    Icon(HelpIcon, contentDescription = stringResource(R.string.tour_tab_open), tint = appColors().textPrimary)
+                val help = stringResource(R.string.tour_tab_open)
+                Hint(help) {
+                    IconButton(onClick = onHelp, modifier = helpModifier.size(48.dp)) {
+                        Icon(HelpIcon, contentDescription = help, tint = appColors().textPrimary)
+                    }
                 }
             }
         }
@@ -118,12 +121,15 @@ fun TopBarBack(title: String, onBack: () -> Unit, subtitle: String? = null, trai
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    BackIcon,
-                    contentDescription = stringResource(R.string.edit_back),
-                    tint = t.textPrimary,
-                )
+            val back = stringResource(R.string.edit_back)
+            Hint(back) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        BackIcon,
+                        contentDescription = back,
+                        tint = t.textPrimary,
+                    )
+                }
             }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(
@@ -405,13 +411,15 @@ fun IconSegmented(
     ) {
         icons.forEachIndexed { index, icon ->
             val isSelected = index == selected
-            SegmentChip(selected = isSelected, onClick = { onSelect(index) }) {
-                Icon(
-                    icon,
-                    contentDescription = labels[index],
-                    tint = if (isSelected) t.textPrimary else t.textSecondary,
-                    modifier = Modifier.size(20.dp),
-                )
+            Hint(labels[index]) {
+                SegmentChip(selected = isSelected, onClick = { onSelect(index) }) {
+                    Icon(
+                        icon,
+                        contentDescription = labels[index],
+                        tint = if (isSelected) t.textPrimary else t.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
     }

@@ -77,6 +77,7 @@ import app.accounting.model.otherInvestmentTotals
 import app.accounting.model.portfolioTotals
 import app.accounting.ui.components.EmptyState
 import app.accounting.ui.components.FormField
+import app.accounting.ui.components.Hint
 import app.accounting.ui.components.HeroAmount
 import app.accounting.ui.components.PillButton
 import app.accounting.ui.components.RefreshIcon
@@ -331,12 +332,15 @@ fun InvestmentsScreen(
                     // ScreenTitle ends its slot 12 dp from the edge; the chips keep the 24 dp page margin.
                     Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (marketPricesOn) {
-                            IconButton(onClick = refreshPrices, enabled = !fetching, modifier = Modifier.size(48.dp).tourTarget(TourKeys.INV_REFRESH)) {
-                                Icon(
-                                    RefreshIcon,
-                                    contentDescription = stringResource(R.string.inv_refresh_prices),
-                                    tint = appColors().textPrimary,
-                                )
+                            val refresh = stringResource(R.string.inv_refresh_prices)
+                            Hint(refresh) {
+                                IconButton(onClick = refreshPrices, enabled = !fetching, modifier = Modifier.size(48.dp).tourTarget(TourKeys.INV_REFRESH)) {
+                                    Icon(
+                                        RefreshIcon,
+                                        contentDescription = refresh,
+                                        tint = appColors().textPrimary,
+                                    )
+                                }
                             }
                         }
                         Segmented(

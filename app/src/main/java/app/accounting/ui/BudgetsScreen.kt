@@ -27,12 +27,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import app.accounting.R
 import app.accounting.data.AccountingRepository
+import app.accounting.data.CategoryEntity
 import app.accounting.model.CategoryKind
 import app.accounting.ui.components.FormField
 import app.accounting.ui.components.TopBarBack
 import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
 import app.accounting.ui.components.tapHaptics
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** The euro amount typed for a budget, in cents: the expense form's rule (positive, up to 2 decimals); null if invalid. */
@@ -69,21 +71,28 @@ fun BudgetsScreen(repository: AccountingRepository, onBack: () -> Unit) {
     }
 
     val target = categories.firstOrNull { it.id == editId }
-    if (target != null) {
-        BudgetDialog(
-            name = categoryLabel(target),
-            budgetCents = target.budgetCents,
-            onSave = { cents ->
-                scope.launch { repository.setCategoryBudget(target.id, cents) }
-                editId = null
-            },
-            onRemove = {
-                scope.launch { repository.setCategoryBudget(target.id, null) }
-                editId = null
-            },
-            onDismiss = { editId = null },
-        )
-    }
+    if (target != null) BudgetEditor(repository, target, scope, onDismiss = { editId = null })
+}
+
+/**
+ * The budget dialog of [category]: Save, Remove and Cancel write through [repository]; each one ends with [onDismiss].
+ * [scope] must outlive the dialog: onDismiss removes the dialog, and a scope of the dialog would cancel the write.
+ */
+@Composable
+internal fun BudgetEditor(repository: AccountingRepository, category: CategoryEntity, scope: CoroutineScope, onDismiss: () -> Unit) {
+    BudgetDialog(
+        name = categoryLabel(category),
+        budgetCents = category.budgetCents,
+        onSave = { cents ->
+            scope.launch { repository.setCategoryBudget(category.id, cents) }
+            onDismiss()
+        },
+        onRemove = {
+            scope.launch { repository.setCategoryBudget(category.id, null) }
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 /** One amount field. Save needs a valid amount; Remove only when the category has a budget. */

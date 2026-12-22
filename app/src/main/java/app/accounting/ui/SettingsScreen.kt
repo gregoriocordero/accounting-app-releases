@@ -11,11 +11,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +69,8 @@ fun SettingsScreen(
     onBudgets: (Boolean) -> Unit = {},
     marketPrices: Boolean = false,
     onMarketPrices: (Boolean) -> Unit = {},
+    language: String? = null,
+    onLanguage: (String?) -> Unit = {},
     buttonHaptics: Boolean = true,
     onButtonHaptics: (Boolean) -> Unit = {},
     appLock: Boolean = false,
@@ -112,6 +117,7 @@ fun SettingsScreen(
             )
 
             SectionHeader(stringResource(R.string.settings_group_app))
+            LanguageRow(language, onLanguage)
             SettingsSwitchRow(
                 label = stringResource(R.string.settings_budgets),
                 supporting = stringResource(R.string.settings_budgets_supporting),
@@ -265,6 +271,58 @@ private fun MainCurrencyRow(actions: MainCurrencyActions, onBackup: () -> Unit) 
             text = { Text(stringResource(R.string.settings_main_missing, codes.joinToString(", "))) },
             confirmButton = { TextButton(onClick = { missing = null }) { Text(stringResource(R.string.settings_main_ok)) } },
         )
+    }
+}
+
+/**
+ * The language row and its dialog: the phone's language, English or Italiano. Each language is named in itself. Choosing one
+ * closes the dialog; [onLanguage] stores it and recreates the Activity when it changed.
+ */
+@Composable
+private fun LanguageRow(language: String?, onLanguage: (String?) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val systemLabel = stringResource(R.string.settings_language_system)
+    val english = stringResource(R.string.settings_language_en)
+    val italian = stringResource(R.string.settings_language_it)
+    ValueRow(
+        label = stringResource(R.string.settings_language),
+        value = when (language) {
+            "en" -> english
+            "it" -> italian
+            else -> systemLabel
+        },
+        chevron = true,
+        onClick = { choosing = true },
+    )
+    if (choosing) {
+        AlertDialog(
+            modifier = Modifier.tapHaptics(),
+            onDismissRequest = { choosing = false },
+            title = { Text(stringResource(R.string.settings_language)) },
+            text = {
+                Column(Modifier.selectableGroup()) {
+                    LanguageOption(systemLabel, selected = language == null) { choosing = false; onLanguage(null) }
+                    LanguageOption(english, selected = language == "en") { choosing = false; onLanguage("en") }
+                    LanguageOption(italian, selected = language == "it") { choosing = false; onLanguage("it") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.edit_cancel)) } },
+        )
+    }
+}
+
+/** One radio choice: the whole row is selectable, the RadioButton is only its visual. */
+@Composable
+private fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge, color = appColors().textPrimary)
     }
 }
 

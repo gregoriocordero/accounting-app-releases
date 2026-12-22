@@ -42,17 +42,18 @@ fun categoryRowsOf(
         .mapNotNull { t -> byId[t.categoryId]?.let { it to t.total } }
 }
 
-/** A category with a budget: its spent amount this month (never negative) and its budget. */
+/** A category with a budget: its spent amount in the period (never negative) and its budget for the period. */
 data class BudgetUsage(val category: CategoryEntity, val spentCents: Long, val budgetCents: Long)
 
 /**
- * The categories with a budget, the share of the budget used first. A negative month total (refunds larger than
- * spending) counts as 0. A category with no total still has a row. A budget of 0 or less is skipped (it cannot be divided by).
+ * The categories with a budget, the share of the budget used first. [months] is the period's length: the monthly
+ * budget times [months] (12 for a year). A negative total (refunds larger than spending) counts as 0. A category
+ * with no total still has a row. A budget of 0 or less is skipped (it cannot be divided by).
  */
-fun budgetUsageOf(totals: List<CategoryTotal>, categories: List<CategoryEntity>): List<BudgetUsage> {
+fun budgetUsageOf(totals: List<CategoryTotal>, categories: List<CategoryEntity>, months: Int = 1): List<BudgetUsage> {
     val spent = totals.associate { it.categoryId to it.total }
     return categories
-        .mapNotNull { c -> c.budgetCents?.takeIf { it > 0 }?.let { BudgetUsage(c, maxOf(0L, spent[c.id] ?: 0L), it) } }
+        .mapNotNull { c -> c.budgetCents?.takeIf { it > 0 }?.let { BudgetUsage(c, maxOf(0L, spent[c.id] ?: 0L), it * months) } }
         .sortedByDescending { it.spentCents.toDouble() / it.budgetCents }
 }
 

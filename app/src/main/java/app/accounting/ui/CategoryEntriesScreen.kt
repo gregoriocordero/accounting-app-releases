@@ -11,6 +11,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.accounting.R
@@ -31,7 +35,8 @@ data class CategoryEntriesTarget(val kind: CategoryKind, val title: String, val 
 /**
  * The entries of one legend row for the period the tab shows (month or year), newest first, with their total.
  * Tapping an entry calls [onOpenEntry] with its id. The sale gains of the Investment income row are listed
- * too (tapping one calls [onOpenTrade] with the trade id).
+ * too (tapping one calls [onOpenTrade] with the trade id). For one expense category and [budgetsOn], a row under
+ * the total shows its monthly budget and opens [BudgetEditor] to change it.
  */
 @Composable
 fun CategoryEntriesScreen(
@@ -41,6 +46,7 @@ fun CategoryEntriesScreen(
     onBack: () -> Unit,
     onOpenEntry: (Long) -> Unit,
     onOpenTrade: (Long) -> Unit,
+    budgetsOn: Boolean = false,
 ) {
     val t = appColors()
     val range = spendingRange(period.yearly, period.month, period.year)
@@ -58,6 +64,13 @@ fun CategoryEntriesScreen(
     val accounts = rememberAccounts(repository)
     val categories by remember { repository.observeCategories() }.collectAsState(initial = emptyList())
     val categoriesById = remember(categories) { categories.associateBy { it.id } }
+    var editingBudget by rememberSaveable { mutableStateOf(false) }
+    // Top level, not inside the budget row's if: the write must outlive the dialog that closes after it.
+    val scope = rememberCoroutineScope()
+    // The budget row is for one expense category only: a single id on the Expense side.
+    val budgetCategory = target.categoryIds.singleOrNull()
+        ?.takeIf { budgetsOn && target.kind == CategoryKind.EXPENSE }
+        ?.let { categoriesById[it] }
 
     val total = rows.sumOf { it.amountCents } + gains.sumOf { it.gain.gainCents }
     // Days newest first; each day lists its rows, then its sale gains.
@@ -75,6 +88,18 @@ fun CategoryEntriesScreen(
             modifier = Modifier.padding(vertical = 8.dp),
             small = true,
         )
+        if (budgetCategory != null) {
+            ValueRow(
+                label = stringResource(R.string.budgets_monthly),
+                value = budgetCategory.budgetCents?.let { formatCents(it) }.orEmpty(),
+                supporting = if (budgetCategory.budgetCents == null) stringResource(R.string.budgets_no_budget) else null,
+                chevron = true,
+                onClick = { editingBudget = true },
+            )
+        }
+        if (editingBudget && budgetCategory != null) {
+            BudgetEditor(repository, budgetCategory, scope, onDismiss = { editingBudget = false })
+        }
         LazyColumn(Modifier.weight(1f)) {
             if (loaded && days.isEmpty()) {
                 item { EmptyState(stringResource(R.string.entries_empty)) }

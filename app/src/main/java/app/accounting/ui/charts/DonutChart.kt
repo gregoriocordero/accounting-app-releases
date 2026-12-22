@@ -43,7 +43,7 @@ data class DonutSlice(val label: String, val valueCents: Long, val color: Color)
 private val RING_WIDTH = 12.dp
 private val SLICE_GAP = 3.dp
 private val DONUT_SIZE = 232.dp
-private const val MORPH_MILLIS = 450
+internal const val MORPH_MILLIS = 450
 
 /** What the ring draws at one moment: its slices and the centre total in cents. */
 internal data class DonutFrame(val slices: List<DonutSlice>, val cents: Long)

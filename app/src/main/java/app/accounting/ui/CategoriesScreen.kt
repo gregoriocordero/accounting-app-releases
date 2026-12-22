@@ -42,6 +42,7 @@ import app.accounting.model.CategoryKind
 import app.accounting.model.OTHER_CATEGORY_KEY
 import app.accounting.model.OTHER_INCOME_CATEGORY_KEY
 import app.accounting.ui.components.FormField
+import app.accounting.ui.components.Hint
 import app.accounting.ui.components.PillButton
 import app.accounting.ui.components.Segmented
 import app.accounting.ui.components.TopBarBack
@@ -140,12 +141,15 @@ fun CategoriesScreen(repository: AccountingRepository, onBack: () -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                     if (deletable) {
-                        IconButton(onClick = { deleteId = category.id }, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                TrashIcon,
-                                contentDescription = stringResource(R.string.cat_delete_named, label),
-                                tint = t.textSecondary,
-                            )
+                        val delete = stringResource(R.string.cat_delete_named, label)
+                        Hint(delete) {
+                            IconButton(onClick = { deleteId = category.id }, modifier = Modifier.size(48.dp)) {
+                                Icon(
+                                    TrashIcon,
+                                    contentDescription = delete,
+                                    tint = t.textSecondary,
+                                )
+                            }
                         }
                     }
                 }

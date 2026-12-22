@@ -67,6 +67,8 @@ Every total shown in a tab opens the entries behind it (see @movements). *Swipe.
 
 Forms, *Settings* and its pages, and the stock, coin, other-investments and cash pages are full-screen with no bottom bar. The back arrow, the back gesture and the phone's back button return you to the previous screen.
 
+*Long press.*#idx("Long press") A long press on an icon-only button, such as an arrow that changes the month or the year, the gear of *Home*, the back arrow or the search icon, shows the name of the button in a small message that goes away by itself. A short tap still does the action of the button.
+
 Three terms recur in this guide:
 
 - *Account*#idx("Account") is where the money is: *Bank account* (*Conto corrente*), *Cash* (*Contanti*) or an account you add. The *Postal account* (*Conto postale*) exists only for those who already had one.
@@ -103,7 +105,7 @@ At the bottom, *Add expense* (*Aggiungi spesa*)#idx("Add expense") is the main b
   ) <fig-earnings-month>],
 )
 
-The *Summary* tab (*Riepilogo*)#idx("Summary") shows where your money went or where it came from. Two chips in the title row choose the side, *Spent*#idx("Spent") (*Speso*) or *Earned*#idx("Earned") (*Entrate*), and both share one period#idx("Period"), so switching keeps the month or year you are looking at. The next row holds the chips *Month* (*Mese*) and *Year* (*Anno*) and the period selector, which shows a label such as "Nov 2026" between arrows announced as "Previous month" and "Next month" (or year). A swipe anywhere on the page changes the period too, with the same limits as the arrows. Only the period name and the donut and legend move; the title row and the chips stay still. The donut morphs to the new slices over about half a second, and a category that appears grows from nothing.
+The *Summary* tab (*Riepilogo*)#idx("Summary") shows where your money went or where it came from. Two chips in the title row choose the side, *Spent*#idx("Spent") (*Speso*) or *Earned*#idx("Earned") (*Entrate*), and both share one period#idx("Period"), so switching keeps the month or year you are looking at. The next row holds the chips *Month* (*Mese*) and *Year* (*Anno*) and the period selector, which shows a label such as "Nov 2026" between arrows announced as "Previous month" and "Next month" (or year). A swipe anywhere on the page changes the period too, with the same limits as the arrows. Only the period name and the donut and legend move; the title row and the chips stay still. The donut morphs to the new slices over about half a second, and a category that appears grows from nothing. The budget bars move to their new values in the same time.
 
 The donut#idx("Donut chart") shows the total of the period in its centre. The five largest categories get a slice each, and any further ones with amounts are added together into *Other categories*#idx("Other category") (*Altre categorie*) for spending or *Other earnings* (*Altre entrate*) for earnings. The legend has a row for each slice, with its amount and its share of the total.
 
@@ -113,9 +115,10 @@ Under the spending legend only, *By payment method* (*Per metodo di pagamento*)#
 
 *Spent*#idx("Summary", "spent") counts spending only, leaving out earnings, transfers, investments, loans and opening balances. A refund, which is a negative expense, lowers the spending of its own month and category, and a category whose spending is zero or less is not shown. An empty period shows a grey ring in place of the donut, above the text "Nothing spent in this period." or "Nothing earned in this period."
 
-*Budgets* (*Budget*)#idx("Budget", "on Summary")#idx("Summary", "budgets") is a section under the legend, shown only in *Spent* with *Month* selected, when the *Budgets* switch is on and a category has a budget (see @budgets). Each budgeted category has its spending of the month, the budget, a thin bar, and then *€x left* or, in red, *€x over*. The category that has used the largest share of its budget comes first. Refunds lower the spending. It is not shown in *Year* mode or in *Earned*.
+*Budgets* (*Budget*)#idx("Budget", "on Summary")#idx("Summary", "budgets") is a section under the *Spent* legend, shown while the *Budgets* switch is on (see @budgets). In *Month* its title is *Monthly budgets* (*Budget mensili*); in *Year* it is *Yearly budgets* (*Budget annuali*)#idx("Yearly budgets"). Each budgeted category has its spending of the period, its budget for the period, a thin bar, and then *€x left* or, in red, *€x over*. The category that has used the largest share of its budget comes first. In *Year* the budget of a category is its monthly budget times 12, also for the current year. With two or more budgets, the first row is *All budgets* (*Tutti i budget*), which adds them all up. Refunds lower the spending. Tapping a row lists the expenses of that category for the period. With no budget yet, the section shows one row, *No budget yet. Tap here to add one.* (*Nessun budget. Tocca qui per aggiungerne uno.*), which opens the *Monthly budgets* page. The section is not shown in *Earned*.
 
-#shot("summary_budgets.png", [The *Budgets* section under the *Spent* legend: one category over its budget, one with money left.])
+#shot("summary_budgets.png", [The *Monthly budgets* section under the *Spent* legend: the row *All budgets*, then one row for each budgeted category.])
+#shot("summary_budgets_year.png", [The *Yearly budgets* section in *Year* mode: each monthly budget times 12, against the spending of the year.])
 
 *Earned*#idx("Summary", "earned") counts earning rows only. *Investment income* (*Redditi da investimenti*)#idx("Investment income") holds the dividends and interest you record, and also the profit of each stock sale in the month of the sale: the sale price minus the average cost, with a loss lowering it. The sale itself stays a transfer and changes no balance. A sale whose purchase is not in the app has no gain to count.
 
@@ -400,7 +403,7 @@ The gear at the top right of *Home* opens *Settings*#idx("Settings"), a full-scr
 - *Investments tab*#idx("Investments tab") (*Scheda Investimenti*), on by default. Off hides the *Investments* tab, the *Add trade* button and the *Investments* row on *Home*, and keeps all your data: a trade can still be opened from *Activity*, and sale profits still count in *Summary*.
 - *Market prices*#idx("Market prices") (*Prezzi di mercato*), off by default, with the note "Prices come from Yahoo Finance when you open Investments or tap Refresh prices. Only the ticker symbols are sent." See @market.
 
-*App* has three switches:
+*App* has the row *Language* (*Lingua*)#idx("Language"), which chooses the language of the app: *Phone language* (*Lingua del telefono*), *English* or *Italiano*. The screens change at once, and the choice is kept after a restart. It is not in the backup file. *App* has three switches:
 
 - *Budgets*#idx("Budget") (*Budget*), on by default. Off hides every budget figure and the *Monthly budgets* row, and keeps the budgets (see @budgets).
 - *Button vibration*#idx("Button vibration") (*Vibrazione dei pulsanti*), on by default. The phone vibrates briefly, when the finger lifts, on a button, a row that opens something, a tab, a switch, a chart bar or a menu item, also inside a dialog, but not when you scroll or tap empty space. With touch feedback off in the phone, the app does not vibrate either.
@@ -415,7 +418,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help*#idx("Help") (*Aiuto*) has three rows. *Show the tour*#idx("Show the tour") (*Mostra la guida*) replays the first-run tour (see @tour). *User manual*#idx("User manual") (*Manuale d'uso*) and *App documentation*#idx("App documentation") (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About*#idx("About") (*Informazioni*) shows the app name and its version, for example *Version 3.0.2*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About*#idx("About") (*Informazioni*) shows the app name and its version, for example *Version 3.1.0*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>
@@ -482,7 +485,7 @@ The *Monthly budgets* page (*Budget mensili*)#idx("Monthly budgets") sets a mont
 
 Tap a row to open the dialog *Budget for [category]* (*Budget di [categoria]*), with the field *Monthly budget (€)* (*Budget mensile (€)*), where € is the symbol of the main currency. *Save* sets it, *Cancel* leaves it. When a category has a budget, the dialog also has *Remove budget* (*Rimuovi budget*) in red, which removes it.
 
-A budget is stored with its category in the database and is kept when the *Budgets* switch is off. It is part of every export (see @backup). The budgets are compared with the spending of each month in *Summary* (see @summary), where refunds lower the spending.
+A budget is stored with its category in the database and is kept when the *Budgets* switch is off. It is part of every export (see @backup). The budgets are compared with the spending of each month in *Summary* (see @summary), where refunds lower the spending. In *Year* mode, *Summary* shows the yearly budget of each category, which is the monthly budget times 12. Tapping a budget on *Summary* opens the expenses of that category; there the row *Monthly budget* (*Budget mensile*) opens the same dialog to change, add or remove the budget.
 
 // ---------------------------------------------------------------- 9.2 Opening balances
 == Opening balances <opening>
@@ -571,7 +574,7 @@ The *Export and restore* page (*Esporta e ripristina*)#idx("Export and restore")
 
 A damaged file, or one that is not a backup of this app, such as a workbook meant for *Import from Excel*, is refused with "This file is not a backup of this app, or it is damaged. Nothing was changed." A file from a newer version is refused with "This file is from a newer version. Update the app and try again. Nothing was changed." An older version of the app refuses a backup made by this version in the same way. A backup from an older version brings back the postal account only if it had entries, and its categories have no budgets. A backup made with this version cannot be restored by an older version of the app, which refuses it as described above.
 
-*Not included.*#idx("Backup", "settings not included") The app's settings, which live in the phone's preferences: the *Investments tab*, *Budgets* and *Market prices* switches, *Button vibration*, *App lock* and *Check for updates automatically*, the chart style, the first-run tour, the file and schedule of *Automatic backup*, and the market symbols (see @market). The move from the previous app (version 3.0.0) takes over the settings, but not the automatic backup file.
+*Not included.*#idx("Backup", "settings not included") The app's settings, which live in the phone's preferences: the *Investments tab*, *Budgets* and *Market prices* switches, *Button vibration*, *App lock* and *Check for updates automatically*, the chart style, the *Language* choice, the first-run tour, the file and schedule of *Automatic backup*, and the market symbols (see @market). The move from the previous app (version 3.0.0) takes over the settings, but not the automatic backup file.
 
 *Automatic backup.*#idx("Backup", "automatic") The choices are *Off* (*Disattivato*, the default), *Every day* (*Ogni giorno*), *Every week* (*Ogni settimana*) and *Every month* (*Ogni mese*). Choosing a frequency while the section is Off opens Android's file picker once, with the name `accounting-backup.zip`, to pick a folder on the phone, in Google Drive (listed only if the Drive app is installed and signed in) or in another storage app. Cancelling leaves it Off. The first backup is written at once, then Android runs it in the background at the chosen frequency when the battery is not low, so the time varies. Each backup replaces the previous one in that file. Another frequency keeps the file, and *Off* stops the backup and forgets the file.
 
@@ -671,7 +674,7 @@ How the rows are read:
 - If you have the latest version, "You have the latest version" appears. If the check fails, "Could not check for updates. Check your connection." appears.
 - The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in the same group, is off by default, also after an update. Turned on, the app also checks once a day when it starts and shows the same dialog. *Later* hides that version from the automatic check only, and a manual check still reports it.
 - While the switch is off, the app sends no request by itself. Instead, a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) appears at a start seven or more days after the later of the last check and the last reminder, with the text "A week has passed. This app checks for updates only when you ask it to." *Check now* (*Controlla ora*) runs the check, and *Later* (*Più tardi*) waits another week. The first start never shows it, and neither does a start with the tour.
-- After an update, a dialog *What's new in version 3.0.2* (*Novità della versione 3.0.2*) shows the notes of the installed version once, in the app's language, without an internet connection; *OK* closes it. If versions were skipped, their notes come too, newest first, each under its number.#idx("Update the app", "what's new")
+- After an update, a dialog *What's new in version 3.1.0* (*Novità della versione 3.1.0*) shows the notes of the installed version once, in the app's language, without an internet connection; *OK* closes it. If versions were skipped, their notes come too, newest first, each under its number.#idx("Update the app", "what's new")
 - An update keeps your entries, categories, rules, opening balances and trades. Before it, the app saves a copy of its database on the phone and keeps the three most recent copies. Version 2.5.2 installs over 2.5.1 or older like any update. Version 3.0.0 is a new app (new application ID): it installs next to the old one, and it moves the data itself on its first start (see the *Move to version 3.0.0* section of the user manual). Only *Automatic backup* must be set again, with a file.
 
 // ---------------------------------------------------------------- 10. Privacy

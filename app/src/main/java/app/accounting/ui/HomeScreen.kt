@@ -32,6 +32,7 @@ import app.accounting.R
 import app.accounting.data.AccountingRepository
 import app.accounting.model.PortfolioTotals
 import app.accounting.ui.components.HeroAmount
+import app.accounting.ui.components.Hint
 import app.accounting.ui.components.PillButton
 import app.accounting.ui.components.commonLabelSize
 import app.accounting.ui.components.SettingsIcon
@@ -91,20 +92,26 @@ fun HomeScreen(
             Box(Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp), contentAlignment = Alignment.CenterEnd) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onShowTour != null) {
-                        IconButton(onClick = onShowTour, modifier = Modifier.size(48.dp).tourTarget(TourKeys.HOME_HELP)) {
+                        val help = stringResource(R.string.tour_tab_open)
+                        Hint(help) {
+                            IconButton(onClick = onShowTour, modifier = Modifier.size(48.dp).tourTarget(TourKeys.HOME_HELP)) {
+                                Icon(
+                                    HelpIcon,
+                                    contentDescription = help,
+                                    tint = appColors().textPrimary,
+                                )
+                            }
+                        }
+                    }
+                    val settings = stringResource(R.string.tab_settings)
+                    Hint(settings) {
+                        IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp).tourTarget(TourKeys.HOME_SETTINGS)) {
                             Icon(
-                                HelpIcon,
-                                contentDescription = stringResource(R.string.tour_tab_open),
+                                SettingsIcon,
+                                contentDescription = settings,
                                 tint = appColors().textPrimary,
                             )
                         }
-                    }
-                    IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp).tourTarget(TourKeys.HOME_SETTINGS)) {
-                        Icon(
-                            SettingsIcon,
-                            contentDescription = stringResource(R.string.tab_settings),
-                            tint = appColors().textPrimary,
-                        )
                     }
                 }
             }

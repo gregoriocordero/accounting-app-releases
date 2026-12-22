@@ -8,7 +8,10 @@
     <string name="budgets_dialog_title">Budget for %1$s</string>
     <string name="budgets_amount_label">Monthly budget (%1$s)</string>
     <string name="budgets_remove">Remove budget</string>
-    <string name="budgets_section">Budgets</string>
+    <string name="budgets_title_year">Yearly budgets</string>
+    <string name="budgets_total">All budgets</string>
+    <string name="budgets_add">No budget yet. Tap here to add one.</string>
+    <string name="budgets_monthly">Monthly budget</string>
     <string name="budgets_spent_of">%1$s of %2$s</string>
     <string name="budgets_left">%1$s left</string>
     <string name="budgets_over">%1$s over</string>

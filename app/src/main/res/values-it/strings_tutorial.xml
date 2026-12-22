@@ -25,7 +25,7 @@
     <string name="tour_summary_period">Scegli un mese o un anno intero. Usa le frecce, oppure scorri la pagina a destra o a sinistra.</string>
     <string name="tour_summary_chart">Il grafico divide il totale per categoria. Tocca una categoria nell\'elenco sotto per vedere le sue voci.</string>
     <string name="tour_summary_methods">Sotto le categorie, la spesa di ogni conto e carta. Tocca una riga per vedere i suoi movimenti.</string>
-    <string name="tour_summary_budgets">I tuoi budget mensili: quanto ne hai usato e quanto resta. Impostali in Impostazioni, Budget mensili.</string>
+    <string name="tour_summary_budgets">I tuoi budget del mese o dell\'anno: quanto ne hai usato e quanto resta. Toccane uno per vedere le sue spese o modificarlo.</string>
     <string name="tour_trends_view">Mostra mesi o anni, come barre o linee.</string>
     <string name="tour_trends_accounts">Scegli un conto, oppure Carte per la spesa con carta.</string>
     <string name="tour_trends_chart">Tocca una barra per vederne il valore. Tocca il titolo del grafico per vedere i movimenti. In vista mensile, scorri o usa le frecce per cambiare anno.</string>

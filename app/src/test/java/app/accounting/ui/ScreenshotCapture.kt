@@ -75,7 +75,8 @@ import java.time.ZoneId
  * - 32 from [captureAllScreens] (incl. investments_crypto, crypto_cash, crypto_transfer_new, accounts, transfer_form).
  * - 11 from [captureHowToSteps] (incl. howto_crypto_trade_filled).
  * - 6 from [captureTutorial] (incl. tutorial_options, the options dialog after Start).
- * - 5 from [captureBudgetsSearchAndPrices]: budgets, summary_budgets, activity_search, investments_prices, stock_market_symbol.
+ * - 6 from [captureBudgetsSearchAndPrices]: budgets, summary_budgets, summary_budgets_year, activity_search, investments_prices, stock_market_symbol.
+ * - 1 from [captureLanguageDialog]: settings_language.png, the Language dialog in Settings.
  * - 1 from [captureCashewImport]: import_cashew.png.
  * - 1 from [captureLockScreen]: lock_screen.png, the app lock screen.
  * - 7 currency shots: home_currencies, account_currencies, expense_currency, transfer_currency, opening_currency,
@@ -632,6 +633,26 @@ class ScreenshotCapture {
         capture(outDir, "lock_screen.png")
     }
 
+    /** Settings, App, Language: the choice dialog. Nothing is chosen, so the app is not restarted. */
+    @Test
+    fun captureLanguageDialog() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        composeRule.setContent { AppTheme { AppShell(repo) } }
+        awaitText(str(R.string.home_total))
+        openSettings()
+        composeRule.onNode(hasText(str(R.string.settings_language)) and hasClickAction()).performScrollTo().performClick()
+        awaitText(str(R.string.settings_language_it))
+        captureDialog(outDir, "settings_language.png")
+    }
+
     /**
      * Budgets, Activity search and market prices on a small synthetic ledger (this month and last month).
      * Market prices are on from the start with a fake fetch: no shot reaches the network.
@@ -672,10 +693,19 @@ class ScreenshotCapture {
 
             // Summary, Spent, this month: scrolled to the end, so the Budgets rows (one category under, one over) are on screen.
             tab(R.string.summary_title)
-            awaitText(str(R.string.budgets_section))
+            awaitText(str(R.string.budgets_title))
             composeRule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 4000f) }
             composeRule.waitForIdle()
             capture(outDir, "summary_budgets.png")
+            // Year: the yearly budgets (monthly budget times 12) against the year's spending, scrolled to the same place.
+            composeRule.onNode(hasText(str(R.string.tab_year)) and hasClickAction()).performScrollTo().performClick()
+            composeRule.waitForIdle()
+            composeRule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 4000f) }
+            composeRule.waitForIdle()
+            awaitText(str(R.string.budgets_title_year))
+            capture(outDir, "summary_budgets_year.png")
+            composeRule.onNode(hasText(str(R.string.tab_month)) and hasClickAction()).performScrollTo().performClick()
+            composeRule.waitForIdle()
 
             // Activity search: a query finds the bakery of last month and the one of this month.
             tab(R.string.activity_title)

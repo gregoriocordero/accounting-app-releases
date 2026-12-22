@@ -25,7 +25,7 @@
     <string name="tour_summary_period">Choose a month or a whole year. Use the arrows, or swipe the page left or right.</string>
     <string name="tour_summary_chart">The chart splits the total by category. Tap a category in the list under it to see its entries.</string>
     <string name="tour_summary_methods">Under the categories, the spending of each account and card. Tap one to see its movements.</string>
-    <string name="tour_summary_budgets">Your monthly budgets: how much of each one is used and what is left. Set them in Settings, Monthly budgets.</string>
+    <string name="tour_summary_budgets">Your budgets for the month or the year: how much is used and what is left. Tap one to see its expenses or change it.</string>
     <string name="tour_trends_view">Show months or years, as bars or lines.</string>
     <string name="tour_trends_accounts">Choose one account, or Cards for card spending.</string>
     <string name="tour_trends_chart">Tap a bar to see its value. Tap the chart title to see its movements. In the monthly view, swipe or use the arrows to change year.</string>

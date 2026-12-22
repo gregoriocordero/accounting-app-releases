@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -26,6 +28,7 @@ import app.accounting.data.AccountingRepository
 import app.accounting.data.AppDatabase
 import app.accounting.data.ExpenseEntity
 import app.accounting.data.displayName
+import app.accounting.model.CategoryKind
 import app.accounting.model.PaymentMethod
 import app.accounting.model.Source
 import app.accounting.model.Store
@@ -286,5 +289,48 @@ class CategoryEntriesTest {
         composeRule.onNodeWithText(str(R.string.gain_sale_gain, "SYN")).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.inv_title_edit)), timeoutMillis = 10_000)
         composeRule.onNodeWithText(str(R.string.inv_title_edit)).assertIsDisplayed()
+    }
+
+    /** The entries list of [target] on its own (no AppShell), with the budget row on or off. */
+    private fun showEntries(target: CategoryEntriesTarget, budgetsOn: Boolean) {
+        composeRule.setContent {
+            AppTheme {
+                CategoryEntriesScreen(
+                    repository = repo,
+                    target = target,
+                    period = BreakdownPeriod(),
+                    onBack = {},
+                    onOpenEntry = {},
+                    onOpenTrade = {},
+                    budgetsOn = budgetsOn,
+                )
+            }
+        }
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.entries_total)), timeoutMillis = 10_000)
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun budgetRowIsHiddenWhenBudgetsAreOff() {
+        runBlocking { repo.ensureDefaultCategories() }
+        val groceries = runBlocking { db.categoryDao().findByKey("GROCERIES")!! }
+        showEntries(CategoryEntriesTarget(CategoryKind.EXPENSE, name("GROCERIES"), listOf(groceries.id)), budgetsOn = false)
+        composeRule.onAllNodes(hasText(str(R.string.budgets_monthly))).assertCountEquals(0)
+    }
+
+    @Test
+    fun budgetRowIsHiddenForIncome() {
+        runBlocking { repo.ensureDefaultCategories() }
+        val salary = runBlocking { db.categoryDao().findByKey("SALARY")!! }
+        showEntries(CategoryEntriesTarget(CategoryKind.INCOME, name("SALARY"), listOf(salary.id)), budgetsOn = true)
+        composeRule.onAllNodes(hasText(str(R.string.budgets_monthly))).assertCountEquals(0)
+    }
+
+    @Test
+    fun budgetRowIsHiddenForSeveralCategories() {
+        runBlocking { repo.ensureDefaultCategories() }
+        val ids = runBlocking { listOf(db.categoryDao().findByKey("GROCERIES")!!.id, db.categoryDao().findByKey("FUEL_TOLLS")!!.id) }
+        showEntries(CategoryEntriesTarget(CategoryKind.EXPENSE, "Two", ids), budgetsOn = true)
+        composeRule.onAllNodes(hasText(str(R.string.budgets_monthly))).assertCountEquals(0)
     }
 }

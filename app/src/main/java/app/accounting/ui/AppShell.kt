@@ -364,6 +364,16 @@ private fun AppContent(
         budgetsOn = on
         BudgetsSetting.set(context, on)
     }
+    // Language setting: a change is stored and the Activity is recreated, so every string and format follows it.
+    var language by remember { mutableStateOf(LanguageSetting.get(context)) }
+    val languageActivity = LocalActivity.current
+    val onLanguage = { tag: String? ->
+        if (tag != language) {
+            language = tag
+            LanguageSetting.set(context, tag)
+            languageActivity?.recreate()
+        }
+    }
     var marketPricesOn by rememberSaveable { mutableStateOf(MarketPricesSetting.isOn(context)) }
     // Prices are fetched once per entry to the Investments tab: entries counts the entries, fetchedEntry the last one fetched.
     var investmentsEntries by rememberSaveable { mutableStateOf(0) }
@@ -590,6 +600,7 @@ private fun AppContent(
                         openTransaction(id, if (entriesKind == CategoryKind.INCOME) TxKind.INCOME else TxKind.EXPENSE)
                     },
                     onOpenTrade = { id -> openTrade(id, Opened.CATEGORY_ENTRIES, AssetClass.STOCK, "") },
+                    budgetsOn = budgetsOn,
                 )
                 Opened.OTHER_INVESTMENTS -> OtherInvestmentEntriesScreen(
                     repository,
@@ -645,6 +656,8 @@ private fun AppContent(
                     onBudgets = onBudgets,
                     marketPrices = marketPricesOn,
                     onMarketPrices = onMarketPrices,
+                    language = language,
+                    onLanguage = onLanguage,
                     buttonHaptics = buttonHapticsOn,
                     onButtonHaptics = onButtonHaptics,
                     appLock = appLockOn,
@@ -789,6 +802,8 @@ private fun AppContent(
                                 onOpenEntries = openEntries,
                                 onOpenMovements = openMovements,
                                 budgetsOn = budgetsOn,
+                                // Back from the page returns to the tab: returnTo stays NONE.
+                                onOpenBudgets = { opened = Opened.BUDGETS },
                                 onShowTour = { startTabTour(Tab.SUMMARY) },
                             )
                             Tab.TRENDS -> TrendsScreen(repository, trendsState, onOpenMovements = openMovements, onOpenCategoryEntries = openTrendsEntries, onShowTour = { startTabTour(Tab.TRENDS) })

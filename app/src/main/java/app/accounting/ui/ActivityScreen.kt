@@ -46,6 +46,7 @@ import app.accounting.model.TxKind
 import app.accounting.ui.components.CloseIcon
 import app.accounting.ui.components.EmptyState
 import app.accounting.ui.components.FormField
+import app.accounting.ui.components.Hint
 import app.accounting.ui.components.ScreenTitle
 import app.accounting.ui.components.horizontalSwipe
 import app.accounting.ui.components.slideTransform
@@ -221,14 +222,17 @@ fun ActivityScreen(
             trailing = {
                 if (!state.searchOpen) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = {
-                                focusOnOpen = true
-                                state.searchOpen = true
-                            },
-                            modifier = Modifier.size(48.dp).tourTarget(TourKeys.ACTIVITY_SEARCH),
-                        ) {
-                            Icon(SearchIcon, contentDescription = stringResource(R.string.search_open))
+                        val searchOpen = stringResource(R.string.search_open)
+                        Hint(searchOpen) {
+                            IconButton(
+                                onClick = {
+                                    focusOnOpen = true
+                                    state.searchOpen = true
+                                },
+                                modifier = Modifier.size(48.dp).tourTarget(TourKeys.ACTIVITY_SEARCH),
+                            ) {
+                                Icon(SearchIcon, contentDescription = searchOpen)
+                            }
                         }
                         Box(Modifier.tourTarget(TourKeys.ACTIVITY_MONTH)) {
                             MonthSelector(month, onChange = { state.month = it })
@@ -248,14 +252,17 @@ fun ActivityScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 )
-                IconButton(
-                    onClick = {
-                        state.query = ""
-                        state.searchOpen = false
-                    },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(CloseIcon, contentDescription = stringResource(R.string.search_close))
+                val searchClose = stringResource(R.string.search_close)
+                Hint(searchClose) {
+                    IconButton(
+                        onClick = {
+                            state.query = ""
+                            state.searchOpen = false
+                        },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(CloseIcon, contentDescription = searchClose)
+                    }
                 }
             }
         }

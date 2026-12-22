@@ -1,5 +1,6 @@
 package app.accounting
 
+import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.compose.setContent
@@ -10,11 +11,17 @@ import app.accounting.data.defaultRateFetch
 import app.accounting.ui.AppLockState
 import app.accounting.ui.AppShell
 import app.accounting.ui.AppTheme
+import app.accounting.ui.LanguageSetting
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 // FragmentActivity (a ComponentActivity) is needed by the biometric unlock prompt.
 class MainActivity : FragmentActivity() {
+    // The app language (Settings) is applied before any resource or format is read.
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LanguageSetting.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Dark status bar icons in the light theme, light ones in the dark theme; older Android versions draw edge-to-edge like 15+.

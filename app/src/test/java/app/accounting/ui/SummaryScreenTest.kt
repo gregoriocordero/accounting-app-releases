@@ -98,7 +98,7 @@ class SummaryScreenTest {
         composeRule.setContent {
             AppTheme {
                 var isEarned by remember { mutableStateOf(earned) }
-                SummaryScreen(repo, period, isEarned, onEarned = { isEarned = it }, onOpenEntries = {}, onOpenMovements = onOpenMovements)
+                SummaryScreen(repo, period, isEarned, onEarned = { isEarned = it }, onOpenEntries = {}, onOpenMovements = onOpenMovements, onOpenBudgets = {})
             }
         }
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.summary_title)), timeoutMillis = 10_000)

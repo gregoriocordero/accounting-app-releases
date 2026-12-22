@@ -99,6 +99,10 @@
     <string name="settings_data_local">Your data stays on this phone.</string>
     <string name="settings_group_data">Data</string>
     <string name="settings_group_app">App</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">Phone language</string>
+    <string name="settings_language_en" translatable="false">English</string>
+    <string name="settings_language_it" translatable="false">Italiano</string>
     <string name="settings_group_help">Help</string>
     <string name="settings_manual">User manual</string>
     <string name="settings_reference">App documentation</string>

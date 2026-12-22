@@ -128,7 +128,7 @@ class BudgetsSwitchTest {
         composeRule.onNode(hasText(str(R.string.summary_title)) and hasClickAction()).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.spending_empty)), timeoutMillis = 10_000)
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithText(str(R.string.budgets_section)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(str(R.string.budgets_title)).assertCountEquals(0)
     }
 
     @Test
@@ -145,7 +145,7 @@ class BudgetsSwitchTest {
         back()
         awaitHome()
         composeRule.onNode(hasText(str(R.string.summary_title)) and hasClickAction()).performClick()
-        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.budgets_section)), timeoutMillis = 10_000)
-        composeRule.onAllNodesWithText(str(R.string.budgets_section)).onFirst().performScrollTo().assertIsDisplayed()
+        composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.budgets_title)), timeoutMillis = 10_000)
+        composeRule.onAllNodesWithText(str(R.string.budgets_title)).onFirst().performScrollTo().assertIsDisplayed()
     }
 }

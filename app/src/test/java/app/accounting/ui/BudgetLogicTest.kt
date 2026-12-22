@@ -49,6 +49,17 @@ class BudgetLogicTest {
     }
 
     @Test
+    fun yearUsageIsTwelveTimesTheMonthlyBudget() {
+        val categories = listOf(category(1, 40_000), category(2, null), category(3, 10_000))
+        val totals = listOf(CategoryTotal(1, 300_000), CategoryTotal(3, 125_000))
+        val usage = budgetUsageOf(totals, categories, months = 12)
+        // Category 3: 1250,00 of 1200,00 (104%) first; category 1: 3000,00 of 4800,00 (62.5%).
+        assertEquals(listOf(3L, 1L), usage.map { it.category.id })
+        assertEquals(listOf(125_000L, 300_000L), usage.map { it.spentCents })
+        assertEquals(listOf(120_000L, 480_000L), usage.map { it.budgetCents })
+    }
+
+    @Test
     fun negativeTotalCountsAsZeroAndZeroBudgetIsSkipped() {
         val categories = listOf(category(1, 20_000), category(2, 0))
         val usage = budgetUsageOf(listOf(CategoryTotal(1, -5_000), CategoryTotal(2, 1_000)), categories)

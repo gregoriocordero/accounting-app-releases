@@ -64,7 +64,7 @@ The tour#idx("Tour") teaches the main steps with a practice entry, then shows yo
 Either button leads to *Your options* (*Le tue opzioni*)#idx("Your options"), shown only at the first start. Its six switches are the ones in *Settings*, and they take effect at once:
 
 - *Investments tab* (*Scheda Investimenti*), on: shows the *Investments* tab (see *Settings and language*).
-- *Budgets* (*Budget*), on: shows the monthly budgets on *Summary* (see *Set a monthly budget*).
+- *Budgets* (*Budget*), on: shows the budgets on *Summary*, for the month and the year (see *Check your budgets on Summary*).
 - *Market prices* (*Prezzi di mercato*), off: fetches the prices of your holdings from the internet (see *Turn on market prices*).
 - *Button vibration* (*Vibrazione dei pulsanti*), on: a brief vibration when you press a button (see *Turn button vibration on or off*).
 - *App lock* (*Blocco dell'app*), off: asks for your fingerprint, face or PIN (see *Lock the app*). It needs a screen lock on the phone, and the app asks you to unlock the phone first.
@@ -137,7 +137,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 + On *Summary* (*Riepilogo*), on *Trends* (*Andamento*, in the month view) and on *Activity* (*Movimenti*), swipe left or right anywhere on the page, to move to the previous or next period.
 + The arrows next to the month or year still work as before.
 
-*Result:* the tab or the period changes at once. A tab change slides the whole page. A new month or year slides only the period name and its figures; the title row and the chips stay where they are.
+*Result:* the tab or the period changes at once. A tab change slides the whole page. A new month or year slides only the period name and its figures; the title row and the chips stay where they are. The budget bars of *Summary* move to their new values over about half a second.
 
 == Update the app <howto-update>
 
@@ -146,7 +146,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 
 *Later* (*Più tardi*) in that dialog skips this version, and the app offers a newer one later.
 
-After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.0.2* (*Novità della versione 3.0.2*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
+After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.1.0* (*Novità della versione 3.1.0*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
 
 The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in *About* (*Informazioni*) in *Settings*, is off by default, also after an update. Turn it on to check once a day, when the app opens. While it is off, the app contacts GitHub only when you tap *Check for updates*. It also reminds you once a week: a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) offers *Check now* (*Controlla ora*), which runs the check, or *Later* (*Più tardi*), which waits another week. The reminder does not show at the first start or while the tour runs.
 
@@ -337,7 +337,7 @@ The zip holds#idx("Backup", "contents") `accounting-backup.xlsx`, a workbook wit
 
 *Result:* "Restored: 40 rows." appears, and *Home* and *Activity* show the restored data. The restore is a single step: either all the data is replaced or nothing changes.
 
-The settings of the app are not in the file#idx("Backup", "settings not included"): the switches *Investments tab* (*Scheda Investimenti*), *Budgets* (*Budget*), *Market prices* (*Prezzi di mercato*), *Button vibration* (*Vibrazione dei pulsanti*), *App lock* (*Blocco dell'app*) and *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), the chart style (*Bars* or *Lines*), the first-start tour, the file and the schedule of *Automatic backup* (*Backup automatico*), and the market symbol you set by hand for a stock or ETF (see *Set the market symbol of a stock*). Set them again after a restore if you need them, and choose the file of *Automatic backup* again. The move to version 3.0.0 takes the settings over (see *Move to version 3.0.0*). The monthly budgets of your categories are in the file, so they come back with the restore.
+The settings of the app are not in the file#idx("Backup", "settings not included"): the switches *Investments tab* (*Scheda Investimenti*), *Budgets* (*Budget*), *Market prices* (*Prezzi di mercato*), *Button vibration* (*Vibrazione dei pulsanti*), *App lock* (*Blocco dell'app*) and *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), the chart style (*Bars* or *Lines*), the *Language* (*Lingua*) choice, the first-start tour, the file and the schedule of *Automatic backup* (*Backup automatico*), and the market symbol you set by hand for a stock or ETF (see *Set the market symbol of a stock*). Set them again after a restore if you need them, and choose the file of *Automatic backup* again. The move to version 3.0.0 takes the settings over (see *Move to version 3.0.0*). The monthly budgets of your categories are in the file, so they come back with the restore.
 
 The app refuses a file that is not a backup of this app or is damaged, and a file saved by a newer version ("Update the app and try again"). Your data stays as it was. A workbook from *Import from Excel* is not a backup either. A backup saved by this version cannot be restored in an older version of the app, which refuses it with the same message about a newer version. Restore it with this version, or update the older app first.
 
@@ -918,15 +918,38 @@ Set a monthly spending limit#idx("Budget") for a category, so that *Summary* sho
 
 == Check your budgets on Summary <howto-budget-summary>
 
-See how much of each monthly budget you have used in the current month.
+See how much of each budget you have used, for the month or for the year.
 
-+ Open *Summary* (*Riepilogo*), make sure *Spent* (*Speso*) is selected and choose *Month* (*Mese*).
-+ Scroll to the section *Budgets* (*Budget*).#idx("Budget", "on Summary")#idx("Summary", "budgets")
++ Open *Summary* (*Riepilogo*) and make sure *Spent* (*Speso*) is selected.
++ Choose *Month* (*Mese*) or *Year* (*Anno*). Scroll down to the section *Monthly budgets* (*Budget mensili*), or to *Yearly budgets* (*Budget annuali*) in *Year* mode.#idx("Budget", "on Summary")#idx("Summary", "budgets")
 + Each row shows the category, the amount spent of its budget, a bar, and then the rest: "left" (*rimasti*) while you are within the budget, or "over" (*oltre*) in red when you have spent more.
++ With two or more budgets, the first row is *All budgets* (*Tutti i budget*), which adds them all up.
 
-#shot("summary_budgets.png", [The *Budgets* section on *Summary*, with the amounts spent of each budget, the bars and the amounts left or over.])
+#shot("summary_budgets.png", [The *Monthly budgets* section on *Summary*: the row *All budgets*, then one row for each budgeted category.])
 
-*Result:* the section appears only when at least one category has a budget, and only for *Spent* in *Month*. *Year* and *Earned* show no budgets. Turning off the *Budgets* switch hides them, but they are kept and show again when you turn the switch on.
+*Result:* the section is shown while the *Budgets* switch is on, in *Month* and in *Year* mode. With no budget yet, it shows one row, "No budget yet. Tap here to add one." (*Nessun budget. Tocca qui per aggiungerne uno.*), and a tap opens *Monthly budgets*. The section is not shown in *Earned*. Turning off the *Budgets* switch hides it, but the budgets are kept and show again when you turn the switch on.
+
+== See the yearly budgets <howto-budget-year>
+
+In *Year* mode, the budget of each category is its monthly budget times 12, shown against the spending of the whole year. This also holds for the current year: the budget is not shared out over the months passed so far.#idx("Yearly budgets")
+
++ Open *Summary* (*Riepilogo*), make sure *Spent* (*Speso*) is selected and choose *Year* (*Anno*).
++ Scroll down to *Yearly budgets* (*Budget annuali*). There is one row for each category with a monthly budget.
+
+#shot("summary_budgets_year.png", [The *Yearly budgets* section in *Year* mode: each monthly budget times 12, against the spending of the year.])
+
+*Result:* with two or more budgets, the first row, *All budgets* (*Tutti i budget*), is the sum of the rows below it.
+
+== Open and change a budget from Summary <howto-budget-open>
+
+Tap a budget to see the expenses behind it, and change the budget from that page.
+
++ Open *Summary* (*Riepilogo*), choose *Month* (*Mese*) or *Year* (*Anno*), and scroll to the budgets section.
++ Tap the row of a category. The page lists the expenses of that category for the month or the year you chose, newest first, with their total.
++ Tap the row *Monthly budget* (*Budget mensile*). It shows the amount of the budget, or *No budget* (*Nessun budget*).
++ In the dialog *Budget for* (*Budget di*) with the category name, type the *Monthly budget (€)* (*Budget mensile (€)*) and tap *Save* (*Salva*). Tap *Remove budget* (*Rimuovi budget*) to remove it, or *Cancel* (*Annulla*) to keep the old value.
+
+*Result:* the budget changes at once, and the section on *Summary* shows the new figures. The same *Monthly budget* row is on the expenses page of one expense category that you open from the legend of *Summary* or from *Trends* (*Andamento*). It is not on the page of the *Other categories* row, and it is not shown when the *Budgets* switch is off.
 
 == Follow balances, earnings and spending over time <howto-trends>
 
@@ -1043,11 +1066,30 @@ The gear at the top right of *Home* opens *Settings*#idx("Settings"), which has 
 
 - *Data* holds *Accounts* (*Conti*), where you add, rename, close and delete accounts (see *Add an account*), the currencies of each account (see *Add a currency to an account*), *Main currency* (*Valuta principale*), where you change the currency of the totals (see *Change the main currency*), *Categories*, where you add, rename and delete categories (see the section above), *Monthly budgets* (*Budget mensili*), where you set a budget for each category (see *Set a monthly budget*), *Opening balances* (*Saldi iniziali*), *Import from Excel* (*Importa da Excel*), *Import from Cashew* (*Importa da Cashew*) and *Export and restore* (*Esporta e ripristina*).
 - *Investments* holds two switches. *Investments tab* (*Scheda Investimenti*) is on by default. Off hides the tab, *Trade* and the *Investments* row on *Home*, but keeps your trades and other data, and the profits of sales still count in *Earned*. *Market prices* (*Prezzi di mercato*) is off by default and fetches prices from the internet (see *Turn on market prices*).
-- *App* holds three switches. *Budgets* (*Budget*) is on by default. Off hides the budgets on *Summary* and the *Monthly budgets* row, but keeps the budgets you set (see *Check your budgets on Summary*). *Button vibration* (*Vibrazione dei pulsanti*) is on by default (see *Turn button vibration on or off*). *App lock* (*Blocco dell'app*) is off by default (see *Lock the app*).
+- *App* holds the row *Language* (*Lingua*), which sets the language of the app (see *Choose the app language*), and three switches. *Budgets* (*Budget*) is on by default. Off hides the budgets on *Summary*, in *Month* and *Year*, and the *Monthly budgets* row, but keeps the budgets you set (see *Check your budgets on Summary*). *Button vibration* (*Vibrazione dei pulsanti*) is on by default (see *Turn button vibration on or off*). *App lock* (*Blocco dell'app*) is off by default (see *Lock the app*).
 - *Help*#idx("Help") holds *Show the tour*#idx("Show the tour") (*Mostra la guida*), which replays the first-start tour without deleting your entries, *User manual*#idx("User manual") (*Manuale d'uso*) and *App documentation*#idx("App documentation") (*Documentazione dell'app*). The last two open this manual and the reference of the screens as PDFs for your installed version, in the browser, and need an internet connection.
 - *About*#idx("About") shows the app name with its version, *Check for updates* (*Controlla aggiornamenti*), and *Releases* (*Versioni*), which opens the public releases page in the browser. The page ends with "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
-The app has no language setting#idx("Language") of its own. It shows Italian when the phone is set to Italian and English otherwise, and the category names follow the same language.
+The language of the app is chosen in *Settings* (see *Choose the app language*). By default it is the language of the phone.
+
+== Choose the app language <howto-app-language>
+
+Use the app in English or in Italian, whatever the language of the phone.#idx("Language", "choice")
+
++ Open *Settings* (the gear at the top right of *Home*) and tap *Language* (*Lingua*). It is the first row of the group *App* (*App*).
++ In the dialog *Language* (*Lingua*), choose *Phone language* (*Lingua del telefono*), *English* or *Italiano*. The dialog closes.
+
+*Result:* the screens change language at once, with the dates and the numbers. The choice stays after you close the app. *Phone language* follows the language of the phone again. The choice is not in the backup file (see *Back up and restore your data*).
+
+== Read the name of a button <howto-hints>
+
+Some buttons show only an icon. Press and hold one to see its name.#idx("Long press")
+
++ Press and hold an icon-only button, for example an arrow that changes the month or the year, the gear at the top right of *Home*, the back arrow, the search icon of *Activity* or the refresh icon of *Investments*.
++ Keep your finger on it. A small message with the name of the button appears above it.
++ Lift your finger. The message goes away by itself.
+
+*Result:* a long press only shows the name: the button does not do its action. A short tap does its action as before.
 
 == Turn button vibration on or off <howto-vibration>
 
@@ -1138,7 +1180,7 @@ Only on the phone#idx("Privacy"), in the private storage of the app. The app sen
   [Holding], [The shares of one stock that you still own.],
   [Realized gain], [The profit or loss of a sale: its price minus the average cost of the shares sold. It counts as *Investment income* in *Earnings*, in the month of the sale.],
   [Movement], [A line that changes an account balance, shown in the list of an account, in a total, or in *Activity*.],
-  [Budget], [A monthly spending limit for one expense category, set in *Monthly budgets*. *Summary* shows how much of it you have used.],
+  [Budget], [A monthly spending limit for one expense category, set in *Monthly budgets*. *Summary* shows how much of it you have used, for a month, and for a year as the monthly budget times 12 (the *Yearly budgets*).],
   [Market symbol], [The symbol that *Market prices* uses to fetch the price of a stock or coin, for example with an exchange suffix such as `.DE`.],
   [Main currency], [The currency of all totals, budgets and prices. Euro at first. You can change it in *Settings*, *Main currency*.],
   [Exchange rate], [How much one unit of a currency is worth in the main currency on a day. The app gets it from Yahoo Finance.],

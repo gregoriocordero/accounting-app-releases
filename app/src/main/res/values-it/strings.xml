@@ -99,6 +99,8 @@
     <string name="settings_data_local">I tuoi dati restano su questo telefono.</string>
     <string name="settings_group_data">Dati</string>
     <string name="settings_group_app">App</string>
+    <string name="settings_language">Lingua</string>
+    <string name="settings_language_system">Lingua del telefono</string>
     <string name="settings_group_help">Aiuto</string>
     <string name="settings_manual">Manuale d\'uso</string>
     <string name="settings_reference">Documentazione dell\'app</string>

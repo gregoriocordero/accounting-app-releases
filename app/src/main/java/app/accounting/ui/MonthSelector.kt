@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import app.accounting.R
 import app.accounting.ui.components.ChevronLeftIcon
 import app.accounting.ui.components.ChevronRightIcon
+import app.accounting.ui.components.Hint
 import app.accounting.ui.components.slideTransform
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -35,8 +36,11 @@ internal fun monthShortLabel(month: YearMonth, locale: Locale = Locale.getDefaul
 @Composable
 fun MonthSelector(month: YearMonth, onChange: (YearMonth) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onChange(month.minusMonths(1)) }, modifier = Modifier.size(48.dp)) {
-            Icon(ChevronLeftIcon, contentDescription = stringResource(R.string.month_previous))
+        val previous = stringResource(R.string.month_previous)
+        Hint(previous) {
+            IconButton(onClick = { onChange(month.minusMonths(1)) }, modifier = Modifier.size(48.dp)) {
+                Icon(ChevronLeftIcon, contentDescription = previous)
+            }
         }
         // Only the label slides; the chevrons stay put. Clipped, so the label stays between the arrows.
         AnimatedContent(
@@ -50,8 +54,11 @@ fun MonthSelector(month: YearMonth, onChange: (YearMonth) -> Unit) {
                 textAlign = TextAlign.Center,
             )
         }
-        IconButton(onClick = { onChange(month.plusMonths(1)) }, modifier = Modifier.size(48.dp)) {
-            Icon(ChevronRightIcon, contentDescription = stringResource(R.string.month_next))
+        val next = stringResource(R.string.month_next)
+        Hint(next) {
+            IconButton(onClick = { onChange(month.plusMonths(1)) }, modifier = Modifier.size(48.dp)) {
+                Icon(ChevronRightIcon, contentDescription = next)
+            }
         }
     }
 }
@@ -59,8 +66,11 @@ fun MonthSelector(month: YearMonth, onChange: (YearMonth) -> Unit) {
 @Composable
 fun YearSelector(year: Int, onChange: (Int) -> Unit, canPrev: Boolean = true, canNext: Boolean = true) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onChange(year - 1) }, enabled = canPrev, modifier = Modifier.size(48.dp)) {
-            Icon(ChevronLeftIcon, contentDescription = stringResource(R.string.year_previous), tint = chevronTint(canPrev))
+        val previous = stringResource(R.string.year_previous)
+        Hint(previous) {
+            IconButton(onClick = { onChange(year - 1) }, enabled = canPrev, modifier = Modifier.size(48.dp)) {
+                Icon(ChevronLeftIcon, contentDescription = previous, tint = chevronTint(canPrev))
+            }
         }
         AnimatedContent(
             targetState = year,
@@ -73,8 +83,11 @@ fun YearSelector(year: Int, onChange: (Int) -> Unit, canPrev: Boolean = true, ca
                 textAlign = TextAlign.Center,
             )
         }
-        IconButton(onClick = { onChange(year + 1) }, enabled = canNext, modifier = Modifier.size(48.dp)) {
-            Icon(ChevronRightIcon, contentDescription = stringResource(R.string.year_next), tint = chevronTint(canNext))
+        val next = stringResource(R.string.year_next)
+        Hint(next) {
+            IconButton(onClick = { onChange(year + 1) }, enabled = canNext, modifier = Modifier.size(48.dp)) {
+                Icon(ChevronRightIcon, contentDescription = next, tint = chevronTint(canNext))
+            }
         }
     }
 }
