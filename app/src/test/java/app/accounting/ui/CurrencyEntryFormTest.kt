@@ -2,6 +2,7 @@ package app.accounting.ui
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -142,6 +143,8 @@ class CurrencyEntryFormTest {
         repo.addAccount(name).also { repo.setAccountCurrencies(it, codes.toList()) }
     }
 
+    private var pages = 0
+
     /** Shows the form for [id] (null: a new row), a copy of [copyOf], or an earning; [ensure] stands for ensureRates. */
     private fun showEdit(
         id: Long? = null,
@@ -151,9 +154,11 @@ class CurrencyEntryFormTest {
     ): () -> Boolean {
         var done = false
         runBlocking { repo.ensureDefaultCategories() }
+        // A new page each time, as in AppShell: a form does not write again after its onDone.
+        val page = ++pages
         composeRule.activity.setContent {
             AppTheme {
-                TransactionEditScreen(repo, id, kind, onDone = { done = true }, copyOf = copyOf, ensureRates = ensure)
+                key(page) { TransactionEditScreen(repo, id, kind, onDone = { done = true }, copyOf = copyOf, ensureRates = ensure) }
             }
         }
         composeRule.waitForIdle()

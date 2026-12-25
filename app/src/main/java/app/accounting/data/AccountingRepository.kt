@@ -129,6 +129,8 @@ class AccountingRepository(private val db: AppDatabase) {
     private val accountCurrencyDao = db.accountCurrencyDao()
     private val currencyDao = db.currencyDao()
     private val rateDao = db.rateDao()
+    private val potDao = db.potDao()
+    private val potMoveDao = db.potMoveDao()
     private val refreshLock = Mutex()
 
     /** Inserts the default categories only into an empty table: a deleted default stays deleted. */
@@ -238,10 +240,16 @@ class AccountingRepository(private val db: AppDatabase) {
         accountDao.update(existing.copy(name = validAccountName(name, exceptStore = store)))
     }
 
-    /** Hides an account. Refused unless the balance of every currency is zero; its entries stay. */
-    suspend fun closeAccount(store: Store) = db.withTransaction {
+    /**
+     * Hides an account. Refused unless the balance of every currency is zero; its entries stay. The money set aside
+     * there is taken out of its pots, one move per part dated [today].
+     */
+    suspend fun closeAccount(store: Store, today: LocalDate = LocalDate.now()) = db.withTransaction {
         val existing = findAccount(store)
         require(expenseDao.nativeBalancesOf(store).all { it.total == 0L }) { "Account ${store.name} has a balance; bring it to zero first" }
+        for (part in currentParts().filter { it.store == store }) {
+            potMoveDao.insert(PotMoveEntity(potId = part.potId, date = today, cents = -part.cents, store = store, currency = part.currency))
+        }
         accountDao.update(existing.copy(closed = true))
     }
 
@@ -249,12 +257,103 @@ class AccountingRepository(private val db: AppDatabase) {
         accountDao.update(findAccount(store).copy(closed = false))
     }
 
-    /** Removes an account that has no rows. */
+    /**
+     * Removes an account that has no rows. Its pot moves go too: an account with no rows can still have parts (its entries
+     * were removed after money was set aside), and account keys are reused, so those moves must not show up in a new account.
+     */
     suspend fun deleteAccount(store: Store) = db.withTransaction {
         val existing = findAccount(store)
         require(expenseDao.countForStore(store) == 0) { "Account ${store.name} has entries; close it instead" }
+        potMoveDao.deleteForStore(store)
         accountCurrencyDao.deleteForStore(store)
         accountDao.delete(existing)
+    }
+
+    // ---- Pots: money set aside in accounts. Balances, Home and Summary never change because of them.
+
+    fun observePots(): Flow<List<PotEntity>> = potDao.observeAll()
+
+    /** The parts of every pot, zero parts left out. A row without currency counts in the main currency. */
+    fun observePotParts(): Flow<List<PotPart>> =
+        combine(potMoveDao.observeAll(), expenseDao.observePotted(), observeMainCurrency()) { moves, expenses, main ->
+            potParts(moves, expenses, main)
+        }
+
+    fun observePotMoves(potId: Long): Flow<List<PotMoveEntity>> = potMoveDao.observeForPot(potId)
+
+    fun observePotExpenses(potId: Long): Flow<List<ExpenseEntity>> = expenseDao.observePotExpenses(potId)
+
+    suspend fun getPotMove(id: Long): PotMoveEntity? = potMoveDao.getById(id)
+
+    /** Adds a pot. The name is trimmed, must not be blank, and must be unique ignoring case. */
+    suspend fun addPot(name: String): Long = db.withTransaction {
+        potDao.insert(PotEntity(name = validPotName(name, exceptId = null)))
+    }
+
+    suspend fun renamePot(id: Long, name: String) = db.withTransaction {
+        val existing = requirePot(id)
+        potDao.update(existing.copy(name = validPotName(name, exceptId = id)))
+    }
+
+    /** Deletes a pot and its moves. Its expenses stay, with their amount and account, and are no longer paid from it. */
+    suspend fun deletePot(id: Long) = db.withTransaction {
+        requirePot(id)
+        potMoveDao.deleteForPot(id)
+        expenseDao.clearPot(id)
+        potDao.deleteById(id)
+    }
+
+    /** Puts money into a pot (cents > 0) or takes it out (cents < 0). Refused when [potMoveProblem] says so. */
+    suspend fun addPotMove(move: PotMoveEntity): Long = db.withTransaction {
+        requirePot(move.potId)
+        require(move.cents != 0L) { "A pot move must not be zero" }
+        val problem = potMoveProblem(balancesFor(move.store), currentParts(), old = null, new = move)
+        require(problem == null) { "Pot move refused: $problem" }
+        potMoveDao.insert(move)
+    }
+
+    /** Replaces a stored move with [move] (same id). Refused when [potMoveProblem] says so. */
+    suspend fun updatePotMove(move: PotMoveEntity) = db.withTransaction {
+        val old = requireNotNull(potMoveDao.getById(move.id)) { "Unknown pot move ${move.id}" }
+        requirePot(move.potId)
+        require(move.cents != 0L) { "A pot move must not be zero" }
+        val problem = potMoveProblem(balancesFor(old.store, move.store), currentParts(), old = old, new = move)
+        require(problem == null) { "Pot move refused: $problem" }
+        potMoveDao.update(move)
+    }
+
+    /** Deletes a stored move. Refused when the pot would go below zero (its money already left) or the account would not cover it. */
+    suspend fun deletePotMove(id: Long) = db.withTransaction {
+        val old = potMoveDao.getById(id) ?: return@withTransaction
+        val problem = potMoveProblem(balancesFor(old.store), currentParts(), old = old, new = null)
+        require(problem == null) { "Pot move refused: $problem" }
+        potMoveDao.deleteById(id)
+    }
+
+    private suspend fun requirePot(id: Long): PotEntity = requireNotNull(potDao.getById(id)) { "Unknown pot $id" }
+
+    /** Trims [name]; rejects blank and too long names and names equal to another pot's (ignoring case). */
+    private suspend fun validPotName(name: String, exceptId: Long?): String {
+        val clean = name.trim()
+        require(clean.isNotBlank()) { "Pot name must not be blank" }
+        require(clean.length <= MAX_ACCOUNT_NAME) { "Pot name is longer than $MAX_ACCOUNT_NAME characters" }
+        val duplicate = potDao.getAll().any { it.id != exceptId && it.name.equals(clean, ignoreCase = true) }
+        require(!duplicate) { "A pot named \"$clean\" already exists" }
+        return clean
+    }
+
+    /** The parts now, read inside the caller's transaction. */
+    private suspend fun currentParts(): List<PotPart> = potParts(potMoveDao.getAll(), expenseDao.getPotted(), mainCurrency())
+
+    /** Native balances of the given accounts, as [potMoveProblem] reads them (same rule as [observeCurrencyBalances]). */
+    private suspend fun balancesFor(vararg stores: Store): Map<Store, Map<String, Long>> {
+        val main = mainCurrency()
+        return stores.distinct().associateWith { store ->
+            val map = mutableMapOf<String, Long>()
+            accountCurrencyDao.getForStore(store).forEach { map.putIfAbsent(it.currency, 0L) }
+            expenseDao.nativeBalancesOf(store).forEach { map.merge(it.currency ?: main, it.total, Long::plus) }
+            map
+        }
     }
 
     /** The main currency: the code of the currency row marked main, else [DEFAULT_MAIN_CURRENCY]. */
@@ -665,7 +764,7 @@ class AccountingRepository(private val db: AppDatabase) {
         categoryDao.getAll().any { it.budgetCents != null } || priceDao.getAll().isNotEmpty()
 
     /** True when a row, a trade, a crypto transfer, a budget or a price is stored: a change of the main currency then asks first. */
-    suspend fun hasStoredData(): Boolean = storedRows().isNotEmpty() || hasBudgetOrPrice()
+    suspend fun hasStoredData(): Boolean = storedRows().isNotEmpty() || hasBudgetOrPrice() || potDao.getAll().isNotEmpty()
 
     /**
      * Makes [code] the main currency. Each row keeps its own amount: a row in the old main currency becomes a row in it
@@ -1123,8 +1222,11 @@ class AccountingRepository(private val db: AppDatabase) {
     /**
      * Inserts a row. A row in another currency takes its main amount from the rate on its date, unless its rateState is
      * MANUAL (then [ExpenseEntity.amountCents] is kept). Refused without a rate or when the money fields break the invariant.
+     * The pot cover ([ExpenseEntity.potId], [ExpenseEntity.potCents]) is decided here, whatever the caller passed.
      */
-    suspend fun addExpense(expense: ExpenseEntity): Long = expenseDao.insert(expense.settled())
+    suspend fun addExpense(expense: ExpenseEntity): Long = db.withTransaction {
+        expenseDao.insert(expense.settled().covered(stored = null))
+    }
 
     /** Converts [nativeCents] of [currency] on [date] to the main currency: see [rateOn]. Null when there is no rate. */
     suspend fun convert(currency: String, nativeCents: Long, date: LocalDate): Converted? {
@@ -1222,6 +1324,26 @@ class AccountingRepository(private val db: AppDatabase) {
 
     private suspend fun ExpenseEntity.settled(): ExpenseEntity = withMoney(settle(amountCents, date, currency, nativeCents, rateState))
 
+    /**
+     * The pot cover of this row, settled. A refund or a non-expense row has none. A stored row with the same pot, account,
+     * currency and native amount keeps its cover. Otherwise the cover is what the pot holds there (the stored row's own
+     * cover included when it was in that pot), at most the native amount; the rest comes from the free money.
+     */
+    private suspend fun ExpenseEntity.covered(stored: ExpenseEntity?): ExpenseEntity {
+        val pot = potId
+        val native = nativeCents ?: amountCents
+        if (kind != TxKind.EXPENSE || native <= 0L || pot == null) return copy(potId = null, potCents = null)
+        requirePot(pot)
+        val main = mainCurrency()
+        val cur = currency ?: main
+        val sameSlot = stored != null && stored.potId == pot && stored.store == store && (stored.currency ?: main) == cur
+        if (sameSlot && (stored.nativeCents ?: stored.amountCents) == native) return copy(potId = pot, potCents = stored.potCents)
+        var available = potPartCents(currentParts(), pot, store, cur)
+        if (sameSlot) available += stored.potCents ?: 0L
+        val cover = potCover(native, available)
+        return if (cover == 0L) copy(potId = null, potCents = null) else copy(potId = pot, potCents = cover)
+    }
+
     /** Removes the practice rows of the first-run tour; imported and manual rows are not touched. */
     suspend fun deleteTutorialRows() = expenseDao.deleteTutorialRows()
 
@@ -1229,9 +1351,9 @@ class AccountingRepository(private val db: AppDatabase) {
     suspend fun hasLedgerRows(): Boolean = expenseDao.countRows() > 0
 
     /** Refuses rows that are the account movement of a trade or a crypto transfer, or one side of a transfer between accounts: those change only through their owner. */
-    suspend fun updateExpense(expense: ExpenseEntity) {
+    suspend fun updateExpense(expense: ExpenseEntity) = db.withTransaction {
         refuseTradeMovement(expense.id)
-        expenseDao.update(expense.settled())
+        expenseDao.update(expense.settled().covered(stored = expenseDao.getById(expense.id)))
     }
 
     /** Refuses rows that are the account movement of a trade or a crypto transfer, or one side of a transfer between accounts: those are deleted only with their owner. */
@@ -1670,6 +1792,8 @@ class AccountingRepository(private val db: AppDatabase) {
             currencies = currencyDao.getAll(),
             accountCurrencies = accountCurrencyDao.getAll(),
             rates = rateDao.getAll(),
+            pots = potDao.getAll(),
+            potMoves = potMoveDao.getAll(),
         )
     }
 
@@ -1689,6 +1813,8 @@ class AccountingRepository(private val db: AppDatabase) {
             accountCurrencyDao.deleteAll()
             currencyDao.deleteAll()
             rateDao.deleteAll()
+            potMoveDao.deleteAll()
+            potDao.deleteAll()
             val categoryIds = data.categories.map { it.id }.toSet()
             require(data.expenses.all { it.categoryId == null || it.categoryId in categoryIds }) { "Expense with a missing category" }
             require(data.rules.all { it.categoryId == null || it.categoryId in categoryIds }) { "Rule with a missing category" }
@@ -1696,6 +1822,10 @@ class AccountingRepository(private val db: AppDatabase) {
             data.expenses.forEach { requireMoney(main, it.currency, it.nativeCents, it.rateState, it.amountCents) }
             data.trades.forEach { requireMoney(main, it.currency, it.nativeCents, it.rateState, it.amountCents) }
             data.cryptoTransfers.forEach { requireMoney(main, it.currency, it.nativeCents, it.rateState, it.amountCents) }
+            val potIds = data.pots.map { it.id }.toSet()
+            require(data.potMoves.all { it.potId in potIds }) { "Pot move with a missing pot" }
+            require(data.expenses.all { it.potId == null || it.potId in potIds }) { "Expense with a missing pot" }
+            require(data.expenses.all { (it.potId == null) == (it.potCents == null) }) { "Expense with a pot but no covered amount" }
             categoryDao.insertAll(data.categories)
             accountDao.insertAll(data.accounts)
             currencyDao.upsertAll(data.currencies)
@@ -1706,11 +1836,24 @@ class AccountingRepository(private val db: AppDatabase) {
             tradeDao.insertAll(data.trades)
             priceDao.insertAll(data.prices)
             cryptoTransferDao.insertAll(data.cryptoTransfers)
+            potDao.insertAll(data.pots)
+            potMoveDao.insertAll(data.potMoves)
         }
     }
 }
 
 /** Id of the income category that holds sale gains: Investment income, or Other income if that is gone. */
+/** The parts of the pots from their moves and the expenses they paid (an expense without currency is in the main one). Zero parts left out. */
+private fun potParts(moves: List<PotMoveEntity>, expenses: List<ExpenseEntity>, main: String): List<PotPart> {
+    val sums = mutableMapOf<Triple<Long, Store, String>, Long>()
+    for (move in moves) sums.merge(Triple(move.potId, move.store, move.currency), move.cents, Long::plus)
+    for (row in expenses) {
+        val pot = row.potId ?: continue
+        sums.merge(Triple(pot, row.store, row.currency ?: main), -(row.potCents ?: 0L), Long::plus)
+    }
+    return sums.filterValues { it != 0L }.map { (key, cents) -> PotPart(key.first, key.second, key.third, cents) }
+}
+
 private fun gainCategoryId(categories: List<CategoryEntity>): Long? {
     val income = categories.filter { it.kind == CategoryKind.INCOME }
     return (income.firstOrNull { it.key == INVESTMENT_INCOME_CATEGORY_KEY } ?: income.firstOrNull { it.key == OTHER_INCOME_CATEGORY_KEY })?.id

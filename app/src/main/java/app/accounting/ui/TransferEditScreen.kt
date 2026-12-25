@@ -24,7 +24,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -74,7 +73,7 @@ fun AccountTransferEditScreen(
         repository.ensureRates(currency, date, fetch = NO_NETWORK)
     },
 ) {
-    val scope = rememberCoroutineScope()
+    val once = rememberWriteOnce()
     val t = appColors()
     val accounts = rememberAccounts(repository)
     val mainCode by remember { repository.observeMainCurrency() }.collectAsState(initial = mainCurrencyCode)
@@ -231,7 +230,7 @@ fun AccountTransferEditScreen(
                 }
             }
         }
-        scope.launch {
+        once.launch {
             if (rowId == null) repository.addAccountTransfer(transfer) else repository.updateAccountTransfer(rowId, transfer)
             onDone()
         }
@@ -469,7 +468,7 @@ fun AccountTransferEditScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        scope.launch {
+                        once.launch {
                             repository.deleteAccountTransfer(rowId)
                             onDone()
                         }

@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -46,6 +47,7 @@ import app.accounting.data.ForeignAmount
 import app.accounting.data.RateEntity
 import app.accounting.data.displayName
 import app.accounting.data.ExpenseEntity
+import app.accounting.data.PotMoveEntity
 import app.accounting.model.OTHER_CATEGORY_KEY
 import app.accounting.model.RateState
 import app.accounting.model.PaymentMethod
@@ -253,7 +255,7 @@ class ScreenshotCapture {
         capture(outDir, "settings.png")
 
         // Accounts page from Settings: bank, cash, the user's account, and a closed one in its own section.
-        composeRule.onNode(hasText(str(R.string.acc_title)) and hasClickAction()).performClick()
+        composeRule.onNode(hasText(str(R.string.acc_title)) and hasClickAction()).performScrollTo().performClick()
         awaitText(str(R.string.acc_closed))
         awaitText("Prepaid card")
         awaitAccounts()
@@ -396,6 +398,41 @@ class ScreenshotCapture {
         back()
     }
 
+    /**
+     * The category picker of the expense form for the how-to guide, on a 320 dp screen: the search field and the list.
+     * The dialog with its text field only goes idle at 320 dp under Robolectric, so it has its own test.
+     */
+    @Config(qualifiers = "en-rUS-w320dp-h891dp-xxhdpi")
+    @Test
+    fun captureCategoryPickerHowTo() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        seedLedger(repo, db, LocalDate.now())
+
+        composeRule.setContent {
+            AppTheme { AppShell(repo) }
+        }
+
+        awaitText(str(R.string.home_total))
+        composeRule.onNodeWithText(str(R.string.add_expense)).performClick()
+        awaitText(str(R.string.edit_title_add))
+        awaitAccounts()
+        typeInto(0, "12.50")
+        typeInto(1, "Supermarket")
+        valueRow(R.string.edit_category)
+        // The picker list is lazy: scroll it to Groceries so the row is composed.
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(str(R.string.category_groceries)))
+        captureDialog(outDir, "howto_category_picker.png")
+        db.close()
+    }
+
     /** Step-by-step shots for the how-to guide; same seed and env var as [captureAllScreens], own database. */
     @Test
     fun captureHowToSteps() {
@@ -414,18 +451,14 @@ class ScreenshotCapture {
             AppTheme { AppShell(repo) }
         }
 
-        // Add expense: type amount and description, open the category picker, then the filled form.
-        awaitText(str(R.string.home_total))
-        composeRule.onNodeWithText(str(R.string.add_expense)).performClick()
-        awaitText(str(R.string.edit_title_add))
-        awaitAccounts()
+        // Expense and earning are Duplicates of previous-month rows: the copy carries the category, so the picker dialog
+        // is not opened at this width (it only goes idle at 320 dp, see captureCategoryPickerHowTo).
+        tab(R.string.activity_title)
+        composeRule.onNodeWithContentDescription(str(R.string.month_previous)).performClick()
+        awaitText("Client lunch reimbursement")
+        duplicateRow("Supermarket", str(R.string.category_groceries))
         typeInto(0, "12.50")
         typeInto(1, "Supermarket")
-        valueRow(R.string.edit_category)
-        // The picker list is lazy: scroll it to Groceries so the row is composed.
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(str(R.string.category_groceries)))
-        captureDialog(outDir, "howto_category_picker.png")
-        composeRule.onNode(hasText(str(R.string.category_groceries)) and hasClickAction()).performClick()
         segment(str(R.string.edit_seg_bank))
         segment(str(R.string.edit_seg_direct))
         capture(outDir, "howto_expense_filled.png")
@@ -436,6 +469,7 @@ class ScreenshotCapture {
         captureDialog(outDir, "howto_date_picker.png")
         composeRule.onNodeWithText(str(R.string.edit_cancel)).performClick()
         back()
+        tab(R.string.tab_home)
 
         // Refund: the Refund segment saves a negative expense.
         composeRule.onNodeWithText(str(R.string.add_expense)).performClick()
@@ -447,22 +481,16 @@ class ScreenshotCapture {
         capture(outDir, "howto_refund.png")
         back()
 
-        // Earning: amount, description, category Salary and wages, Bank.
-        composeRule.onNodeWithContentDescription(str(R.string.home_add_earning)).performClick()
-        awaitText(str(R.string.edit_title_add_income))
-        awaitAccounts()
+        // Earning: a Duplicate of the previous month's Salary row (category Salary and wages, Bank).
+        tab(R.string.activity_title)
+        duplicateRow("Salary", str(R.string.category_salary))
         typeInto(0, "1500.00")
         typeInto(1, "Salary")
-        valueRow(R.string.edit_category)
-        awaitText(str(R.string.category_salary))
-        composeRule.onNode(hasText(str(R.string.category_salary)) and hasClickAction()).performClick()
         segment(str(R.string.edit_seg_bank))
         capture(outDir, "howto_earning_filled.png")
         back()
 
-        // Edit an existing expense from Activity: previous month, the Supermarket row.
-        tab(R.string.activity_title)
-        composeRule.onNodeWithContentDescription(str(R.string.month_previous)).performClick()
+        // Edit an existing expense from Activity: previous month (still shown), the Supermarket row.
         awaitText("Client lunch reimbursement")
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Supermarket"))
         composeRule.onNode(hasText("Supermarket") and hasClickAction()).performClick()
@@ -540,6 +568,93 @@ class ScreenshotCapture {
      * Tour shots on an empty database: the welcome dialog, the options dialog after Start, step 1 on Home,
      * step 2 in the form, the Summary chart stop, the end stop.
      */
+    /** Pots (synthetic): the Pots tab, a pot's page, the move form, the account page with its chart, the expense form. */
+    @Test
+    fun capturePots() {
+        val dir = System.getenv("SCREENSHOTS_DIR")
+        Assume.assumeTrue(dir != null)
+        val outDir = File(checkNotNull(dir)).apply { mkdirs() }
+        app.accounting.update.UpdateChecker.autoCheckEnabled = false
+        Tutorial.autoStartEnabled = false
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = AccountingRepository(db)
+        val (emergency, repair) = seedPots(repo, db)
+        try {
+            // The Pots tab through AppShell: the bottom bar shows its six tabs, as on home.png.
+            PotsSetting.set(context, true)
+            composeRule.activity.setContent { AppTheme { AppShell(repo) } }
+            awaitText(str(R.string.home_total))
+            tab(R.string.pots_title)
+            awaitText(str(R.string.pots_total))
+            awaitText("Holiday")
+            capture(outDir, "pots.png")
+
+            composeRule.activity.setContent {
+                AppTheme {
+                    PotScreen(repo, emergency, onBack = {}, onAddMoney = {}, onTakeOut = {}, onOpenMove = {}, onOpenExpense = {})
+                }
+            }
+            composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.pot_part_of, formatCents(50_000), formatCents(80_000)), substring = true), timeoutMillis = 10_000)
+            composeRule.waitForIdle()
+            capture(outDir, "pot.png")
+
+            composeRule.activity.setContent { AppTheme { PotMoveScreen(repo, emergency, null, takeOut = false, onDone = {}) } }
+            awaitText(str(R.string.pot_free_in, str(R.string.edit_seg_bank), formatCents(50_000)))
+            typeInto(0, "200")
+            capture(outDir, "pot_add.png")
+
+            composeRule.activity.setContent { AppTheme { MovementsScreen(repo, bankTarget(), onBack = {}, onOpen = {}, potsOn = true, onOpenPot = {}) } }
+            awaitText(str(R.string.pot_free))
+            capture(outDir, "account_pots.png")
+
+            composeRule.activity.setContent {
+                AppTheme { TransactionEditScreen(repo, id = repair, kind = TxKind.EXPENSE, onDone = {}, potsOn = true) }
+            }
+            awaitText(str(R.string.pot_covers_part, formatCents(50_000), formatCents(30_000)))
+            capture(outDir, "expense_pot.png")
+
+        } finally {
+            PotsSetting.set(context, false)
+            composeRule.activity.setContent { }
+            composeRule.waitForIdle()
+            db.close()
+        }
+    }
+
+    private fun bankTarget() = MovementsTarget(
+        title = str(R.string.edit_seg_bank), subtitle = "", from = MovementsTarget.FIRST_DAY, to = MovementsTarget.LAST_DAY,
+        store = Store.BANK, expensesOnly = false, methods = emptyList(), totalLabel = str(R.string.movements_balance),
+    )
+
+    /**
+     * Synthetic pots: Bank 2 000.00 and Cash 500.00. Emergency holds 500.00 from Bank and 300.00 from Cash. A car
+     * repair of 800.00 paid from Emergency took only the 500.00 the Bank part held when it was saved (partly covered).
+     * Holiday holds 200.00 from Bank. Returns the ids of Emergency and of the repair.
+     */
+    private fun seedPots(repo: AccountingRepository, db: AppDatabase): Pair<Long, Long> = runBlocking {
+        val today = LocalDate.now()
+        repo.setOpeningBalance(Store.BANK, 200_000, today.minusDays(10))
+        repo.setOpeningBalance(Store.CASH, 50_000, today.minusDays(10))
+        val emergency = repo.addPot("Emergency")
+        val holiday = repo.addPot("Holiday")
+        repo.addPotMove(PotMoveEntity(potId = emergency, date = today.minusDays(3), cents = 50_000, store = Store.BANK, currency = "EUR"))
+        repo.addPotMove(PotMoveEntity(potId = emergency, date = today.minusDays(3), cents = 30_000, store = Store.CASH, currency = "EUR"))
+        repo.ensureDefaultCategories()
+        // CAR: the default category of car costs (Model.kt).
+        val categoryId = db.categoryDao().findByKey("CAR")!!.id
+        val repair = repo.addExpense(
+            ExpenseEntity(
+                date = today, amountCents = 80_000, description = "Car repair", categoryId = categoryId,
+                store = Store.BANK, method = PaymentMethod.DIRECT, source = Source.MANUAL, sourceRef = null,
+                kind = TxKind.EXPENSE, potId = emergency, potCents = 50_000,
+            ),
+        )
+        repo.addPotMove(PotMoveEntity(potId = emergency, date = today, cents = 50_000, store = Store.BANK, currency = "EUR"))
+        repo.addPotMove(PotMoveEntity(potId = holiday, date = today.minusDays(2), cents = 20_000, store = Store.BANK, currency = "EUR"))
+        emergency to repair
+    }
+
     @Test
     fun captureTutorial() {
         val dir = System.getenv("SCREENSHOTS_DIR")
@@ -1052,6 +1167,16 @@ private fun strf(id: Int, vararg args: Any): String = checkNotNull(ApplicationPr
 
     /** The user's account "Savings" is on screen: account chips and rows start with bank and cash only, until the accounts load. */
     private fun awaitAccounts() = awaitText("Savings")
+
+    /** Opens the stored row with this text in Activity, taps Duplicate and waits until the copy has its [category]. */
+    private fun duplicateRow(text: String, category: String) {
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        composeRule.onNode(hasText(text) and hasClickAction()).performClick()
+        awaitText(str(R.string.edit_delete))
+        awaitAccounts()
+        composeRule.onNodeWithText(str(R.string.edit_duplicate)).performScrollTo().performClick()
+        awaitText(category)
+    }
 
     /**
      * The yearly charts are drawn when the yearly data arrives. Until then the monthly charts stay on screen, with

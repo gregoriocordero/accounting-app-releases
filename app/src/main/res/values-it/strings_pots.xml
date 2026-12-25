@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pots_title">Salvadanai</string>
+    <string name="pots_total">Messi da parte</string>
+    <string name="pots_new">Nuovo salvadanaio</string>
+    <string name="pots_empty">Ancora nessun salvadanaio. Un salvadanaio mette da parte una parte dei soldi dei tuoi conti, per esempio per le emergenze.</string>
+    <string name="pot_name">Nome</string>
+    <string name="pot_name_taken">Esiste già un salvadanaio con questo nome.</string>
+    <string name="pot_edit">Rinomina o elimina</string>
+    <string name="pot_delete">Elimina salvadanaio</string>
+    <string name="pot_delete_title">Eliminare %1$s?</string>
+    <string name="pot_delete_text">I suoi soldi tornano liberi nei tuoi conti. Le spese restano.</string>
+    <string name="pot_balance">In questo salvadanaio</string>
+    <string name="pot_add">Aggiungi soldi</string>
+    <string name="pot_take_out">Preleva</string>
+    <string name="pot_switch_add">Aggiungi</string>
+    <string name="pot_activity_empty">Ancora niente qui.</string>
+    <string name="pot_move_added">Aggiunti da %1$s</string>
+    <string name="pot_move_taken">Prelevati verso %1$s</string>
+    <string name="pot_part_of">%1$s di %2$s</string>
+    <string name="pot_free_in">Liberi in %1$s: %2$s</string>
+    <string name="pot_held_in">In questo salvadanaio da %1$s: %2$s</string>
+    <string name="pot_error_free">In questo conto non ci sono abbastanza soldi liberi.</string>
+    <string name="pot_error_held">Nel salvadanaio non ci sono abbastanza soldi di questo conto.</string>
+    <string name="pot_delete_refused">Una parte di questi soldi è già uscita dal salvadanaio, quindi questa voce non si può eliminare.</string>
+    <string name="pot_uncovered">%1$s: %2$s messi da parte non sono più coperti dal saldo.</string>
+    <string name="pot_free">Liberi</string>
+    <string name="pot_other">Altri salvadanai</string>
+    <string name="pot_paid_from">Pagato da</string>
+    <string name="pot_none">Nessun salvadanaio</string>
+    <string name="pot_covers_part">Il salvadanaio copre %1$s. Gli altri %2$s vengono dai soldi liberi.</string>
+    <string name="pots_close_account_note">I soldi messi da parte qui vengono tolti dai salvadanai.</string>
+    <string name="settings_pots">Salvadanai</string>
+    <string name="settings_pots_supporting">Una scheda per i soldi messi da parte nei tuoi conti</string>
+    <string name="tour_pots_text">Ogni salvadanaio mette da parte una parte dei soldi dei tuoi conti. I saldi dei conti non cambiano.</string>
+    <string name="tour_pots_new_text">Dai un nome al salvadanaio, poi aggiungi soldi da uno o più conti.</string>
+</resources>

@@ -2,11 +2,12 @@ Accounting keeps track of your personal money: the balance of each account, spen
 
 * Accounts: your bank account and cash, plus any accounts you add, such as savings or a prepaid card. Transfers between accounts, in the same currency or in two currencies.
 * Expenses, refunds and earnings. A refund lowers the spending of its month and category. Duplicate opens a copy of a stored entry, dated today.
+* Pots: set money aside in your accounts, for example for an emergency fund. An expense can be paid from a pot. Off by default; turn it on in Settings, App.
 * Categories and monthly budgets: default categories that you can add, rename or delete, and a monthly limit for each expense category.
 * Summary and trends: a donut chart of spending or earnings per category, and bar or line charts of the balance, earned and spent, and saved, per month or per year.
 * Several currencies: a main currency for the totals, and accounts or entries in other currencies, converted with the exchange rate of the day before the entry.
 * Stocks, ETFs and crypto: holdings with average cost, realized and unrealized gains, and a Crypto sub-tab for the deposits and withdrawals on the exchange.
-* Search: find entries in every month by description, category, account, payment method or amount.
+* Search: find entries in every month by description, category, account, payment method or amount. Several words in any order, pieces of words and wildcards (* and ?) work. Choose a category by typing part of its name.
 * Import from an Excel workbook or from a Cashew CSV export, with a preview before anything is saved.
 * Export and restore: one zip file with all your data. Automatic backup every day, every week or every month, to a file you choose.
 * App lock: asks for your fingerprint, face or screen lock.

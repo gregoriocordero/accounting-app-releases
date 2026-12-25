@@ -89,6 +89,7 @@ fun TutorialWelcome(onStart: () -> Unit, onSkip: () -> Unit) {
 fun TutorialOptions(
     investmentsTab: Boolean, onInvestmentsTab: (Boolean) -> Unit,
     budgets: Boolean, onBudgets: (Boolean) -> Unit,
+    pots: Boolean = false, onPots: (Boolean) -> Unit = {},
     marketPrices: Boolean, onMarketPrices: (Boolean) -> Unit,
     buttonHaptics: Boolean, onButtonHaptics: (Boolean) -> Unit,
     appLock: Boolean, onAppLock: (Boolean) -> Unit,
@@ -115,6 +116,13 @@ fun TutorialOptions(
                     supporting = stringResource(R.string.settings_budgets_supporting),
                     checked = budgets,
                     onCheckedChange = onBudgets,
+                    horizontalPadding = 0.dp,
+                )
+                SettingsSwitchRow(
+                    label = stringResource(R.string.settings_pots),
+                    supporting = stringResource(R.string.settings_pots_supporting),
+                    checked = pots,
+                    onCheckedChange = onPots,
                     horizontalPadding = 0.dp,
                 )
                 SettingsSwitchRow(
@@ -158,6 +166,7 @@ object TourKeys {
     const val TRENDS_HELP = "trends_help"; const val TRENDS_VIEW = "trends_view"; const val TRENDS_ACCOUNTS = "trends_accounts"; const val TRENDS_CHART = "trends_chart"; const val TRENDS_CATEGORY = "trends_category"
     const val ACTIVITY_HELP = "activity_help"; const val ACTIVITY_MONTH = "activity_month"; const val ACTIVITY_SEARCH = "activity_search"; const val ACTIVITY_FILTER = "activity_filter"; const val ACTIVITY_ROWS = "activity_rows"
     const val INV_HELP = "inv_help"; const val INV_SECTION = "inv_section"; const val INV_HERO = "inv_hero"; const val INV_STATUS = "inv_status"; const val INV_REFRESH = "inv_refresh"; const val INV_ADD_TRADE = "inv_add_trade"
+    const val POTS_TOTAL = "pots_total"; const val POTS_NEW = "pots_new"
 }
 
 /** One stop of a tour: the tab it shows, its text, and the elements it may spotlight (the first one on screen; none: the card alone). */
@@ -188,6 +197,10 @@ internal fun tabTourStops(tab: Tab, marketPricesOn: Boolean, budgetsOn: Boolean)
         TourStop(tab, R.string.tour_activity_search, listOf(TourKeys.ACTIVITY_SEARCH)),
         TourStop(tab, R.string.tour_activity_filter, listOf(TourKeys.ACTIVITY_FILTER)),
         TourStop(tab, R.string.tour_activity_rows, listOf(TourKeys.ACTIVITY_ROWS)),
+    )
+    Tab.POTS -> listOf(
+        TourStop(tab, R.string.tour_pots_text, listOf(TourKeys.POTS_TOTAL)),
+        TourStop(tab, R.string.tour_pots_new_text, listOf(TourKeys.POTS_NEW)),
     )
     Tab.INVESTMENTS -> buildList {
         add(TourStop(tab, R.string.tour_inv_section, listOf(TourKeys.INV_SECTION)))

@@ -41,7 +41,6 @@ import app.accounting.ui.components.ValueRow
 import app.accounting.ui.components.screenPadding
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.roundToLong
 
 @Composable
 fun HomeScreen(
@@ -229,24 +228,16 @@ internal fun accountLine(native: Map<String, Long>, codes: List<String>, main: S
     val others = codes.filter { it != main }
     if (others.isEmpty()) return AccountLine(formatCents(native[main] ?: 0L, currency = main), null)
     // The main-currency value of one currency, or null without a rate; zero stays zero.
-    fun mainValue(code: String): Long? {
-        val cents = native[code] ?: 0L
-        return when {
-            code == main -> cents
-            cents == 0L -> 0L
-            else -> latest[code]?.let { (cents * it).roundToLong() }
-        }
-    }
-    val missing = codes.filter { mainValue(it) == null }
+    val missing = codes.filter { mainValueOf(native[it] ?: 0L, it, main, latest) == null }
     val noRate = missing.map { stringResource(R.string.cur_no_rate, it) }
     if (codes.size == 1) {
         val code = codes.single()
-        val converted = mainValue(code)
+        val converted = mainValueOf(native[code] ?: 0L, code, main, latest)
         val approx = converted?.let { stringResource(R.string.cur_approx, formatCents(it)) }
         return AccountLine(formatCents(native[code] ?: 0L, currency = code), (listOfNotNull(approx) + noRate).joinToString("\n").ifEmpty { null })
     }
     val amounts = codes.joinToString(" · ") { formatCents(native[it] ?: 0L, currency = it) }
-    val total = codes.sumOf { mainValue(it) ?: 0L }
+    val total = codes.sumOf { mainValueOf(native[it] ?: 0L, it, main, latest) ?: 0L }
     return AccountLine(formatCents(total), (listOf(amounts) + noRate).joinToString("\n"))
 }
 

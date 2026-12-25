@@ -32,7 +32,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +46,9 @@ import app.accounting.R
 import app.accounting.data.AccountingRepository
 import app.accounting.data.CategoryEntity
 import app.accounting.data.ExpenseEntity
+import app.accounting.data.PotPart
+import app.accounting.data.potCover
+import app.accounting.data.potPartCents
 import app.accounting.data.RateFetch
 import app.accounting.data.RateQuote
 import app.accounting.model.CategoryKind
@@ -97,8 +99,10 @@ fun TransactionEditScreen(
     ensureRates: suspend (currency: String, date: LocalDate) -> Boolean = { currency, date ->
         repository.ensureRates(currency, date, fetch = NO_NETWORK)
     },
+    /** Pots are shown (the Settings switch): the form offers "Paid from". Off keeps a stored pot as it is. */
+    potsOn: Boolean = false,
 ) {
-    val scope = rememberCoroutineScope()
+    val once = rememberWriteOnce()
     val context = LocalContext.current
     val t = appColors()
     val accounts = rememberAccounts(repository)
@@ -123,6 +127,9 @@ fun TransactionEditScreen(
     // The currency of the amount; null is the main currency.
     var currency by rememberSaveable { mutableStateOf<String?>(null) }
     var method by rememberSaveable { mutableStateOf(PaymentMethod.DIRECT) }
+    // The pot the user chose for "Paid from"; null is No pot. Kept while it is hidden (refund, other account), so a change back restores it.
+    var pot by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showPots by rememberSaveable { mutableStateOf(false) }
     var dateEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     var showCategories by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -145,6 +152,7 @@ fun TransactionEditScreen(
         store = e.store
         method = e.method
         currency = e.currency
+        pot = e.potId
     }
 
     LaunchedEffect(id, copyOf) {
@@ -202,6 +210,23 @@ fun TransactionEditScreen(
     // The chips of the account; a stored row keeps its own currency even when the account no longer lists it.
     val codes = currenciesOf(store).let { if (chosen in it) it else it + chosen }
 
+    // Paid from: the pots and their parts are read before the row shows, so a row never flashes in or out on load.
+    val pots by remember { repository.observePots() }.collectAsState(initial = null)
+    val potParts by remember { repository.observePotParts() }.collectAsState(initial = null)
+    val potsLoaded = ((id == null && copyOf == null) || prefilled) && pots != null && potParts != null
+    fun potAvailable(p: Long): Long = potAvailableCents(potParts.orEmpty(), original, p, store, chosen, mainCode)
+    val showPaidFrom = potsOn && potsLoaded && editKind == TxKind.EXPENSE && !refund && !practice &&
+        pots.orEmpty().any { potAvailable(it.id) > 0L }
+    // The pot that pays this row: only when the row shows it and the pot holds money in this account and currency.
+    val paidPot = pot?.takeIf { showPaidFrom && potAvailable(it) > 0L }
+    val savedPot = potToSave(potsOn, potsLoaded, chosen = pot, paid = paidPot, original = original)
+    val paidNative = amountCents
+    val paidCover = if (paidPot != null && paidNative != null) {
+        potCoverFor(potParts.orEmpty(), original, paidPot, store, chosen, mainCode, paidNative)
+    } else {
+        null
+    }
+
     // The rate of a foreign amount on its date: made sure first (it may fetch), then read.
     var quote by remember { mutableStateOf<RateQuote?>(null) }
     var checking by remember { mutableStateOf(true) }
@@ -228,10 +253,10 @@ fun TransactionEditScreen(
     fun save() {
         val built = buildExpense(
             original, editKind, amountText, refund, description, selectedCategory?.id, store, method, date,
-            foreign = chosen.takeIf { foreign }, typedMainCents = typedNow,
+            foreign = chosen.takeIf { foreign }, typedMainCents = typedNow, potId = savedPot,
         ) ?: return
         val row = if (practice && original == null) built.copy(source = Source.TUTORIAL) else built
-        scope.launch {
+        once.launch {
             if (original == null) {
                 repository.addExpense(row)
                 onSaved()
@@ -395,6 +420,27 @@ fun TransactionEditScreen(
                 }
             }
 
+            if (showPaidFrom) {
+                ValueRow(
+                    label = stringResource(R.string.pot_paid_from),
+                    value = paidPot?.let { p -> pots.orEmpty().firstOrNull { it.id == p }?.name } ?: stringResource(R.string.pot_none),
+                    onClick = { showPots = true },
+                    chevron = true,
+                )
+                if (paidCover != null && paidNative != null && paidNative > paidCover) {
+                    Text(
+                        stringResource(
+                            R.string.pot_covers_part,
+                            formatCents(paidCover, currency = chosen),
+                            formatCents(paidNative - paidCover, currency = chosen),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = t.textSecondary,
+                        modifier = Modifier.screenPadding().padding(top = 4.dp),
+                    )
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
             ValueRow(
                 label = stringResource(R.string.edit_date),
@@ -436,26 +482,49 @@ fun TransactionEditScreen(
     }
 
     if (showCategories) {
+        CategoryPickerDialog(
+            categories = sortedCategories,
+            selectedId = selectedCategory?.id,
+            onPick = {
+                categoryId = it
+                showCategories = false
+            },
+            onDismiss = { showCategories = false },
+        )
+    }
+
+    // Same look as the category picker: No pot first, then every pot with what it holds in this account and currency.
+    if (showPots) {
         AlertDialog(
             modifier = Modifier.tapHaptics(),
-            onDismissRequest = { showCategories = false },
-            title = { Text(stringResource(R.string.edit_category)) },
+            onDismissRequest = { showPots = false },
+            title = { Text(stringResource(R.string.pot_paid_from)) },
             text = {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(sortedCategories, key = { it.id }) { c ->
+                    item {
                         CategoryOption(
-                            label = categoryLabel(c),
-                            selected = c.id == selectedCategory?.id,
+                            label = stringResource(R.string.pot_none),
+                            selected = paidPot == null,
                             onClick = {
-                                categoryId = c.id
-                                showCategories = false
+                                pot = null
+                                showPots = false
+                            },
+                        )
+                    }
+                    items(pots.orEmpty().filter { potAvailable(it.id) > 0L }, key = { it.id }) { p ->
+                        CategoryOption(
+                            label = "${p.name} · ${formatCents(potAvailable(p.id), currency = chosen)}",
+                            selected = paidPot == p.id,
+                            onClick = {
+                                pot = p.id
+                                showPots = false
                             },
                         )
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showCategories = false }) { Text(stringResource(R.string.edit_cancel)) }
+                TextButton(onClick = { showPots = false }) { Text(stringResource(R.string.edit_cancel)) }
             },
         )
     }
@@ -488,7 +557,7 @@ fun TransactionEditScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        scope.launch {
+                        once.launch {
                             repository.deleteExpense(toDelete)
                             onDone()
                         }
@@ -501,6 +570,48 @@ fun TransactionEditScreen(
             },
         )
     }
+}
+
+/**
+ * The category list of the form, with a search field above it: a piece of a name, `*` and `?` as in Activity search.
+ * The query starts empty each time: the dialog is in the tree only while it is open. The keyboard does not open by itself.
+ */
+@Composable
+private fun CategoryPickerDialog(
+    categories: List<CategoryEntity>,
+    selectedId: Long?,
+    onPick: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        modifier = Modifier.tapHaptics(),
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.edit_category)) },
+        text = {
+            val pattern = remember(query) { SearchPattern(query) }
+            val shown = categories.filter { pattern.matches(listOf(categoryLabel(it))) }
+            Column {
+                FormField(value = query, onValueChange = { query = it }, label = stringResource(R.string.search_categories))
+                if (shown.isEmpty()) {
+                    Text(
+                        stringResource(R.string.search_no_results),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = appColors().textSecondary,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
+                }
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(shown, key = { it.id }) { c ->
+                        CategoryOption(label = categoryLabel(c), selected = c.id == selectedId, onClick = { onPick(c.id) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.edit_cancel)) }
+        },
+    )
 }
 
 /** One category in the picker: the selected one has a check at the end and is announced as selected. */
@@ -519,4 +630,49 @@ internal fun CategoryOption(label: String, selected: Boolean, onClick: () -> Uni
             Icon(CheckIcon, contentDescription = null, tint = appColors().textPrimary, modifier = Modifier.padding(start = 12.dp).size(20.dp))
         }
     }
+}
+
+/**
+ * Money a pot can give to an expense in [store] and [currency]: its part there, plus the cover of [stored] when [stored]
+ * was paid from this pot in the same account and currency (the repository adds it back too).
+ */
+internal fun potAvailableCents(
+    parts: List<PotPart>,
+    stored: ExpenseEntity?,
+    pot: Long,
+    store: Store,
+    currency: String,
+    mainCode: String,
+): Long = potPartCents(parts, pot, store, currency) + (sameSlotRow(stored, pot, store, currency, mainCode)?.potCents ?: 0L)
+
+/**
+ * The pot a save writes. Pots off: an existing row keeps its own pot; a new row or a copy has none. Pots on, not loaded
+ * yet: the pot as chosen (the repository decides the cover); loaded: the pot that pays (null when it is not shown).
+ */
+internal fun potToSave(potsOn: Boolean, loaded: Boolean, chosen: Long?, paid: Long?, original: ExpenseEntity?): Long? = when {
+    !potsOn -> original?.potId
+    !loaded -> chosen
+    else -> paid
+}
+
+/** [stored] when it was paid from [pot] in [store] and [currency], else null. */
+private fun sameSlotRow(stored: ExpenseEntity?, pot: Long, store: Store, currency: String, mainCode: String): ExpenseEntity? =
+    stored?.takeIf { it.potId == pot && it.store == store && (it.currency ?: mainCode) == currency }
+
+/**
+ * What [pot] covers of an expense of [native] (positive) in [store] and [currency]. The same rule as the repository's
+ * cover: the stored cover is kept when nothing that matters changed, else what the pot holds there, at most [native].
+ */
+internal fun potCoverFor(
+    parts: List<PotPart>,
+    stored: ExpenseEntity?,
+    pot: Long,
+    store: Store,
+    currency: String,
+    mainCode: String,
+    native: Long,
+): Long {
+    val same = sameSlotRow(stored, pot, store, currency, mainCode)
+    if (same != null && (same.nativeCents ?: same.amountCents) == native) return same.potCents ?: 0L
+    return potCover(native, potAvailableCents(parts, stored, pot, store, currency, mainCode))
 }

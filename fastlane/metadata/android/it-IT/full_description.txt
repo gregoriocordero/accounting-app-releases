@@ -2,11 +2,12 @@ Contabilità tiene traccia del tuo denaro personale: il saldo di ogni conto, le 
 
 * Conti: il conto corrente e i contanti, più i conti che aggiungi, come un conto di risparmio o una carta prepagata. I trasferimenti tra conti avvengono nella stessa valuta o in due valute.
 * Spese, rimborsi ed entrate. Un rimborso riduce le spese del suo mese e della sua categoria. Duplica apre una copia di una voce salvata, datata oggi.
+* Salvadanai: metti da parte una parte dei soldi dei tuoi conti, per esempio per le emergenze. Una spesa può essere pagata da un salvadanaio. Disattivati per impostazione predefinita; si attivano in Impostazioni, App.
 * Categorie e Budget mensili: categorie predefinite che puoi aggiungere, rinominare o eliminare, e un limite mensile per ogni categoria di spesa.
 * Riepilogo e Andamento: un grafico ad anello delle spese o delle entrate per categoria, e grafici a barre o a linee di saldo, entrate e spese, risparmiato, per mese o per anno.
 * Più valute: una valuta principale per i totali, e conti o voci in altre valute, convertiti con il tasso di cambio del giorno precedente alla voce.
 * Azioni, ETF e cripto: posizioni con costo medio, guadagni e perdite realizzati e non realizzati, e la scheda Cripto per i depositi e i prelievi dalla piattaforma di scambio.
-* Cerca movimenti: trova le voci di tutti i mesi per descrizione, categoria, conto, metodo di pagamento o importo.
+* Cerca movimenti: trova le voci di tutti i mesi per descrizione, categoria, conto, metodo di pagamento o importo. Parole in qualsiasi ordine, pezzi di parole e jolly (* e ?) funzionano. Scegli una categoria scrivendo una parte del nome.
 * Importa da Excel o da Cashew: un file Excel o un CSV esportato da Cashew, con un'anteprima prima di salvare.
 * Esporta e ripristina: un unico file zip con tutti i tuoi dati. Backup automatico ogni giorno, ogni settimana o ogni mese, in un file che scegli.
 * Blocco dell'app: chiede l'impronta, il volto o il blocco schermo del telefono.

@@ -103,3 +103,15 @@ val RefreshIcon: ImageVector = lineIcon(
     "M21 12a9 9 0 0 1-15.5 6.2L3 16",
     "M3 21v-5h5",
 )
+
+/** Piggy bank: a round body with legs, a coin slot, an eye and a snout. */
+val PotIcon: ImageVector = lineIcon(
+    "Pot",
+    "M5 10.5C5 7.5 8.1 5.5 12 5.5S19 7.5 19 10.5c0 1.3-.4 2.4-1.2 3.2V19h-2.6v-1.6h-4.4V19H7.2v-5.3C5.6 13 5 11.8 5 10.5z",
+    "M9 8.5h4",
+    "M15.2 9.5h.01",
+    "M19 10.5h1.5v2H19",
+)
+
+/** Pencil: a point and a line across its body. */
+val EditIcon: ImageVector = lineIcon("Edit", "M4.5 19.5l1-4L16 5.5a2 2 0 0 1 2.8 2.8L8.5 18.3z", "M14 7.5l2.8 2.8")

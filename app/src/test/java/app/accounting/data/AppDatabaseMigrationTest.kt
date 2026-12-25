@@ -20,6 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
 
 /** Builds a version 1 database file by hand, then opens it with Room version 2 and the migration. */
 @RunWith(RobolectricTestRunner::class)
@@ -53,7 +54,7 @@ class AppDatabaseMigrationTest {
         }
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
         try {
@@ -111,7 +112,7 @@ class AppDatabaseMigrationTest {
         }
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8)
+            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
         try {
@@ -336,6 +337,37 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrationV8ToV9KeepsEveryRowAndAddsPotTablesAndColumns() = runTest {
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { raw ->
+            createV8(raw)
+            // Synthetic rows only.
+            raw.execSQL(
+                "INSERT INTO expenses (id, date, amountCents, description, categoryId, store, method, source, sourceRef, kind) VALUES " +
+                    "(80, '2036-03-05', 4200, 'synthetic shop', NULL, 'BANK', 'DIRECT', 'MANUAL', NULL, 'EXPENSE')",
+            )
+            raw.version = 8
+        }
+
+        val db = openWithAllMigrations()
+        try {
+            val expense = db.expenseDao().getById(80)!!
+            assertEquals(4200L, expense.amountCents)
+            assertEquals(listOf(null, null), listOf(expense.potId, expense.potCents))
+            assertTrue(db.potDao().getAll().isEmpty())
+            assertTrue(db.potMoveDao().getAll().isEmpty())
+
+            val pot = db.potDao().insert(PotEntity(name = "Synthetic pot"))
+            db.potMoveDao().insert(PotMoveEntity(potId = pot, date = LocalDate.of(2036, 3, 1), cents = 1000, store = Store.BANK, currency = "EUR"))
+            db.expenseDao().update(expense.copy(potId = pot, potCents = 1000))
+            val paid = db.expenseDao().getById(80)!!
+            assertEquals(listOf(pot, 1000L, 4200L), listOf(paid.potId, paid.potCents, paid.amountCents))
+            assertEquals(1000L, db.potMoveDao().getAll().single().cents)
+        } finally {
+            db.close()
+        }
+    }
+
     private fun openWithAllMigrations() = Room.databaseBuilder(context, AppDatabase::class.java, name)
         .addMigrations(*AppDatabase.ALL_MIGRATIONS)
         .allowMainThreadQueries()
@@ -362,6 +394,19 @@ class AppDatabaseMigrationTest {
         )
     }
 
+    /** Version 8 tables: the version 7 tables plus the currency columns and tables (as the 7 -> 8 step leaves them). */
+    private fun createV8(raw: SQLiteDatabase) {
+        createV7(raw)
+        for (table in listOf("expenses", "trades", "crypto_transfers")) {
+            raw.execSQL("ALTER TABLE `$table` ADD COLUMN `currency` TEXT")
+            raw.execSQL("ALTER TABLE `$table` ADD COLUMN `nativeCents` INTEGER")
+            raw.execSQL("ALTER TABLE `$table` ADD COLUMN `rateState` TEXT")
+        }
+        raw.execSQL("CREATE TABLE IF NOT EXISTS `account_currencies` (`store` TEXT NOT NULL, `currency` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`store`, `currency`))")
+        raw.execSQL("CREATE TABLE IF NOT EXISTS `currencies` (`code` TEXT NOT NULL, `main` INTEGER NOT NULL, `ratesThrough` TEXT, PRIMARY KEY(`code`))")
+        raw.execSQL("CREATE TABLE IF NOT EXISTS `rates` (`currency` TEXT NOT NULL, `date` TEXT NOT NULL, `perUsd` REAL NOT NULL, PRIMARY KEY(`currency`, `date`))")
+    }
+
     /** Builds a version 3 database file by hand with the given synthetic rows, as Room generated v3. */
     private fun buildV3(categoryRows: String, expenseRows: String? = null) {
         SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { raw ->
@@ -379,7 +424,7 @@ class AppDatabaseMigrationTest {
     }
 
     private fun openWithMigration34() = Room.databaseBuilder(context, AppDatabase::class.java, name)
-        .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8)
+        .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9)
         .allowMainThreadQueries()
         .build()
 

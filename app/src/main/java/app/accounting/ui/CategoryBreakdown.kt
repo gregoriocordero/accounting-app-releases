@@ -215,10 +215,10 @@ private fun CategoryBreakdownPage(
 
 /** Legend row: swatch, category, amount and its share of [total] (e.g. "21%"). Tap opens its entries. */
 @Composable
-private fun SliceRow(slice: DonutSlice, total: Long, onClick: () -> Unit) {
+internal fun SliceRow(slice: DonutSlice, total: Long, onClick: (() -> Unit)? = null, currency: String = mainCurrencyCode) {
     ValueRow(
         label = slice.label,
-        value = formatCents(slice.valueCents),
+        value = formatCents(slice.valueCents, currency = currency),
         valueNote = stringResource(R.string.percent, percent(slice.valueCents, total)),
         leadingSwatch = slice.color,
         onClick = onClick,

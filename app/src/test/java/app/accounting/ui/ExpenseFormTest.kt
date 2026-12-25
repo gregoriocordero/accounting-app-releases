@@ -141,4 +141,42 @@ class ExpenseFormTest {
         assertEquals(day, utcMillisToLocalDate(millis))
         assertEquals(LocalDate.of(2030, 12, 31), utcMillisToLocalDate(LocalDate.of(2030, 12, 31).toUtcMillis()))
     }
+
+    @Test
+    fun potIsPassedToNewAndExistingRowsAndNoCoverIsSetByTheForm() {
+        val none = buildExpense(null, TxKind.EXPENSE, "5", false, "x", 3, Store.BANK, PaymentMethod.DIRECT, day)
+        assertNull(none?.potId)
+        val paid = buildExpense(null, TxKind.EXPENSE, "5", false, "x", 3, Store.BANK, PaymentMethod.DIRECT, day, potId = 6)
+        assertEquals(6L, paid?.potId)
+        assertNull(paid?.potCents)
+        val edited = buildExpense(stored.copy(potId = 2, potCents = 300), TxKind.EXPENSE, "3", false, "x", 7, Store.CASH, PaymentMethod.DIRECT, day, potId = 6)
+        assertEquals(6L, edited?.potId)
+        assertNull(edited?.potCents)
+        val cleared = buildExpense(stored.copy(potId = 2, potCents = 300), TxKind.EXPENSE, "3", false, "x", 7, Store.CASH, PaymentMethod.DIRECT, day)
+        assertNull(cleared?.potId)
+    }
+
+    @Test
+    fun potCoverKeepsTheStoredCoverWhenNothingChanged() {
+        val parts = listOf(app.accounting.data.PotPart(6, Store.BANK, "EUR", 20000L))
+        val row = stored.copy(store = Store.BANK, currency = "EUR", nativeCents = 1000, amountCents = 1000, potId = 6, potCents = 400)
+        // Same pot, account, currency and amount: the stored cover stands, even though the part is now smaller.
+        assertEquals(400L, potCoverFor(parts, row, 6, Store.BANK, "EUR", "EUR", 1000))
+        // Amount changed: what the pot holds, plus the stored cover, at most the amount.
+        assertEquals(1500L, potCoverFor(parts, row, 6, Store.BANK, "EUR", "EUR", 1500))
+        // Another pot: only its own part, capped by the amount.
+        assertEquals(300L, potCoverFor(listOf(app.accounting.data.PotPart(9, Store.BANK, "EUR", 300L)), row, 9, Store.BANK, "EUR", "EUR", 1000))
+    }
+
+    @Test
+    fun potToSaveFollowsPotsSettingAndLoadState() {
+        // Pots off: a stored row keeps its pot; a new row or a copy (no original) has none, whatever the form shows.
+        assertEquals(6L, potToSave(potsOn = false, loaded = true, chosen = 9L, paid = 9L, original = stored.copy(potId = 6)))
+        assertNull(potToSave(potsOn = false, loaded = true, chosen = 9L, paid = null, original = null))
+        // Pots on, not loaded yet: the chosen pot is saved, so a fast Save does not drop the stored pot.
+        assertEquals(6L, potToSave(potsOn = true, loaded = false, chosen = 6L, paid = null, original = stored.copy(potId = 6)))
+        // Loaded: only the pot that pays counts.
+        assertEquals(6L, potToSave(potsOn = true, loaded = true, chosen = 6L, paid = 6L, original = null))
+        assertNull(potToSave(potsOn = true, loaded = true, chosen = 6L, paid = null, original = null))
+    }
 }

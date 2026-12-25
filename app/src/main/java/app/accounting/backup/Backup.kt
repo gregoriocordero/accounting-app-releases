@@ -7,6 +7,8 @@ import app.accounting.data.CategoryEntity
 import app.accounting.data.CryptoTransferEntity
 import app.accounting.data.CurrencyEntity
 import app.accounting.data.ExpenseEntity
+import app.accounting.data.PotEntity
+import app.accounting.data.PotMoveEntity
 import app.accounting.data.PriceEntity
 import app.accounting.data.RateEntity
 import app.accounting.data.RuleEntity
@@ -46,6 +48,8 @@ data class BackupData(
     val currencies: List<CurrencyEntity> = emptyList(),
     val accountCurrencies: List<AccountCurrencyEntity> = emptyList(),
     val rates: List<RateEntity> = emptyList(),
+    val pots: List<PotEntity> = emptyList(),
+    val potMoves: List<PotMoveEntity> = emptyList(),
 )
 
 /** The file is not a backup this app can restore. The message is for logs and tests. */
@@ -73,6 +77,8 @@ object BackupXlsx {
     private const val ACCOUNT_CURRENCIES = "account_currencies"
     private const val CURRENCIES = "currencies"
     private const val RATES = "rates"
+    private const val POTS = "pots"
+    private const val POT_MOVES = "pot_moves"
 
     /** Database version that added the accounts table and expenses.peerId. */
     private const val ACCOUNTS_DATABASE_VERSION = 6
@@ -82,6 +88,9 @@ object BackupXlsx {
 
     /** Database version that added the currency columns and the account_currencies, currencies and rates sheets. */
     private const val CURRENCY_DATABASE_VERSION = 8
+
+    /** Database version that added the pots and pot_moves sheets and expenses.potId and potCents. */
+    private const val POTS_DATABASE_VERSION = 9
 
     /** Writes the backup to [out]. Does not close [out]. */
     fun write(out: OutputStream, data: BackupData) {
@@ -99,13 +108,13 @@ object BackupXlsx {
         val expenses = listOf(
             listOf<Any?>(
                 "id", "date", "amountCents", "description", "categoryId", "store", "method", "source", "sourceRef", "kind", "peerId",
-                "currency", "nativeCents", "rateState",
+                "currency", "nativeCents", "rateState", "potId", "potCents",
             ),
         ) + data.expenses.map {
             listOf(
                 it.id, it.date.toString(), it.amountCents, it.description, it.categoryId, it.store.name,
                 it.method.name, it.source.name, it.sourceRef, it.kind.name, it.peerId,
-                it.currency, it.nativeCents, it.rateState?.name,
+                it.currency, it.nativeCents, it.rateState?.name, it.potId, it.potCents,
             )
         }
         val rules = listOf(listOf<Any?>("id", "pattern", "categoryId")) + data.rules.map {
@@ -142,6 +151,10 @@ object BackupXlsx {
         val rates = listOf(listOf<Any?>("currency", "date", "perUsd")) + data.rates.map {
             listOf(it.currency, it.date.toString(), it.perUsd)
         }
+        val pots = listOf(listOf<Any?>("id", "name")) + data.pots.map { listOf(it.id, it.name) }
+        val potMoves = listOf(listOf<Any?>("id", "potId", "date", "cents", "store", "currency")) + data.potMoves.map {
+            listOf(it.id, it.potId, it.date.toString(), it.cents, it.store.name, it.currency)
+        }
         XlsxWriter.write(
             out,
             listOf(
@@ -156,6 +169,8 @@ object BackupXlsx {
                 ACCOUNT_CURRENCIES to accountCurrencies,
                 CURRENCIES to currencies,
                 RATES to rates,
+                POTS to pots,
+                POT_MOVES to potMoves,
             ),
         )
     }
@@ -205,6 +220,8 @@ object BackupXlsx {
         val fromV6 = databaseVersion >= ACCOUNTS_DATABASE_VERSION
         // Before version 8 there are no currency columns or sheets: every row is in the main currency.
         val fromV8 = databaseVersion >= CURRENCY_DATABASE_VERSION
+        // Before version 9 there are no pots: the sheets are optional and the expense columns are missing.
+        val fromV9 = databaseVersion >= POTS_DATABASE_VERSION
         val expenses = table(
             sheets, EXPENSES, "id", "date", "amountCents", "description", "categoryId", "store", "method", "source",
             "sourceRef",
@@ -230,6 +247,16 @@ object BackupXlsx {
                 currency = money.currency,
                 nativeCents = money.nativeCents,
                 rateState = money.rateState,
+                potId = when {
+                    expenses.has("potId") -> expenses.nullableLong(r, "potId")
+                    fromV9 -> throw BackupFormatException("Sheet '$EXPENSES': required column 'potId' is missing")
+                    else -> null
+                },
+                potCents = when {
+                    expenses.has("potCents") -> expenses.nullableLong(r, "potCents")
+                    fromV9 -> throw BackupFormatException("Sheet '$EXPENSES': required column 'potCents' is missing")
+                    else -> null
+                },
             )
         }
         val rules = table(sheets, RULES, "id", "pattern", "categoryId")
@@ -314,6 +341,22 @@ object BackupXlsx {
             }
         }.orEmpty()
 
+        val potRows = optionalTable(sheets, POTS, fromV9, "id", "name")?.let { pots ->
+            pots.rows { r -> PotEntity(id = pots.long(r, "id"), name = pots.text(r, "name")) }
+        }.orEmpty()
+        val potMoveRows = optionalTable(sheets, POT_MOVES, fromV9, "id", "potId", "date", "cents", "store", "currency")?.let { moves ->
+            moves.rows { r ->
+                PotMoveEntity(
+                    id = moves.long(r, "id"),
+                    potId = moves.long(r, "potId"),
+                    date = moves.date(r, "date"),
+                    cents = moves.long(r, "cents"),
+                    store = Store(moves.text(r, "store")),
+                    currency = moves.code(r, "currency"),
+                )
+            }
+        }.orEmpty()
+
         // Integrity: ids unique, references point to rows of the file.
         val categoryIds = unique(categories.name, categoryRows, "id") { it.id }
         val expenseIds = unique(expenses.name, expenseRows, "id") { it.id }
@@ -325,6 +368,23 @@ object BackupXlsx {
         if (currencyRows.count { it.second.main } > 1) throw BackupFormatException("Sheet '$CURRENCIES': more than one main currency")
         unique(ACCOUNT_CURRENCIES, accountCurrencyRows, "store, currency") { it.store to it.currency }
         unique(RATES, rateRows, "currency, date") { it.currency to it.date }
+        val potIds = unique(POTS, potRows, "id") { it.id }
+        unique(POT_MOVES, potMoveRows, "id") { it.id }
+        potMoveRows.forEach { (r, m) ->
+            if (m.potId !in potIds) throw BackupFormatException("Sheet '$POT_MOVES' row $r, column 'potId': no pot with id ${m.potId}")
+            if (m.cents == 0L) throw BackupFormatException("Sheet '$POT_MOVES' row $r, column 'cents': a move cannot be zero")
+        }
+        expenseRows.forEach { (r, e) ->
+            if ((e.potId == null) != (e.potCents == null)) {
+                throw BackupFormatException("Sheet '$EXPENSES' row $r, columns 'potId' and 'potCents': set both or none")
+            }
+            val pot = e.potId ?: return@forEach
+            if (pot !in potIds) throw BackupFormatException("Sheet '$EXPENSES' row $r, column 'potId': no pot with id $pot")
+            val cents = e.potCents ?: return@forEach
+            if (cents <= 0L || cents > (e.nativeCents ?: e.amountCents)) {
+                throw BackupFormatException("Sheet '$EXPENSES' row $r, column 'potCents': not between 1 and the amount ($cents)")
+            }
+        }
         val main = currencyRows.firstOrNull { it.second.main }?.second?.code ?: DEFAULT_MAIN_CURRENCY
         expenseRows.forEach { (r, e) -> moneyCheck(EXPENSES, r, main, e.currency, e.nativeCents, e.rateState, e.amountCents) }
         tradeRows.forEach { (r, t) -> moneyCheck(TRADES, r, main, t.currency, t.nativeCents, t.rateState, t.amountCents) }
@@ -362,6 +422,8 @@ object BackupXlsx {
             currencies = currencyRows.map { it.second },
             accountCurrencies = accountCurrencyRows.map { it.second },
             rates = rateRows.map { it.second },
+            pots = potRows.map { it.second },
+            potMoves = potMoveRows.map { it.second },
         )
     }
 

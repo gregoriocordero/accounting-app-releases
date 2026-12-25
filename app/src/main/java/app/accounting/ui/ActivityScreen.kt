@@ -143,17 +143,62 @@ internal data class SearchFields(
 )
 
 /**
- * True when the trimmed [query] is inside one of the row's texts (case and accents ignored), or when it parses as an
- * amount equal to the row's absolute amount, in the main currency or in its own. A blank query matches every row.
+ * A search query, compiled once per query. It is split into words at spaces; every word must match, in any order.
+ * A word matches a text when the text holds it as a piece (case and accents ignored); `*` in it stands for any text
+ * (also none) and `?` for one character, every other character is literal. A word also matches an amount it parses
+ * to. The whole query also matches an amount it parses to. A blank query matches everything.
  */
-internal fun matchesSearch(query: String, fields: SearchFields): Boolean {
-    val needle = foldForSearch(query.trim())
-    if (needle.isEmpty()) return true
-    val texts = listOfNotNull(fields.description, fields.category, fields.where, fields.peer)
-    if (texts.any { foldForSearch(it).contains(needle) }) return true
-    val amount = parseAmountToCents(query.trim()) ?: return false
-    return abs(fields.amountCents) == amount || fields.nativeCents?.let { abs(it) == amount } == true
+internal class SearchPattern(query: String) {
+    private val whole = query.trim()
+    private val wholeAmount = parseAmountToCents(whole)
+    // Each word as its pieces between the stars.
+    private val words: List<Pair<List<String>, Long?>> = whole.split(' ').filter { it.isNotEmpty() }.map { word ->
+        foldForSearch(word).split('*').filter { it.isNotEmpty() } to parseAmountToCents(word)
+    }
+
+    /** True when the query matches one of [texts] (null ones are skipped) or one of [amounts] (absolute cents). */
+    fun matches(texts: List<String?>, amounts: List<Long> = emptyList()): Boolean {
+        if (whole.isEmpty()) return true
+        if (wholeAmount != null && wholeAmount in amounts) return true
+        val folded = texts.mapNotNull { it?.let(::foldForSearch) }
+        return words.all { (pieces, amount) -> folded.any { holds(it, pieces) } || (amount != null && amount in amounts) }
+    }
+
+    /**
+     * True when [text] holds the [pieces] in order without overlap. Taking the first place of each is enough, so there
+     * is no backtracking (a regex with several `.*` could run for minutes and froze the app).
+     */
+    private fun holds(text: String, pieces: List<String>): Boolean {
+        var from = 0
+        for (piece in pieces) {
+            from = (from..text.length).firstNotNullOfOrNull { endOfPiece(text, piece, it) } ?: return false
+        }
+        return true
+    }
+
+    /** Where [piece] ends when it starts at [start] of [text], or null. `?` is one character, also an emoji. */
+    private fun endOfPiece(text: String, piece: String, start: Int): Int? {
+        var i = start
+        for (c in piece) {
+            if (i >= text.length) return null
+            i += when {
+                c == '?' -> Character.charCount(text.codePointAt(i))
+                c == text[i] -> 1
+                else -> return null
+            }
+        }
+        return i
+    }
 }
+
+/** Matches one row's [fields] against a compiled [pattern]: its texts, and its amount in the main and the own currency. */
+internal fun matchesSearch(pattern: SearchPattern, fields: SearchFields): Boolean = pattern.matches(
+    texts = listOf(fields.description, fields.category, fields.where, fields.peer),
+    amounts = listOfNotNull(abs(fields.amountCents), fields.nativeCents?.let { abs(it) }),
+)
+
+/** [matchesSearch] for one query and one row; the Activity list compiles the query once instead. */
+internal fun matchesSearch(query: String, fields: SearchFields): Boolean = matchesSearch(SearchPattern(query), fields)
 
 @Composable
 fun ActivityScreen(
@@ -186,10 +231,11 @@ fun ActivityScreen(
     val categoriesById = remember(categories) { categories.associateBy { it.id } }
     val searchLoaded = allRowsOrNull != null && accountsReady
     // Matched on the labels the rows show, which need the string resources, so this runs in composition.
+    val pattern = remember(query) { SearchPattern(query) }
     val hits = if (searching && searchLoaded) {
         allRowsOrNull.orEmpty().filter { e ->
             filter.matches(e.kind) && matchesSearch(
-                query,
+                pattern,
                 SearchFields(
                     description = e.description,
                     category = categoriesById[e.categoryId]?.let { categoryLabel(it) },

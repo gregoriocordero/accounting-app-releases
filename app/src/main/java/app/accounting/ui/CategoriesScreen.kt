@@ -198,9 +198,10 @@ fun CategoriesScreen(repository: AccountingRepository, onBack: () -> Unit) {
             text = { Text(stringResource(R.string.cat_delete_message)) },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch {
-                        repository.deleteCategory(toDelete)
+                    // A second tap finds the dialog closed: the category is deleted once.
+                    if (deleteId != null) {
                         deleteId = null
+                        scope.launch { repository.deleteCategory(toDelete) }
                     }
                 }) { Text(stringResource(R.string.edit_delete), color = MaterialTheme.colorScheme.error) }
             },

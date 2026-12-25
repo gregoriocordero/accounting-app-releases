@@ -2,6 +2,7 @@ package app.accounting.ui
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -100,11 +101,15 @@ class CurrencyTransferFormTest {
         repo.addAccount(name).also { if (codes.isNotEmpty()) repo.setAccountCurrencies(it, codes.toList()) }
     }
 
+    private var pages = 0
+
     /** Shows the transfer form for [rowId] (null: a new transfer). */
     private fun showEdit(rowId: Long?, ensure: suspend (String, LocalDate) -> Boolean = { _, _ -> true }): () -> Boolean {
         var done = false
+        // A new page each time, as in AppShell: a form does not write again after its onDone.
+        val page = ++pages
         composeRule.activity.setContent {
-            AppTheme { AccountTransferEditScreen(repo, rowId, onDone = { done = true }, ensureRates = ensure) }
+            AppTheme { key(page) { AccountTransferEditScreen(repo, rowId, onDone = { done = true }, ensureRates = ensure) } }
         }
         composeRule.waitForIdle()
         return { done }

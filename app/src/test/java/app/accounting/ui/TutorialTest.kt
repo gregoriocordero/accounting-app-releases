@@ -137,8 +137,8 @@ class TutorialTest {
         composeRule.waitForIdle()
     }
 
-    /** The stops of the first-run tour with every tab on, budgets on and market prices off (the defaults of a first start). */
-    private fun tourStops(): List<TourStop> = fullTourStops(Tab.entries, marketPricesOn = false, budgetsOn = true)
+    /** The stops of the first-run tour with every tab on but Pots (off by default), budgets on and market prices off (the defaults of a first start). */
+    private fun tourStops(): List<TourStop> = fullTourStops(Tab.entries.filter { it != Tab.POTS }, marketPricesOn = false, budgetsOn = true)
 
     /** The card counts the Add expense and Fill form steps too: "Step x of N" with N = stops + 2. */
     private fun tourTotal(): Int = tourStops().size + 2

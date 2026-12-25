@@ -7,8 +7,8 @@
 #set figure(gap: 0.6em)
 
 // Phone screenshot, about 45% of the text width, and a side-by-side pair.
-#let shot(file, caption) = figure(
-  image("screenshots/" + file, width: 7.5cm),
+#let shot(file, caption, width: 7.5cm) = figure(
+  image("screenshots/" + file, width: width),
   caption: caption,
 )
 #let pair(a, b) = grid(columns: (1fr, 1fr), gutter: 0.8cm, a, b)
@@ -18,7 +18,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 2.4.0 for Android]
+  #text(size: 12pt)[Version 3.2.0 for Android]
   #v(1.2cm)
 ]
 
@@ -61,7 +61,7 @@ The tour#idx("Tour") teaches the main steps with a practice entry, then shows yo
   shot("tutorial_home.png", [Step 1 of 23 on the *Home* tab, with *Add expense* lit and the hint card at the bottom.]),
 )
 
-Either button leads to *Your options* (*Le tue opzioni*)#idx("Your options"), shown only at the first start. Its six switches are the ones in *Settings*, and they take effect at once:
+Either button leads to *Your options* (*Le tue opzioni*)#idx("Your options"), shown only at the first start. Its seven switches are the ones in *Settings*, and they take effect at once:
 
 - *Investments tab* (*Scheda Investimenti*), on: shows the *Investments* tab (see *Settings and language*).
 - *Budgets* (*Budget*), on: shows the budgets on *Summary*, for the month and the year (see *Check your budgets on Summary*).
@@ -69,16 +69,17 @@ Either button leads to *Your options* (*Le tue opzioni*)#idx("Your options"), sh
 - *Button vibration* (*Vibrazione dei pulsanti*), on: a brief vibration when you press a button (see *Turn button vibration on or off*).
 - *App lock* (*Blocco dell'app*), off: asks for your fingerprint, face or PIN (see *Lock the app*). It needs a screen lock on the phone, and the app asks you to unlock the phone first.
 - *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off: checks for a newer release once a day, when the app opens. Off, the app asks GitHub only when you tap *Check for updates* (see *Update the app*).
+- *Pots* (*Salvadanai*), off: shows the *Pots* tab (see *Turn pots on or off*).
 
-#shot("tutorial_options.png", [The *Your options* dialog, with the six switches and *Continue*.])
+#shot("tutorial_options.png", [The *Your options* dialog, with the seven switches and *Continue*.])
 
 Tap *Continue* (*Continua*). After *Start the tour*, the tour goes on with step 1. After *Skip*, the app opens without it.
 
-The tour has two steps with the practice entry, then one or more stops for each tab, and a last stop on *Home*. The first card reads *Step 1 of 23* when every option is on. The number of stops depends on the switches: without the *Investments* tab there are no Investments stops, and without *Budgets* there is no budget stop. Each stop dims the screen except the part it explains, and a card at the bottom says what that part is for.
+The tour has two steps with the practice entry, then one or more stops for each tab, and a last stop on *Home*. The first card reads *Step 1 of 23* with the default options. The number of stops depends on the switches: without the *Investments* tab there are no Investments stops, without *Budgets* there is no budget stop, and with *Pots* on there are two more stops, on the *Pots* tab. Each stop dims the screen except the part it explains, and a card at the bottom says what that part is for.
 
 + On *Home*, tap *Add expense* (*Aggiungi spesa*). Only this button responds.
 + In the form, type an amount such as `12.50`, choose a category and an account, then tap *Save* (*Salva*). The date is today; tap it to change it.
-+ Read each stop. Tap *Next* (*Avanti*) to go on, and *Back* (*Indietro*) to go back one stop. The stops go through *Home*, *Summary* (*Riepilogo*), *Trends* (*Andamento*), *Activity* (*Movimenti*) and *Investments* (*Investimenti*), in that order, and the tabs cannot be tapped while the tour runs.
++ Read each stop. Tap *Next* (*Avanti*) to go on, and *Back* (*Indietro*) to go back one stop. The stops go through *Home*, *Summary* (*Riepilogo*), *Trends* (*Andamento*), *Activity* (*Movimenti*), *Investments* (*Investimenti*) and, when it is on, *Pots* (*Salvadanai*), in that order, and the tabs cannot be tapped while the tour runs.
 + On the last stop, which is on *Home* at the question mark (see *Tour of a tab*), tap *Finish* (*Fine*).
 
 #shot("tutorial_tour.png", [A middle stop of the tour, on *Summary*: the chart is lit and the card says what it is.])
@@ -105,7 +106,7 @@ Each tab has a short tour#idx("Tab tour") of its own parts. Its button is a ques
 
 == Find your way around <howto-tabs>
 
-The five tabs at the bottom of the screen are *Home* (*Home*), *Summary*, *Trends* (*Andamento*), *Activity* and *Investments* (*Investimenti*). If you do not invest, turn off the *Investments* tab#idx("Investments tab") in *Settings* and the bar shows four.
+The five tabs at the bottom of the screen are *Home* (*Home*), *Summary*, *Trends* (*Andamento*), *Activity* and *Investments* (*Investimenti*). If you do not invest, turn off the *Investments* tab#idx("Investments tab") in *Settings* and the bar shows four. With the *Pots* switch on in *Settings*, a sixth tab, *Pots* (*Salvadanai*), is added at the end of the bar.
 
 *Settings* is not a tab. It opens from the gear at the top right of *Home* and has five groups, *Data*, *Investments*, *App*, *Help* and *About* (see *Settings and language*). Many totals are buttons: tap one to see the entries behind it (see *See the movements behind a total*).
 
@@ -114,6 +115,7 @@ The five tabs at the bottom of the screen are *Home* (*Home*), *Summary*, *Trend
 - *Trends* charts balance, earnings, spending and savings over time.
 - *Activity* lists the entries of one month, with the filters *All* (*Tutti*), *Spent* (*Spese*), *Earned* and *Transfers* (*Trasferimenti*).
 - *Investments* has the chips *Stocks* (*Azioni*) and *Crypto* (*Cripto*) beside its title. The *Investments* row on *Home* opens it, and with its switch off the tab, *Trade* and that row are hidden.
+- *Pots* (*Salvadanai*) shows the money you set aside in your accounts, and what each pot holds. It is there only when its switch is on (see *Turn pots on or off*).
 
 #pair(
   shot("home.png", [The *Home* tab.]),
@@ -137,7 +139,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 + On *Summary* (*Riepilogo*), on *Trends* (*Andamento*, in the month view) and on *Activity* (*Movimenti*), swipe left or right anywhere on the page, to move to the previous or next period.
 + The arrows next to the month or year still work as before.
 
-*Double tap a tab.*#idx("Double tap", "tab") Tap a tab at the bottom twice quickly to bring its page back to the default view, scrolled to the top. *Summary* (*Riepilogo*) goes back to *Spent* (*Speso*) and *Month* (*Mese*) for the current month; *Trends* (*Andamento*) goes back to *Month* and *All* (*Tutti*) for the current year, and keeps your *Bars* or *Lines* choice; *Activity* (*Movimenti*) goes back to the current month, *All* and no search; *Investments* (*Investimenti*) shows *Stocks* (*Azioni*); *Home* only scrolls to the top. A single tap works as before. Nothing you entered or set changes.
+*Double tap a tab.*#idx("Double tap", "tab") Tap a tab at the bottom twice quickly to bring its page back to the default view, scrolled to the top. *Summary* (*Riepilogo*) goes back to *Spent* (*Speso*) and *Month* (*Mese*) for the current month; *Trends* (*Andamento*) goes back to *Month* and *All* (*Tutti*) for the current year, and keeps your *Bars* or *Lines* choice; *Activity* (*Movimenti*) goes back to the current month, *All* and no search; *Investments* (*Investimenti*) shows *Stocks* (*Azioni*); *Pots* (*Salvadanai*) and *Home* only scroll to the top. A single tap works as before. Nothing you entered or set changes.
 
 *Result:* the tab or the period changes at once. A tab change slides the whole page. A new month or year slides only the period name and its figures; the title row and the chips stay where they are. The budget bars of *Summary* move to their new values over about half a second. A double tap brings the page back to its default view.
 
@@ -148,7 +150,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 
 *Later* (*Più tardi*) in that dialog skips this version, and the app offers a newer one later.
 
-After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.1.1* (*Novità della versione 3.1.1*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
+After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.2.0* (*Novità della versione 3.2.0*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
 
 The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in *About* (*Informazioni*) in *Settings*, is off by default, also after an update. Turn it on to check once a day, when the app opens. While it is off, the app contacts GitHub only when you tap *Check for updates*. It also reminds you once a week: a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) offers *Check now* (*Controlla ora*), which runs the check, or *Later* (*Più tardi*), which waits another week. The reminder does not show at the first start or while the tour runs.
 
@@ -325,7 +327,7 @@ A backup#idx("Backup") keeps all your data in one file that you can load again o
 + Tap *Export* (*Esporta*).#idx("Backup", "export") The save dialog of the phone opens with the name `accounting-backup-<date>.zip`.
 + Choose the folder and name, then tap *Save*. A message such as "Saved: 40 rows, 6 trades, 2 deposits or withdrawals." tells you what was saved.
 
-The zip holds#idx("Backup", "contents") `accounting-backup.xlsx`, a workbook with every row, your accounts (with their names and whether they are closed), the categories, the rules, the trades, the prices and the crypto data, and `rules.csv`, your rules in the form *Import from Excel* reads.
+The zip holds#idx("Backup", "contents") `accounting-backup.xlsx`, a workbook with every row, your accounts (with their names and whether they are closed), the categories, the rules, the trades, the prices, the crypto data and the pots with the money set aside in them, and `rules.csv`, your rules in the form *Import from Excel* reads.
 
 *Warning:* the file holds your whole financial history and is not encrypted. Keep it private, and never send it to anyone you do not trust.
 
@@ -339,9 +341,9 @@ The zip holds#idx("Backup", "contents") `accounting-backup.xlsx`, a workbook wit
 
 *Result:* "Restored: 40 rows." appears, and *Home* and *Activity* show the restored data. The restore is a single step: either all the data is replaced or nothing changes.
 
-The settings of the app are not in the file#idx("Backup", "settings not included"): the switches *Investments tab* (*Scheda Investimenti*), *Budgets* (*Budget*), *Market prices* (*Prezzi di mercato*), *Button vibration* (*Vibrazione dei pulsanti*), *App lock* (*Blocco dell'app*) and *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), the chart style (*Bars* or *Lines*), the *Language* (*Lingua*) choice, the first-start tour, the file and the schedule of *Automatic backup* (*Backup automatico*), and the market symbol you set by hand for a stock or ETF (see *Set the market symbol of a stock*). Set them again after a restore if you need them, and choose the file of *Automatic backup* again. The move to version 3.0.0 takes the settings over (see *Move to version 3.0.0*). The monthly budgets of your categories are in the file, so they come back with the restore.
+The settings of the app are not in the file#idx("Backup", "settings not included"): the switches *Investments tab* (*Scheda Investimenti*), *Budgets* (*Budget*), *Pots* (*Salvadanai*), *Market prices* (*Prezzi di mercato*), *Button vibration* (*Vibrazione dei pulsanti*), *App lock* (*Blocco dell'app*) and *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), the chart style (*Bars* or *Lines*), the *Language* (*Lingua*) choice, the first-start tour, the file and the schedule of *Automatic backup* (*Backup automatico*), and the market symbol you set by hand for a stock or ETF (see *Set the market symbol of a stock*). Set them again after a restore if you need them, and choose the file of *Automatic backup* again. The move to version 3.0.0 takes the settings over (see *Move to version 3.0.0*). The monthly budgets of your categories are in the file, so they come back with the restore.
 
-The app refuses a file that is not a backup of this app or is damaged, and a file saved by a newer version ("Update the app and try again"). Your data stays as it was. A workbook from *Import from Excel* is not a backup either. A backup saved by this version cannot be restored in an older version of the app, which refuses it with the same message about a newer version. Restore it with this version, or update the older app first.
+The app refuses a file that is not a backup of this app or is damaged, and a file saved by a newer version ("Update the app and try again"). Your data stays as it was. A workbook from *Import from Excel* is not a backup either. A backup saved by this version cannot be restored in an older version of the app, which refuses it with the same message about a newer version. Restore it with this version, or update the older app first. A backup made with version 3.2.0 holds the pots, which is why older versions refuse it. A backup from an older version restores as before, with no pots.
 
 #shot("backup.png", [The *Export and restore* page: *Export* saves everything in one zip file and *Restore from a file* loads it back.])
 
@@ -431,7 +433,7 @@ Close an account#idx("Account", "closing") you no longer use. Once its balance i
 
 *Delete* (*Elimina*) replaces *Close* at the end of a row#idx("Account", "deleting") when the account has no entries at all. The dialog "Delete *Name*?" says "It has no entries.", and confirming with *Delete* removes the account for good. An account with entries can only be closed, so its history is never lost.
 
-*Result:* a closed account is hidden from *Home* and the forms and can be reopened at any time. A deleted account is gone from the app. The bank account and cash cannot be renamed, closed or deleted.
+*Result:* a closed account is hidden from *Home* and the forms and can be reopened at any time. If a pot still set aside money in the account, closing takes that money out of the pot. The confirmation says so whenever a pot holds money in that account, whether or not *Pots* is on. A deleted account is gone from the app. The bank account and cash cannot be renamed, closed or deleted.
 
 == Set the opening balances <howto-opening>
 
@@ -560,9 +562,10 @@ The main currency is the one of all totals, budgets and prices. Before you chang
 + On *Home*#idx("Home"), tap *Add expense* (*Aggiungi spesa*)#idx("Home", "add an expense"). The form opens with *Expense* (*Spesa*)#idx("Expense") selected.#idx("Add expense")
 + Tap *Amount (€)* (*Importo (€)*) and type the amount#idx("Amount"), for example `12.50`. A comma works too (`12,50`).#idx("Amount", "decimal separator")
 + Optional: tap *Description* (*Descrizione*) and type a short text, for example `Supermarket`.
-+ Tap *Category* (*Categoria*)#idx("Category") and choose one. If you choose none, the entry goes to *Other* (*Altro*).#idx("Other category")
++ Tap *Category* (*Categoria*)#idx("Category") and choose one. If you choose none, the entry goes to *Other* (*Altro*).#idx("Other category") The list has the field *Search categories* (*Cerca categorie*): type a piece of the name to narrow the list. The search works as in *Search for an entry*.
 + Under *Account* (*Conto*), choose *Bank* (*Banca*), *Cash* (*Contanti*) or one of your other accounts, shown under its own name. *Postal* (*Posta*) is there only if you have a postal account.
 + For *Bank*, choose a *Payment method* (*Metodo di pagamento*)#idx("Payment method"): *Direct* (*Diretto*), *Credit card* (*Carta di credito*)#idx("Credit card") or *Corporate card* (*Carta aziendale*). Only the bank account has payment methods: entries on any other account are always *Direct*, and the choice is hidden.
++ If *Pots* (*Salvadanai*) is on and a pot holds money in the account you chose, tap *Paid from* (*Pagato da*) and choose the pot, or *No pot* (*Nessun salvadanaio*). See *Pay an expense from a pot*.
 + Tap *Date* (*Data*), choose the day in the calendar and confirm with *OK*. It starts as today.
 + Tap *Save*.
 
@@ -572,13 +575,13 @@ The main currency is the one of all totals, budgets and prices. Before you chang
 )
 
 #pair(
-  shot("howto_category_picker.png", [The category list, opened from *Category*.]),
+  shot("howto_category_picker.png", [The category list with the field *Search categories*, opened from *Category*.], width: 5.84cm),
   shot("howto_date_picker.png", [The date calendar, with *Cancel* and *OK*.]),
 )
 
 Categories are sorted by name, with *Other* last. *Activity* shows the description, or the category name when you left it empty. The date decides which month the entry counts in. Card payments also appear in the *Cards* view of *Trends* and under *By payment method* in *Summary*.
 
-*Result:* the expense appears in *Activity* and counts in *Summary* for its month and category, and the balance of its account goes down.
+*Result:* the expense appears in *Activity* and counts in *Summary* for its month and category, and the balance of its account goes down. If a pot paid for it, the pot goes down by the part it covers.
 
 == Record a refund <howto-refund>
 
@@ -641,7 +644,7 @@ Use this for an expense, a refund or an earning that you make again, for example
 Find an entry by its words or its amount, whatever its month.
 
 + Open *Activity*#idx("Activity") (*Movimenti*) and tap the search icon, at the top right, next to the month. Its name is *Search* (*Cerca*).#idx("Search")#idx("Activity", "search")
-+ In the field *Search entries* (*Cerca movimenti*), type some words or an amount. The results come from all months, newest first.
++ In the field *Search entries* (*Cerca movimenti*), type what you remember. Every word must match, in any order. A word can be a piece of a word: `cof` finds `Coffee`. Capitals and accents do not matter. A word can also be an amount, such as `12.50`. A star (`*`) stands for any text, and a question mark (`?`) for one character: `sup*ket` finds `Supermarket`. The results come from all months, newest first.
 + Optional: tap *All* (*Tutti*), *Spent* (*Spese*), *Earned* (*Entrate*) or *Transfers* (*Trasferimenti*). The filter still applies to the results.#idx("Activity", "filters")
 + Tap a result to open its form (see *Edit or delete an entry*).
 + To leave the search, tap the X, named *Close search* (*Chiudi ricerca*).
@@ -654,7 +657,7 @@ Find an entry by its words or its amount, whatever its month.
 
 You can open the entries behind a total#idx("Movements")#idx("Movements", "behind a total") on *Home*, *Summary* or *Trends*, and edit any of them.
 
-+ *Home:* tap an account, such as *Bank account* or *Cash*. The list shows every movement of that account, newest first, with its balance at the top.
++ *Home:* tap an account, such as *Bank account* or *Cash*. The list shows every movement of that account, newest first, with its balance at the top. When *Pots* is on and a pot holds money in that account, the top shows a chart of how the account is divided, instead of the balance (see *See how an account is divided*).
 + *Summary:* scroll to *By payment method* and tap a row, for example *Credit card*. The list shows the expenses paid that way in the period you chose, with their total at the top.
 + *Trends:* tap a bar to select its period, then tap the title line of that chart. The list shows the movements of that month or year for the account you chose, with the total *Balance change* (*Variazione del saldo*). For *Cards* it shows the card expenses, with the total *Spent*.
 + Tap a movement to open its form. *Save* or *Back* returns to the list. A movement of a stock trade opens the trade instead (see *Buy or sell a stock*).
@@ -1002,6 +1005,101 @@ Transfers, investment and loan movements and opening balances are neither spendi
 *Result:* only transfers and opening balances are listed, and neither counts in *Spent* or *Earned*. An opening balance row is titled *Opening balance* (*Saldo iniziale*).
 
 // ---------------------------------------------------------------- 7 Categories
+= Pots <howto-pots>
+
+A pot#idx("Pots") (*Salvadanai*) sets aside part of the money of one or more accounts, under a name. For example, an emergency fund can be a pot in your bank account.#see-also("Salvadanai", "Pots") The money stays in its account. Setting money aside never changes an account balance, nor the total on *Home*, *Summary* or *Trends*. The pot only marks how much of the account is set aside. The rest of the account is *free money*#idx("Pots", "free money") (*Liberi*).
+
+Pots are off at first. Each account and each currency of an account has its own part in each pot.
+
+== Turn pots on or off <howto-pots-on>
+
++ Open *Settings* (*Impostazioni*). In the group *App* (*App*), tap the switch *Pots* (*Salvadanai*), under *Budgets* (*Budget*).
++ To turn pots off, tap the switch again.
+
+*Result:* a sixth tab, *Pots* (*Salvadanai*), appears at the end of the bottom bar. With the switch off, everything about pots is hidden: the tab, the pot chart of an account (see *See how an account is divided*), the row *Paid from* (*Pagato da*) on an expense, and the notes about pots. Nothing is deleted. The pots and their money come back when you turn the switch on again.
+
+== Create a pot <howto-pot-new>
+
++ Tap the *Pots* tab, then tap *New pot* (*Nuovo salvadanaio*) at the bottom.
++ In the dialog, type a *Name* (*Nome*) and tap *Save* (*Salva*). A name cannot be empty. It can have up to 30 characters, and it cannot match the name of another pot, whatever the capitals. "There is already a pot with this name." appears in that case.
+
+*Result:* the new pot opens. *In this pot* (*In questo salvadanaio*) shows zero, because the pot holds nothing yet.
+
+== Add money to a pot <howto-pot-add>
+
++ Open the pot (see *The Pots tab and a pot*), then tap *Add money* (*Aggiungi soldi*) at the bottom.
++ The form opens with *Add* (*Aggiungi*) selected at the top.
++ Tap the account the money comes from, shown as a chip. If that account has more than one currency, tap the currency too.
++ Type the amount. Under it, the line *Free in Bank: €500.00* (*Liberi in Banca*) shows the free money of that account in that currency.
++ Tap the date to change it, then tap *Save* (*Salva*).
+
+#shot("pot_add.png", [The *Add money* form, with *Add* chosen. The line *Free in Bank* under the amount shows the free money of the account.])
+
+*Result:* the pot holds more money, and the free money of the account is lower by the same amount. The balance of the account does not change. A pot can take money from several accounts: add from each one in turn.
+
+If the amount is more than the free money, the form says "This is more than the free money in this account." (*In questo conto non ci sono abbastanza soldi liberi.*) and *Save* stays off.
+
+== Take money out of a pot <howto-pot-take-out>
+
++ Open the pot, then tap *Take out* (*Preleva*) at the bottom. The button is off while the pot is empty.
++ Choose *Take out* (*Preleva*) at the top of the form, then tap the account the money goes back to. Type the amount. Under it, *In this pot from Bank: €300.00* (*In questo salvadanaio da Banca*) shows what the pot holds from that account.
++ Tap *Save* (*Salva*).
+
+*Result:* the money is free money in that account again. The balance of the account does not change. If the amount is more than the pot holds from that account, the form says "This is more than the pot holds from this account." (*Nel salvadanaio non ci sono abbastanza soldi di questo conto.*) and *Save* stays off.
+
+== Pay an expense from a pot <howto-pot-expense>
+
++ On *Home*, tap *Add expense* (*Aggiungi spesa*) and fill in the form (see *Add an expense*).
++ When a pot holds money in the account and currency you chose, the row *Paid from* (*Pagato da*) shows under *Payment method* (*Metodo di pagamento*). Tap it.
++ In the list, choose a pot, or *No pot* (*Nessun salvadanaio*). Each pot shows what it holds in that account.
++ Tap *Save* (*Salva*).
+
+#shot("expense_pot.png", [The *Edit expense* form: *Paid from* is *Emergency*, and the note says how much the pot covers.])
+
+If the amount is more than the pot holds, the form says "The pot covers €300.00. The other €500.00 comes from the free money." (*Il salvadanaio copre €300.00. Gli altri €500.00 vengono dai soldi liberi.*)
+
+*Result:* the expense counts in *Activity*, *Summary* and *Trends* as before. The pot goes down by the part it covers, and the rest comes from the free money. An expense is never blocked, even when the money is not enough. A refund never uses a pot. In the activity of the pot, the expense shows as a minus of the part it covered: "€500.00 of €800.00" when the pot covered only part of an expense of €800.00. If you change the amount, the account or the currency of a saved expense, the part it covers is worked out again. Deleting the expense gives that money back to the pot.
+
+== The Pots tab and a pot <howto-pot-view>
+
+The *Pots* tab (*Salvadanai*) has the title *Pots*. At the top, *Set aside* (*Messi da parte*) is the money set aside in all the pots, in your main currency at the newest exchange rate. Below it, each pot has a line with its name, its amount and where its money is, for example "Bank €300.00 · Cash €50.00". Tap a line to open the pot. *New pot* stays at the bottom. With no pot yet, the tab says "No pots yet. A pot sets aside part of the money in your accounts, for example for emergencies."
+
+#pair(
+  shot("pots.png", [The *Pots* tab: the total *Set aside* (*Messi da parte*), one line for each pot with its money by account, and *New pot* at the bottom.]),
+  shot("pot.png", [A pot with money from *Bank* and from *Cash*, and its activity. *Add money* and *Take out* are at the bottom.]),
+)
+
+A pot opens with its name in the title. At the top right, the pencil icon opens the rename and delete options (see *Rename or delete a pot*). *In this pot* (*In questo salvadanaio*) is the total of the pot. When the pot holds money from more than one account or currency, each one has a line. Then comes the activity of the pot, newest first, grouped by day (on the same day, expenses stand above moves):
+
+- "Added from Bank" (*Aggiunti da Banca*) and "Taken out to Bank" (*Prelevati verso Banca*) are the moves of the pot. Tap one to change it. Its form has *Delete* (*Elimina*) too. A move cannot be deleted when part of its money has already left the pot: the form says "Part of this money has already left the pot, so this entry cannot be deleted."
+- The expenses paid from the pot. Tap one to open its form.
+
+The buttons *Add money* (*Aggiungi soldi*) and *Take out* (*Preleva*) stay at the bottom.
+
+== Rename or delete a pot <howto-pot-rename>
+
++ Open the pot and tap the pencil icon at the top right. Press and hold it to see its name, *Rename or delete* (*Rinomina o elimina*).
++ To rename the pot, type a new *Name* (*Nome*) and tap *Save* (*Salva*).
++ To delete it, tap *Delete pot* (*Elimina salvadanaio*). The dialog *Delete Name?* (*Eliminare Nome?*) says "Its money becomes free again in your accounts. Your expenses stay." (*I suoi soldi tornano liberi nei tuoi conti. Le spese restano.*) Confirm, or tap *Cancel* (*Annulla*).
+
+*Result:* deleting the pot removes its moves. Its money becomes free money again. The expenses it paid stay, with their amounts, and no longer show a pot.
+
+== See how an account is divided <howto-pot-account>
+
+Tap an account on *Home*. When *Pots* is on and a pot holds money in that account, the top of the page shows a donut chart in place of the balance, and the balance is in the middle of it. Below the chart is a list of the pots, largest first, and then *Free* (*Liberi*), the free money. Up to five pots have a row each. With more than five, the fifth row is *Other pots* (*Altri salvadanai*), which adds up the rest.
+
+Tap a pot in the list to open it. *Other pots* and *Free* do not open anything. Below the list come the not-covered line (see *Money set aside that is no longer covered*) and the activity of the account, as before. The chart scrolls away with the list.#idx("Pots", "account page")
+
+An account in one currency shows that currency. An account in several currencies shows its amounts in your main currency at the newest exchange rate; a currency without a rate is left out. An account that no pot holds money in shows its page as before, with the balance at the top.
+
+#shot("account_pots.png", [The *Bank* account page: the chart with the balance in its middle, the pots, and *Free* (*Liberi*).])
+
+== Money set aside that is no longer covered <howto-pot-uncovered>
+
+A pot can hold more money than its account has, after something takes money out of the account: for example, an expense that is not paid from a pot. The part that the balance does not cover is shown in red: "Bank: €100.00 set aside is no longer covered by the balance." (*Banca: €100.00 messi da parte non sono più coperti dal saldo.*) The line appears on the pot and on the account page, once for each account and currency that is short. An expense is never blocked for this. Adding money to the account, or taking money out of the pot, makes the line go away.
+
+// ---------------------------------------------------------------- 2 Pots
+
 = Categories
 
 == Add, rename or delete a category <howto-categories>
@@ -1068,7 +1166,7 @@ The gear at the top right of *Home* opens *Settings*#idx("Settings"), which has 
 
 - *Data* holds *Accounts* (*Conti*), where you add, rename, close and delete accounts (see *Add an account*), the currencies of each account (see *Add a currency to an account*), *Main currency* (*Valuta principale*), where you change the currency of the totals (see *Change the main currency*), *Categories*, where you add, rename and delete categories (see the section above), *Monthly budgets* (*Budget mensili*), where you set a budget for each category (see *Set a monthly budget*), *Opening balances* (*Saldi iniziali*), *Import from Excel* (*Importa da Excel*), *Import from Cashew* (*Importa da Cashew*) and *Export and restore* (*Esporta e ripristina*).
 - *Investments* holds two switches. *Investments tab* (*Scheda Investimenti*) is on by default. Off hides the tab, *Trade* and the *Investments* row on *Home*, but keeps your trades and other data, and the profits of sales still count in *Earned*. *Market prices* (*Prezzi di mercato*) is off by default and fetches prices from the internet (see *Turn on market prices*).
-- *App* holds the row *Language* (*Lingua*), which sets the language of the app (see *Choose the app language*), and three switches. *Budgets* (*Budget*) is on by default. Off hides the budgets on *Summary*, in *Month* and *Year*, and the *Monthly budgets* row, but keeps the budgets you set (see *Check your budgets on Summary*). *Button vibration* (*Vibrazione dei pulsanti*) is on by default (see *Turn button vibration on or off*). *App lock* (*Blocco dell'app*) is off by default (see *Lock the app*).
+- *App* holds the row *Language* (*Lingua*), which sets the language of the app (see *Choose the app language*), and four switches. *Budgets* (*Budget*) is on by default. Off hides the budgets on *Summary*, in *Month* and *Year*, and the *Monthly budgets* row, but keeps the budgets you set (see *Check your budgets on Summary*). *Pots* (*Salvadanai*) is off by default. Off hides the *Pots* tab, the pot chart of an account, the row *Paid from* and the notes about pots, and keeps the pots and their money (see *Turn pots on or off*). *Button vibration* (*Vibrazione dei pulsanti*) is on by default (see *Turn button vibration on or off*). *App lock* (*Blocco dell'app*) is off by default (see *Lock the app*).
 - *Help*#idx("Help") holds *Show the tour*#idx("Show the tour") (*Mostra la guida*), which replays the first-start tour without deleting your entries, *User manual*#idx("User manual") (*Manuale d'uso*) and *App documentation*#idx("App documentation") (*Documentazione dell'app*). The last two open this manual and the reference of the screens as PDFs for your installed version, in the browser, and need an internet connection.
 - *About*#idx("About") shows the app name with its version, *Check for updates* (*Controlla aggiornamenti*), and *Releases* (*Versioni*), which opens the public releases page in the browser. The page ends with "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
@@ -1188,6 +1286,9 @@ Only on the phone#idx("Privacy"), in the private storage of the app. The app sen
   [Exchange rate], [How much one unit of a currency is worth in the main currency on a day. The app gets it from Yahoo Finance.],
   [Not final yet], [A rate that the app may still recalculate: the rate of an entry that is newer than the last complete refresh of its currency. Shown as *Rate not final yet*.],
   [Cashew export], [The CSV file that the budget app Cashew writes with *Export CSV File*. *Import from Cashew* reads it.],
+  [Pot], [Part of the money of one or more accounts, set aside under a name. Pots never change a balance. See *Pots*.],
+  [Set aside], [The money the pots hold in an account, in one currency.],
+  [Free money], [An account's balance minus the money set aside in it. Shown as *Free* (*Liberi*). Never below zero.],
   [Backup], [A copy of all your data in one zip file with an Excel workbook and your rules, made with *Export* or *Automatic backup* and loaded with *Restore from a file*. Keep it private.],
 )
 ]

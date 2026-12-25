@@ -21,6 +21,8 @@ import app.accounting.model.DEFAULT_INCOME_CATEGORY_KEYS
         AccountCurrencyEntity::class,
         CurrencyEntity::class,
         RateEntity::class,
+        PotEntity::class,
+        PotMoveEntity::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = true,
@@ -47,9 +49,13 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun rateDao(): RateDao
 
+    abstract fun potDao(): PotDao
+
+    abstract fun potMoveDao(): PotMoveDao
+
     companion object {
         /** Schema version. Bump it with a migration added to ALL_MIGRATIONS and a new committed schema JSON. */
-        const val VERSION = 8
+        const val VERSION = 9
 
         /**
          * v1 -> v2: categories get a kind, expenses get a kind and a nullable category, rules get a nullable
@@ -213,6 +219,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v8 -> v9: adds the pots and pot_moves tables (with the index on potId) and the expenses columns potId and
+         * potCents (both null = not paid from a pot). Rows are kept.
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `pots` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pot_moves` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`potId` INTEGER NOT NULL, `date` TEXT NOT NULL, `cents` INTEGER NOT NULL, " +
+                        "`store` TEXT NOT NULL, `currency` TEXT NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_pot_moves_potId` ON `pot_moves` (`potId`)")
+                db.execSQL("ALTER TABLE `expenses` ADD COLUMN `potId` INTEGER")
+                db.execSQL("ALTER TABLE `expenses` ADD COLUMN `potCents` INTEGER")
+            }
+        }
+
         /** Every migration. Opening an older database runs the chain from its version to the current one. */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -222,6 +246,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_5_6,
             MIGRATION_6_7,
             MIGRATION_7_8,
+            MIGRATION_8_9,
         )
 
         @Volatile

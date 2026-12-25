@@ -58,6 +58,9 @@ data class ExpenseEntity(
     val currency: String? = null,
     val nativeCents: Long? = null,
     val rateState: RateState? = null,
+    /** The pot that paid this row (EXPENSE only), and how much of the native amount it covered. Both null or both set. */
+    val potId: Long? = null,
+    val potCents: Long? = null,
 )
 
 /** An account the user added. Bank and cash have no row: they always exist. */
@@ -153,4 +156,19 @@ data class PriceEntity(
     @PrimaryKey val ticker: String,
     val priceCents: Long,
     val updated: LocalDate,
+)
+
+/** A pot: money set aside in one or more accounts under a name. Its parts are the sums of its [PotMoveEntity] rows less the expenses it paid. */
+@Entity(tableName = "pots")
+data class PotEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String)
+
+/** Money put into a pot (cents > 0) or taken out (< 0), in the account's own [currency]: always a code, also for the main one, so a change of the main currency never touches it. */
+@Entity(tableName = "pot_moves", indices = [Index(value = ["potId"])])
+data class PotMoveEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val potId: Long,
+    val date: LocalDate,
+    val cents: Long,
+    val store: Store,
+    val currency: String,
 )

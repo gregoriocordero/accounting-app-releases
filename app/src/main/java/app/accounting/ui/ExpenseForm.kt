@@ -59,6 +59,7 @@ internal fun categoryKindOf(kind: TxKind): CategoryKind? = when (kind) {
  * Method is kept only for a bank EXPENSE; every other row is DIRECT.
  * [foreign] is the currency of the amount when it is not the main one. Its main amount is the rate's on the
  * date (the repository settles the row), unless [typedMainCents] (positive, the value typed by the user) gives it.
+ * [potId] is the pot that pays the expense; the repository decides the cover ([ExpenseEntity.potCents]), so the form never sets it.
  */
 fun buildExpense(
     base: ExpenseEntity?,
@@ -72,6 +73,7 @@ fun buildExpense(
     date: LocalDate,
     foreign: String? = null,
     typedMainCents: Long? = null,
+    potId: Long? = null,
 ): ExpenseEntity? {
     val cents = amountCentsFor(kind, amountText, refund) ?: return null
     val category = if (categoryKindOf(kind) == null) null else categoryId ?: return null
@@ -99,6 +101,7 @@ fun buildExpense(
             currency = money.currency,
             nativeCents = money.nativeCents,
             rateState = money.rateState,
+            potId = potId,
         )
     } else {
         base.copy(
@@ -112,6 +115,8 @@ fun buildExpense(
             currency = money.currency,
             nativeCents = money.nativeCents,
             rateState = money.rateState,
+            potId = potId,
+            potCents = null,
         )
     }
 }

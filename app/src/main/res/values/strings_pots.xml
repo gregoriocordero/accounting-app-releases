@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pots_title">Pots</string>
+    <string name="pots_total">Set aside</string>
+    <string name="pots_new">New pot</string>
+    <string name="pots_empty">No pots yet. A pot sets aside part of the money in your accounts, for example for emergencies.</string>
+    <string name="pot_name">Name</string>
+    <string name="pot_name_taken">There is already a pot with this name.</string>
+    <string name="pot_edit">Rename or delete</string>
+    <string name="pot_delete">Delete pot</string>
+    <string name="pot_delete_title">Delete %1$s?</string>
+    <string name="pot_delete_text">Its money becomes free again in your accounts. Your expenses stay.</string>
+    <string name="pot_balance">In this pot</string>
+    <string name="pot_add">Add money</string>
+    <string name="pot_take_out">Take out</string>
+    <string name="pot_switch_add">Add</string>
+    <string name="pot_activity_empty">Nothing here yet.</string>
+    <string name="pot_move_added">Added from %1$s</string>
+    <string name="pot_move_taken">Taken out to %1$s</string>
+    <string name="pot_part_of">%1$s of %2$s</string>
+    <string name="pot_free_in">Free in %1$s: %2$s</string>
+    <string name="pot_held_in">In this pot from %1$s: %2$s</string>
+    <string name="pot_error_free">This is more than the free money in this account.</string>
+    <string name="pot_error_held">This is more than the pot holds from this account.</string>
+    <string name="pot_delete_refused">Part of this money has already left the pot, so this entry cannot be deleted.</string>
+    <string name="pot_uncovered">%1$s: %2$s set aside is no longer covered by the balance.</string>
+    <string name="pot_free">Free</string>
+    <string name="pot_other">Other pots</string>
+    <string name="pot_paid_from">Paid from</string>
+    <string name="pot_none">No pot</string>
+    <string name="pot_covers_part">The pot covers %1$s. The other %2$s comes from the free money.</string>
+    <string name="pots_close_account_note">The money set aside here is taken out of its pots.</string>
+    <string name="settings_pots">Pots</string>
+    <string name="settings_pots_supporting">A tab for money set aside in your accounts</string>
+    <string name="tour_pots_text">Each pot sets aside part of the money in your accounts. The balances of the accounts do not change.</string>
+    <string name="tour_pots_new_text">Give the pot a name, then add money from one or more accounts.</string>
+</resources>

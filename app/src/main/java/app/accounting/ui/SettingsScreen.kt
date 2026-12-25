@@ -67,6 +67,8 @@ fun SettingsScreen(
     onInvestmentsTab: (Boolean) -> Unit,
     budgets: Boolean = true,
     onBudgets: (Boolean) -> Unit = {},
+    pots: Boolean = false,
+    onPots: (Boolean) -> Unit = {},
     marketPrices: Boolean = false,
     onMarketPrices: (Boolean) -> Unit = {},
     language: String? = null,
@@ -123,6 +125,12 @@ fun SettingsScreen(
                 supporting = stringResource(R.string.settings_budgets_supporting),
                 checked = budgets,
                 onCheckedChange = onBudgets,
+            )
+            SettingsSwitchRow(
+                label = stringResource(R.string.settings_pots),
+                supporting = stringResource(R.string.settings_pots_supporting),
+                checked = pots,
+                onCheckedChange = onPots,
             )
             SettingsSwitchRow(
                 label = stringResource(R.string.settings_button_haptics),

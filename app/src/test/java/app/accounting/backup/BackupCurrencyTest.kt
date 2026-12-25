@@ -30,10 +30,10 @@ class BackupCurrencyTest {
 
     private fun bytesOf(data: BackupData): ByteArray = ByteArrayOutputStream().also { BackupXlsx.write(it, data) }.toByteArray()
 
-    private fun read(bytes: ByteArray) = BackupXlsx.read(ByteArrayInputStream(bytes), currentDatabaseVersion = 8)
+    private fun read(bytes: ByteArray) = BackupXlsx.read(ByteArrayInputStream(bytes), currentDatabaseVersion = 9)
 
     private fun currencyData(expenses: List<ExpenseEntity> = emptyList(), crypto: List<CryptoTransferEntity> = emptyList()) = BackupData(
-        databaseVersion = 8,
+        databaseVersion = 9,
         created = "2031-03-07T10:00:00",
         appVersion = "2.5.0",
         categories = listOf(CategoryEntity(id = 1, key = "SYNTH_A", customName = null, kind = CategoryKind.EXPENSE)),

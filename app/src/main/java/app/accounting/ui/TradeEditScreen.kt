@@ -25,7 +25,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -77,7 +76,7 @@ fun TradeEditScreen(
         repository.ensureRates(currency, date, fetch = NO_NETWORK)
     },
 ) {
-    val scope = rememberCoroutineScope()
+    val once = rememberWriteOnce()
     val accounts = rememberAccounts(repository)
 
     // The loaded trade; null until loaded in edit mode, so that Save cannot insert over an unloaded trade.
@@ -235,7 +234,7 @@ fun TradeEditScreen(
         if (!loaded || ticker.isBlank() || savedQuantity == null || totalCents == null) return
         if (amountDecimals || foreignMissing) return
         val tradeStore = if (giftOn) null else store
-        scope.launch {
+        once.launch {
             if (crypto) {
                 if (existing == null) {
                     repository.addCryptoTrade(date, ticker, side, savedQuantity, totalCents, note, foreign)
@@ -511,7 +510,7 @@ fun TradeEditScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch {
+                    once.launch {
                         repository.deleteTrade(existing.id)
                         onDone()
                     }

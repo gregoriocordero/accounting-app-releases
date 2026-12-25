@@ -91,6 +91,7 @@ import app.accounting.ui.components.horizontalSwipe
 import app.accounting.ui.components.slideTransform
 import app.accounting.ui.components.tapHaptics
 import app.accounting.ui.components.PieChartIcon
+import app.accounting.ui.components.PotIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,6 +102,7 @@ internal enum class Tab(val labelRes: Int, val icon: ImageVector) {
     TRENDS(R.string.trends_title, BarChartIcon),
     ACTIVITY(R.string.activity_title, ListIcon),
     INVESTMENTS(R.string.inv_title, InvestmentsIcon),
+    POTS(R.string.pots_title, PotIcon),
 }
 
 /** Double taps on the shown tab: its counter, which a page watches to scroll to its top (see [ScrollToTopOnReset]). */
@@ -126,6 +128,7 @@ internal fun ScrollToTopOnReset(toTop: suspend () -> Unit) {
 private enum class Opened {
     NONE, TRANSACTION_EDIT, TRADE_EDIT, SETTINGS, ACCOUNTS, CATEGORIES, OPENING_BALANCES, IMPORT, BACKUP, CATEGORY_ENTRIES,
     OTHER_INVESTMENTS, STOCK_TRADES, MOVEMENTS, CRYPTO_CASH, CRYPTO_TRANSFER_EDIT, ACCOUNT_TRANSFER_EDIT, BUDGETS, CASHEW_IMPORT,
+    POT, POT_MOVE,
 }
 
 private val IdListSaver = listSaver<List<Long>, Long>(save = { it }, restore = { it })
@@ -184,6 +187,18 @@ internal object BudgetsSetting {
     private const val KEY = "budgets"
 
     fun isOn(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, true)
+
+    fun set(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
+    }
+}
+
+/** The "Pots" setting (SharedPreferences "settings"); off by default. Off hides the Pots tab; the pots and their money stay stored. */
+internal object PotsSetting {
+    private const val PREFS = "settings"
+    private const val KEY = "pots"
+
+    fun isOn(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
 
     fun set(context: Context, on: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
@@ -375,6 +390,12 @@ private fun AppContent(
     }
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    // Pots switch (Settings): off hides the Pots tab and the pot entries on the account pages.
+    var potsOn by rememberSaveable { mutableStateOf(PotsSetting.isOn(context)) }
+    val onPots = { on: Boolean ->
+        potsOn = on
+        PotsSetting.set(context, on)
+    }
     // Settings switch: off hides the Investments tab and its Home entries; the data stays.
     var investmentsOn by rememberSaveable { mutableStateOf(InvestmentsSetting.isOn(context)) }
     val onInvestmentsOn = { on: Boolean ->
@@ -407,8 +428,9 @@ private fun AppContent(
         marketPricesOn = on
         MarketPricesSetting.set(context, on)
     }
-    val tabs = if (investmentsOn) Tab.entries else Tab.entries.filter { it != Tab.INVESTMENTS }
+    val tabs = Tab.entries.filter { (it != Tab.INVESTMENTS || investmentsOn) && (it != Tab.POTS || potsOn) }
     if (!investmentsOn && tab == Tab.INVESTMENTS) tab = Tab.HOME
+    if (!potsOn && tab == Tab.POTS) tab = Tab.HOME
     // Tab change as a tap or a tour step does it: entering Investments counts as an entry (prices are fetched once per entry).
     val showTab = { target: Tab ->
         if (target == Tab.INVESTMENTS && tab != Tab.INVESTMENTS) investmentsEntries++
@@ -480,6 +502,26 @@ private fun AppContent(
         movementsTarget = target
         opened = Opened.MOVEMENTS
     }
+    // The open pot (POT, POT_MOVE) and the page it was opened from (NONE: the Pots tab, MOVEMENTS: an account page).
+    // Back from the pot goes to potFrom; returnTo is one level, so it is not used for the pot itself.
+    var potId by rememberSaveable { mutableStateOf(0L) }
+    var potFrom by rememberSaveable { mutableStateOf(Opened.NONE) }
+    // The move of POT_MOVE: null for a new one; takeOut picks the screen (add or take out).
+    var potMoveId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var potMoveTakeOut by rememberSaveable { mutableStateOf(false) }
+    val openPot = { id: Long, from: Opened ->
+        potId = id
+        potFrom = from
+        opened = Opened.POT
+    }
+    val openPotMove = { id: Long?, takeOut: Boolean ->
+        potMoveId = id
+        potMoveTakeOut = takeOut
+        // Save or Back in the move screen returns to the pot.
+        returnTo = Opened.POT
+        opened = Opened.POT_MOVE
+    }
+    val closePot = { opened = potFrom }
 
     // Ends the tour: practice rows go, the tour never opens on its own again. Skip ends it quietly, Finish says so.
     val endTour = { finished: Boolean ->
@@ -561,7 +603,7 @@ private fun AppContent(
     }
 
     if (opened != Opened.NONE) {
-        BackHandler(onBack = close)
+        BackHandler(onBack = if (opened == Opened.POT) closePot else close)
         // One background under every full-screen page; its buttons and forms clear the navigation bar and the keyboard.
         Box(
             Modifier
@@ -579,6 +621,7 @@ private fun AppContent(
                         ensureRates = { currency, date -> repository.ensureRates(currency, date, fetch = rateFetch) },
                         // Expenses saved during the tour are practice rows; the form shows the hint on top.
                         practice = tutorial != null,
+                        potsOn = potsOn,
                         // Only the tour moves to Home after a save; otherwise Back returns where the row was opened.
                         onSaved = {
                             if (tutorial == TutorialStep.FILL_FORM) {
@@ -658,7 +701,27 @@ private fun AppContent(
                     onBack = close,
                     // Save or Back in the edit screen returns to this list.
                     onOpen = { id -> openActivityRow(id, Opened.MOVEMENTS) },
+                    potsOn = potsOn,
+                    onOpenPot = { id -> openPot(id, Opened.MOVEMENTS) },
                 )
+                Opened.POT -> PotScreen(
+                    repository,
+                    potId = potId,
+                    onBack = closePot,
+                    onAddMoney = { openPotMove(null, false) },
+                    onTakeOut = { openPotMove(null, true) },
+                    onOpenMove = { id ->
+                        scope.launch { repository.getPotMove(id)?.let { openPotMove(id, it.cents < 0) } }
+                    },
+                    onOpenExpense = { id ->
+                        // Save or Back in the expense form returns to the pot.
+                        returnTo = Opened.POT
+                        openTransaction(id, TxKind.EXPENSE)
+                    },
+                )
+                Opened.POT_MOVE -> key(potId, potMoveId, potMoveTakeOut) {
+                    PotMoveScreen(repository, potId, potMoveId, potMoveTakeOut, onDone = close)
+                }
                 Opened.SETTINGS -> SettingsScreen(
                     currentVersion = currentVersion,
                     onBack = close,
@@ -677,6 +740,8 @@ private fun AppContent(
                     onInvestmentsTab = onInvestmentsOn,
                     budgets = budgetsOn,
                     onBudgets = onBudgets,
+                    pots = potsOn,
+                    onPots = onPots,
                     marketPrices = marketPricesOn,
                     onMarketPrices = onMarketPrices,
                     language = language,
@@ -759,6 +824,7 @@ private fun AppContent(
         TutorialOptions(
             investmentsTab = investmentsOn, onInvestmentsTab = onInvestmentsOn,
             budgets = budgetsOn, onBudgets = onBudgets,
+            pots = potsOn, onPots = onPots,
             marketPrices = marketPricesOn, onMarketPrices = onMarketPrices,
             buttonHaptics = buttonHapticsOn, onButtonHaptics = onButtonHaptics,
             appLock = appLockOn, onAppLock = onAppLock,
@@ -794,6 +860,7 @@ private fun AppContent(
             Tab.TRENDS -> trendsState.reset()
             Tab.ACTIVITY -> activityState.reset()
             Tab.INVESTMENTS -> investmentsSection = InvestmentsSection.STOCKS
+            Tab.POTS -> Unit
         }
         tabResets[target] = (tabResets[target] ?: 0) + 1
     }
@@ -869,6 +936,11 @@ private fun AppContent(
                                 )
                                 Tab.TRENDS -> TrendsScreen(repository, trendsState, onOpenMovements = openMovements, onOpenCategoryEntries = openTrendsEntries, onShowTour = { startTabTour(Tab.TRENDS) })
                                 Tab.ACTIVITY -> ActivityScreen(repository, onOpen = { id -> openActivityRow(id, Opened.NONE) }, state = activityState, onShowTour = { startTabTour(Tab.ACTIVITY) })
+                                Tab.POTS -> PotsScreen(
+                                    repository,
+                                    onOpenPot = { id -> openPot(id, Opened.NONE) },
+                                    onShowTour = { startTabTour(Tab.POTS) },
+                                )
                                 Tab.INVESTMENTS -> InvestmentsScreen(
                                     repository,
                                     marketPricesOn = marketPricesOn,

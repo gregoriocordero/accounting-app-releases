@@ -33,6 +33,7 @@ import app.accounting.data.AccountTransfer
 import app.accounting.data.AccountingRepository
 import app.accounting.data.AppDatabase
 import app.accounting.data.ExpenseEntity
+import app.accounting.data.PotMoveEntity
 import app.accounting.model.CategoryKind
 import app.accounting.model.OTHER_CATEGORY_KEY
 import app.accounting.model.PaymentMethod
@@ -326,6 +327,37 @@ class AccountsScreenTest {
             runBlocking { repo.observeManualOpenings().first() }[savings]?.get("EUR")?.first == 2000L
         }
         assertEquals(500L, runBlocking { repo.observeManualOpenings().first() }[prepaid]?.get("EUR")?.first)
+    }
+
+    @Test
+    fun closeDialogSaysMoneySetAsideHereIsTakenOutOfItsPots() {
+        val store = addAccount("Savings")
+        runBlocking {
+            repo.addAccountTransfer(AccountTransfer(day, 50_000, "", from = Store.BANK, to = store))
+            val pot = repo.addPot("Emergency")
+            repo.addPotMove(PotMoveEntity(potId = pot, date = day, cents = 30_000, store = store, currency = "EUR"))
+            // The balance goes to zero; the 300.00 of the pot stays set aside here.
+            repo.addAccountTransfer(AccountTransfer(day, 50_000, "", from = store, to = Store.BANK))
+        }
+        showPage()
+        composeRule.waitUntilAtLeastOneExists(hasContentDescription(strf(R.string.acc_close_named, "Savings")), timeoutMillis = 10_000)
+        composeRule.onNodeWithContentDescription(strf(R.string.acc_close_named, "Savings")).assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithText(str(R.string.acc_close_message)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.pots_close_account_note)).assertIsDisplayed()
+    }
+
+    @Test
+    fun closeDialogHasNoPotNoteWithoutMoneySetAside() {
+        val store = addAccount("Savings")
+        runBlocking {
+            repo.addAccountTransfer(AccountTransfer(day, 1000, "", from = Store.BANK, to = store))
+            repo.addAccountTransfer(AccountTransfer(day, 1000, "", from = store, to = Store.BANK))
+        }
+        showPage()
+        composeRule.waitUntilAtLeastOneExists(hasContentDescription(strf(R.string.acc_close_named, "Savings")), timeoutMillis = 10_000)
+        composeRule.onNodeWithContentDescription(strf(R.string.acc_close_named, "Savings")).assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithText(str(R.string.acc_close_message)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(str(R.string.pots_close_account_note)).assertCountEquals(0)
     }
 }
 

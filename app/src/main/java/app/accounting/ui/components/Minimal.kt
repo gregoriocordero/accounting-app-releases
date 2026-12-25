@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -184,6 +185,9 @@ fun ValueRow(
 ) {
     val t = appColors()
     val typography = MaterialTheme.typography
+    // Half the screen at most: a long value wraps (end-aligned) and the label keeps the other half. Reads the
+    // configuration only, so the row stays a plain Row.
+    val maxValueWidth = LocalConfiguration.current.screenWidthDp.dp / 2
     Row(
         modifier
             .fillMaxWidth()
@@ -214,7 +218,7 @@ fun ValueRow(
             style = typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
             color = if (valueColor == Color.Unspecified) t.textPrimary else valueColor,
             textAlign = TextAlign.End,
-            modifier = Modifier.padding(start = 12.dp),
+            modifier = Modifier.widthIn(max = maxValueWidth).padding(start = 12.dp),
         )
         if (valueNote != null) {
             Text(

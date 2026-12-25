@@ -62,6 +62,7 @@ fun AccountsScreen(
     val listedCurrencies by remember { repository.observeAccountCurrencies() }.collectAsState(initial = emptyMap())
     val entryCurrencies by remember { repository.observeEntryCurrencies() }.collectAsState(initial = emptyMap())
     val used by remember { repository.observeUsedStores() }.collectAsState(initial = null)
+    val potParts by remember { repository.observePotParts() }.collectAsState(initial = emptyList())
     val ready = currencyBalances != null && used != null
     val main = mainCurrencyCode
     val open = accounts.filter { !it.closed }
@@ -254,7 +255,15 @@ fun AccountsScreen(
             modifier = Modifier.tapHaptics(),
             onDismissRequest = { closeStore = null },
             title = { Text(stringResource(R.string.acc_close_title, name)) },
-            text = { Text(stringResource(R.string.acc_close_message)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.acc_close_message))
+                    // Closing takes the money set aside here out of its pots, so the dialog says so.
+                    if (potParts.any { it.store == store && it.cents != 0L }) {
+                        Text(stringResource(R.string.pots_close_account_note), modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     // The dialog closes before the repository call, so it never shows a name the account no longer has.
@@ -292,8 +301,11 @@ fun AccountsScreen(
             text = { Text(stringResource(R.string.acc_delete_message)) },
             confirmButton = {
                 TextButton(onClick = {
-                    deleteStore = null
-                    scope.launch { repository.deleteAccount(store) }
+                    // A second tap finds the dialog closed: the account is deleted once.
+                    if (deleteStore != null) {
+                        deleteStore = null
+                        scope.launch { repository.deleteAccount(store) }
+                    }
                 }) { Text(stringResource(R.string.edit_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {

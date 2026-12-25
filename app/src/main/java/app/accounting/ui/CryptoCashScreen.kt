@@ -25,7 +25,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -171,7 +170,7 @@ fun CryptoTransferEditScreen(
         repository.ensureRates(currency, date, fetch = NO_NETWORK)
     },
 ) {
-    val scope = rememberCoroutineScope()
+    val once = rememberWriteOnce()
     val accounts = rememberAccounts(repository)
 
     // The loaded transfer; null until loaded in edit mode, so that Save cannot insert over an unloaded row.
@@ -277,7 +276,7 @@ fun CryptoTransferEditScreen(
         submitted = true
         if (!loaded || amount == null || amount <= 0L || decimalsError || foreignMissing) return
         val signed = if (deposit) amount else -amount
-        scope.launch {
+        once.launch {
             if (existing == null) {
                 repository.addCryptoTransfer(date, signed, note, store, foreign)
             } else {
@@ -458,7 +457,7 @@ fun CryptoTransferEditScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch {
+                    once.launch {
                         repository.deleteCryptoTransfer(existing.id)
                         onDone()
                     }

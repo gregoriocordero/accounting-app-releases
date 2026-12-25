@@ -313,6 +313,20 @@ interface ExpenseDao {
 
     @Query("UPDATE expenses SET categoryId = :toId WHERE categoryId = :fromId")
     suspend fun moveCategory(fromId: Long, toId: Long)
+
+    /** Rows paid from a pot, newest first: that pot's activity. */
+    @Query("SELECT * FROM expenses WHERE potId = :potId ORDER BY date DESC, id DESC")
+    fun observePotExpenses(potId: Long): Flow<List<ExpenseEntity>>
+
+    @Query("SELECT * FROM expenses WHERE potId IS NOT NULL")
+    fun observePotted(): Flow<List<ExpenseEntity>>
+
+    @Query("SELECT * FROM expenses WHERE potId IS NOT NULL")
+    suspend fun getPotted(): List<ExpenseEntity>
+
+    /** Frees the expenses a pot paid: they keep their amount and account. */
+    @Query("UPDATE expenses SET potId = NULL, potCents = NULL WHERE potId = :potId")
+    suspend fun clearPot(potId: Long)
 }
 
 @Dao
@@ -526,5 +540,69 @@ interface PriceDao {
     suspend fun insertAll(prices: List<PriceEntity>)
 
     @Query("DELETE FROM prices")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface PotDao {
+    @Query("SELECT * FROM pots ORDER BY id")
+    fun observeAll(): Flow<List<PotEntity>>
+
+    @Query("SELECT * FROM pots ORDER BY id")
+    suspend fun getAll(): List<PotEntity>
+
+    @Query("SELECT * FROM pots WHERE id = :id")
+    suspend fun getById(id: Long): PotEntity?
+
+    @Insert
+    suspend fun insert(pot: PotEntity): Long
+
+    @Insert
+    suspend fun insertAll(pots: List<PotEntity>)
+
+    @Update
+    suspend fun update(pot: PotEntity)
+
+    @Query("DELETE FROM pots WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM pots")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface PotMoveDao {
+    @Query("SELECT * FROM pot_moves ORDER BY id")
+    fun observeAll(): Flow<List<PotMoveEntity>>
+
+    @Query("SELECT * FROM pot_moves ORDER BY id")
+    suspend fun getAll(): List<PotMoveEntity>
+
+    /** Moves of one pot, newest first. */
+    @Query("SELECT * FROM pot_moves WHERE potId = :potId ORDER BY date DESC, id DESC")
+    fun observeForPot(potId: Long): Flow<List<PotMoveEntity>>
+
+    @Query("SELECT * FROM pot_moves WHERE id = :id")
+    suspend fun getById(id: Long): PotMoveEntity?
+
+    @Insert
+    suspend fun insert(move: PotMoveEntity): Long
+
+    @Insert
+    suspend fun insertAll(moves: List<PotMoveEntity>)
+
+    @Update
+    suspend fun update(move: PotMoveEntity)
+
+    @Query("DELETE FROM pot_moves WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM pot_moves WHERE potId = :potId")
+    suspend fun deleteForPot(potId: Long)
+
+    @Query("DELETE FROM pot_moves WHERE store = :store")
+    suspend fun deleteForStore(store: Store)
+
+    @Query("DELETE FROM pot_moves")
     suspend fun deleteAll()
 }

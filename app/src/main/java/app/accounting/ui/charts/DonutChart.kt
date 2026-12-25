@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.accounting.ui.appColors
 import app.accounting.ui.formatCents
+import app.accounting.ui.mainCurrencyCode
 import app.accounting.ui.components.commonLabelSize
 import app.accounting.ui.components.dimCents
 import kotlin.math.PI
@@ -56,7 +57,7 @@ internal data class DonutFrame(val slices: List<DonutSlice>, val cents: Long)
  * When [slices] or [centerCents] change, the ring morphs over about 450 ms: each slot (rank) keeps its
  * colour and its arc grows or shrinks; a new slot grows from 0, a gone one shrinks to 0. With [centerCents]
  * set, the centre counts from the old total to the new one (shown as [formatCents]). The semantics
- * description always holds the final values.
+ * description always holds the final values. [currency] is the one every figure is written in (the main currency by default).
  */
 @Composable
 fun DonutChart(
@@ -65,12 +66,13 @@ fun DonutChart(
     centerValue: String,
     modifier: Modifier = Modifier,
     centerCents: Long? = null,
+    currency: String = mainCurrencyCode,
 ) {
     val colors = appColors()
     val drawn = slices.filter { it.valueCents > 0 }
     val description = buildString {
         append(centerTop).append(' ').append(centerValue)
-        drawn.forEach { append(". ").append(it.label).append(' ').append(formatCents(it.valueCents)) }
+        drawn.forEach { append(". ").append(it.label).append(' ').append(formatCents(it.valueCents, currency = currency)) }
     }
     val target = remember(slices, centerCents) { DonutFrame(slices, centerCents ?: 0L) }
     var from by remember { mutableStateOf(target) }
@@ -87,7 +89,7 @@ fun DonutChart(
     val frame = donutFrameBetween(from, to, progress.value)
     // The ring's fill: 1 while the ring holds slices, 0 when empty; it fades between the two sides.
     val fill = lerpFloat(if (from.slices.hasValue()) 1f else 0f, if (to.slices.hasValue()) 1f else 0f, progress.value)
-    val centerShown = if (centerCents != null) formatCents(frame.cents) else centerValue
+    val centerShown = if (centerCents != null) formatCents(frame.cents, currency = currency) else centerValue
     BoxWithConstraints(
         modifier
             .size(DONUT_SIZE)
