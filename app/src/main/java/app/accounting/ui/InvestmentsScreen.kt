@@ -313,7 +313,7 @@ fun InvestmentsScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(appColors().background)) {
-        // Landscape phones have little height: the Add trade button then scrolls with the content instead of taking a fixed row.
+        // Short windows (under 480 dp high, such as a tablet in split screen) have little height: the Add trade button then scrolls with the content instead of taking a fixed row.
         val shortScreen = maxHeight < 480.dp
         val addTrade: @Composable () -> Unit = {
             Column(Modifier.screenPadding().fillMaxWidth().padding(top = 16.dp, bottom = 24.dp)) {

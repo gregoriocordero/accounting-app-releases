@@ -1,0 +1,1 @@
+L'app ora resta in verticale quando giri il telefono: non passa più al formato orizzontale. Sui tablet con Android 16 può ancora ruotare. I tuoi dati restano.

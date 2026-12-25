@@ -116,7 +116,7 @@ fun HomeScreen(
                     }
                 }
             }
-            // Landscape phones have little height: the gap is small on wide screens.
+            // Wide screens (600 dp and up, such as a tablet turned sideways) have little height: the gap is small there.
             BoxWithConstraints { Spacer(Modifier.height(if (maxWidth >= 600.dp) 8.dp else 56.dp)) }
             Column(Modifier.fillMaxWidth().tourTarget(TourKeys.HOME_ACCOUNTS)) {
                 HeroAmount(
@@ -164,7 +164,7 @@ fun HomeScreen(
                 }
             }
         }
-        // Fixed at the bottom. Wide screens (landscape) put all buttons in one row; the width is the screen's, before the margins.
+        // Fixed at the bottom. Wide screens (600 dp and up, such as a tablet turned sideways) put all buttons in one row; the width is the screen's, before the margins.
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).tourTarget(TourKeys.HOME_BUTTONS)) {
             val expense = stringResource(R.string.add_expense)
             val wide = maxWidth >= 600.dp

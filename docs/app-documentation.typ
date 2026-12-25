@@ -17,7 +17,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: App documentation]
   #v(0.4cm)
-  #text(size: 12pt)[Version 3.2.1 for Android]
+  #text(size: 12pt)[Version 3.2.2 for Android]
   #v(1.2cm)
 ]
 
@@ -67,6 +67,8 @@ The *bottom bar*#idx("Bottom bar") has five tabs: *Home*, *Summary* (*Riepilogo*
 Every total shown in a tab opens the entries behind it (see @movements). *Swipe.*#idx("Swipe") On the bottom bar, swipe left for the next tab and right for the previous one, in the order of the bar. There is no wrap-around, and the *Investments* tab is skipped when it is off. A swipe needs a drag longer than 48 dp. On *Summary*, *Trends* (monthly view) and *Activity*, a swipe anywhere on the page changes the period instead (see those sections). The whole page slides along with the finger when the tab changes: the next tab comes in from the right. A change of month or year moves only the period name and the data (the *Activity* list, the *Trends* charts); the title, the switches and the arrows stay still. On *Summary* the chart changes shape to the figures of the new period, and the total in its centre counts to the new value.
 
 Forms, *Settings* and its pages, and the stock, coin, other-investments and cash pages are full-screen with no bottom bar. The back arrow, the back gesture and the phone's back button return you to the previous screen.
+
+On a phone the app stays upright when you turn it sideways, even with rotation on, and it does not switch to landscape.#idx("Screen orientation") On a tablet it can still turn. The file picker belongs to the phone, not to the app, so it may turn.
 
 *Double tap.*#idx("Double tap", "tab") Tap a tab at the bottom twice quickly to bring its page back to its default layout, scrolled to the top: *Summary* (*Riepilogo*) shows *Spent* (*Speso*) and *Month* (*Mese*) for the current month; *Trends* (*Andamento*) shows *Month* and *All* (*Tutti*) for the current year, with the category the app chooses, and keeps the *Bars* or *Lines* choice; *Activity* (*Movimenti*) shows the current month and *All*, with the search closed; *Investments* (*Investimenti*) shows *Stocks* (*Azioni*); *Pots* (*Salvadanai*) and *Home* only scroll to the top. The double tap works on the open tab and on another tab, where the first tap opens it. A single tap does nothing extra on the open tab, and it is not delayed. Nothing you entered or set changes, and the double tap is off during the first-run tour.
 
@@ -466,7 +468,7 @@ With *App lock* on, the app asks for the unlock at start and when you return aft
 
 *Help*#idx("Help") (*Aiuto*) has three rows. *Show the tour*#idx("Show the tour") (*Mostra la guida*) replays the first-run tour (see @tour). *User manual*#idx("User manual") (*Manuale d'uso*) and *App documentation*#idx("App documentation") (*Documentazione dell'app*), whose supporting line reads "PDF, opens in the browser" (*PDF, si apre nel browser*), open the PDF attached to the release of your installed version. They need an internet connection.
 
-*About*#idx("About") (*Informazioni*) shows the app name and its version, for example *Version 3.2.1*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
+*About*#idx("About") (*Informazioni*) shows the app name and its version, for example *Version 3.2.2*. Below it are *Check for updates* (see @updates), the switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), off by default, and *Releases* (*Versioni*), which opens the public releases page in the browser, and the line "Your data stays on this phone." (*I tuoi dati restano su questo telefono.*)
 
 // ---------------------------------------------------------------- 9.1 Categories
 == Accounts <accounts>
@@ -722,7 +724,7 @@ How the rows are read:
 - If you have the latest version, "You have the latest version" appears. If the check fails, "Could not check for updates. Check your connection." appears.
 - The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in the same group, is off by default, also after an update. Turned on, the app also checks once a day when it starts and shows the same dialog. *Later* hides that version from the automatic check only, and a manual check still reports it.
 - While the switch is off, the app sends no request by itself. Instead, a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) appears at a start seven or more days after the later of the last check and the last reminder, with the text "A week has passed. This app checks for updates only when you ask it to." *Check now* (*Controlla ora*) runs the check, and *Later* (*Più tardi*) waits another week. The first start never shows it, and neither does a start with the tour.
-- After an update, a dialog *What's new in version 3.2.1* (*Novità della versione 3.2.1*) shows the notes of the installed version once, in the app's language, without an internet connection; *OK* closes it. If versions were skipped, their notes come too, newest first, each under its number.#idx("Update the app", "what's new")
+- After an update, a dialog *What's new in version 3.2.2* (*Novità della versione 3.2.2*) shows the notes of the installed version once, in the app's language, without an internet connection; *OK* closes it. If versions were skipped, their notes come too, newest first, each under its number.#idx("Update the app", "what's new")
 - An update keeps your entries, categories, rules, opening balances and trades. Before it, the app saves a copy of its database on the phone and keeps the three most recent copies. Version 2.5.2 installs over 2.5.1 or older like any update. Version 3.0.0 is a new app (new application ID): it installs next to the old one, and it moves the data itself on its first start (see the *Move to version 3.0.0* section of the user manual). Only *Automatic backup* must be set again, with a file.
 
 // ---------------------------------------------------------------- 10. Privacy

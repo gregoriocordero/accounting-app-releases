@@ -18,7 +18,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 3.2.1 for Android]
+  #text(size: 12pt)[Version 3.2.2 for Android]
   #v(1.2cm)
 ]
 
@@ -46,7 +46,7 @@ Your data stays on the phone. The app needs no account and no internet connectio
 + If Android asks whether this browser may install apps, allow it, then open the downloaded file.
 + Tap *Install*#idx("Install the app"), then open *Accounting* from the list of apps.
 
-The app needs Android 8.0 or later.
+The app needs Android 8.0 or later. On a phone the app stays upright when you turn it sideways; on a tablet it can still turn, and the file picker belongs to the phone, so it may turn.
 
 *Warning:* install only the release file from the releases page, never a debug build (`app-debug.apk`). A debug build is signed with another key, so the official releases cannot be installed over it. To switch, uninstall the debug build first. Uninstalling deletes all the data on the phone, so import your workbook again afterwards (see *Import step by step*).
 
@@ -150,7 +150,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 
 *Later* (*Più tardi*) in that dialog skips this version, and the app offers a newer one later.
 
-After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.2.1* (*Novità della versione 3.2.1*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
+After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.2.2* (*Novità della versione 3.2.2*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
 
 The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in *About* (*Informazioni*) in *Settings*, is off by default, also after an update. Turn it on to check once a day, when the app opens. While it is off, the app contacts GitHub only when you tap *Check for updates*. It also reminds you once a week: a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) offers *Check now* (*Controlla ora*), which runs the check, or *Later* (*Più tardi*), which waits another week. The reminder does not show at the first start or while the tour runs.
 

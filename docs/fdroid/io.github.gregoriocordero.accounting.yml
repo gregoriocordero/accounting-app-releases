@@ -16,9 +16,9 @@ Repo: https://github.com/gregoriocordero/accounting-app-releases.git
 Binaries: https://github.com/gregoriocordero/accounting-app-releases/releases/download/v%v/accounting-%v.apk
 
 Builds:
-  - versionName: 3.2.0
-    versionCode: 30200
-    commit: 300ef6c19223f5be84ccedc6e2cca94e1ce7d68d
+  - versionName: 3.2.1
+    versionCode: 30201
+    commit: 2bca71747535cf36fd328627573be4978d0a6648
     subdir: app
     gradle:
       - yes
@@ -27,5 +27,5 @@ AllowedAPKSigningKeys: 87376ef0da3be5e0eb7cabc33103121f13e4b20e34f7629f045c442be
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 3.2.0
-CurrentVersionCode: 30200
+CurrentVersion: 3.2.1
+CurrentVersionCode: 30201
