@@ -156,4 +156,13 @@ class CategoryPickerSearchTest {
         scrollDialogTo(health)
         composeRule.onNode(hasText(health) and isSelectable() and hasAnyAncestor(isDialog())).assertIsSelected()
     }
+
+    @Test
+    fun theFormsPickerHasNoAllLine() {
+        show()
+        openPicker()
+        scrollDialogTo(groceries)
+        composeRule.onNode(hasText(groceries) and hasClickAction() and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        composeRule.onAllNodes(hasText(str(R.string.activity_filter_all)) and hasClickAction() and hasAnyAncestor(isDialog())).assertCountEquals(0)
+    }
 }

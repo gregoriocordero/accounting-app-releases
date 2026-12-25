@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.collapse
@@ -107,6 +108,7 @@ class ActivityState(
     query: String = "",
     searchOpen: Boolean = false,
     yearsOpen: Boolean = false,
+    categoryId: Long? = null,
 ) {
     var month by mutableStateOf(month)
     var filterIndex by mutableStateOf(filterIndex)
@@ -114,6 +116,8 @@ class ActivityState(
     var searchOpen by mutableStateOf(searchOpen)
     // The search total's year rows are shown (the Total row opens them).
     var yearsOpen by mutableStateOf(yearsOpen)
+    // The category the search results are narrowed to; null is all categories. Not stored anywhere else.
+    var categoryId by mutableStateOf(categoryId)
 
     /** Back to the values of a new state: this month, all entries, no search. */
     fun reset() {
@@ -123,16 +127,18 @@ class ActivityState(
         query = fresh.query
         searchOpen = fresh.searchOpen
         yearsOpen = fresh.yearsOpen
+        categoryId = fresh.categoryId
     }
 
     companion object {
         val Saver = listSaver<ActivityState, Any>(
-            save = { listOf(it.month.toString(), it.filterIndex, it.query, it.searchOpen, it.yearsOpen) },
+            // The category is the sixth value, left out when no category is chosen.
+            save = { listOfNotNull(it.month.toString(), it.filterIndex, it.query, it.searchOpen, it.yearsOpen, it.categoryId) },
             restore = {
                 // Four values come from the version before yearsOpen: they restore with the years closed.
                 ActivityState(
                     YearMonth.parse(it[0] as String), it[1] as Int, it[2] as String, it[3] as Boolean,
-                    it.getOrNull(4) as? Boolean ?: false,
+                    it.getOrNull(4) as? Boolean ?: false, it.getOrNull(5) as? Long,
                 )
             },
         )
@@ -234,7 +240,8 @@ fun ActivityScreen(
     // Set by the search icon, so the field takes focus when it opens (not when the screen comes back after an entry).
     var focusOnOpen by remember { mutableStateOf(false) }
 
-    val categories by remember { repository.observeCategories() }.collectAsState(initial = emptyList())
+    val categoriesOrNull by remember { repository.observeCategories() }.collectAsState(initial = null)
+    val categories = categoriesOrNull.orEmpty()
     // Every month's rows, collected only while a query is typed.
     val allRowsOrNull by remember(searching) {
         if (searching) repository.observeAllRows() else flowOf<List<ExpenseEntity>?>(null)
@@ -245,10 +252,12 @@ fun ActivityScreen(
     val accounts = accountsOrNull.orEmpty()
     val peers = peersOrNull.orEmpty()
     val categoriesById = remember(categories) { categories.associateBy { it.id } }
-    val searchLoaded = allRowsOrNull != null && accountsReady
+    val context = LocalContext.current
+    val sortedCategories = remember(categories) { categories.sortedForDisplay(context) }
+    val searchLoaded = allRowsOrNull != null && accountsReady && categoriesOrNull != null
     // Matched on the labels the rows show, which need the string resources, so this runs in composition.
     val pattern = remember(query) { SearchPattern(query) }
-    val hits = if (searching && searchLoaded) {
+    val matches = if (searching && searchLoaded) {
         allRowsOrNull.orEmpty().filter { e ->
             filter.matches(e.kind) && matchesSearch(
                 pattern,
@@ -265,6 +274,10 @@ fun ActivityScreen(
     } else {
         emptyList()
     }
+    // The categories of the matches. A chosen category that is not among them is not applied, so the results never empty by it.
+    val present = matches.map { it.categoryId }.distinct()
+    val category = state.categoryId?.takeIf { it in present }
+    val hits = if (category == null) matches else matches.filter { it.categoryId == category }
     val searchDayFormat = remember { DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault()) }
     val filterNames = listOf(
         stringResource(R.string.activity_filter_all),
@@ -331,6 +344,7 @@ fun ActivityScreen(
                             state.query = ""
                             state.searchOpen = false
                             state.yearsOpen = false
+                            state.categoryId = null
                         },
                         modifier = Modifier.size(48.dp),
                     ) {
@@ -355,6 +369,34 @@ fun ActivityScreen(
             val toggleYears = {
                 state.yearsOpen = !state.yearsOpen
                 if (state.yearsOpen) searchListState.requestScrollToItem(0)
+            }
+            // The category filter shows only when the matches hold two or more categories (null counts as one).
+            var categoryPickerOpen by rememberSaveable { mutableStateOf(false) }
+            if (present.size > 1) {
+                ValueRow(
+                    label = stringResource(R.string.edit_category),
+                    value = category?.let { id -> categoriesById[id]?.let { categoryLabel(it) } } ?: stringResource(R.string.activity_filter_all),
+                    onClick = { categoryPickerOpen = true },
+                    chevron = true,
+                )
+            }
+            if (categoryPickerOpen) {
+                val pickAll = {
+                    state.categoryId = null
+                    categoryPickerOpen = false
+                    searchListState.requestScrollToItem(0)
+                }
+                CategoryPickerDialog(
+                    categories = sortedCategories.filter { it.id in present },
+                    selectedId = category,
+                    onPick = {
+                        state.categoryId = it
+                        categoryPickerOpen = false
+                        searchListState.requestScrollToItem(0)
+                    },
+                    onDismiss = { categoryPickerOpen = false },
+                    onAll = pickAll,
+                )
             }
             if (hits.isNotEmpty()) {
                 val total = signedTotalText(movementsTotal(hits, expensesOnly = false))

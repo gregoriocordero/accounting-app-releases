@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -577,13 +578,18 @@ fun TransactionEditScreen(
  * The query starts empty each time: the dialog is in the tree only while it is open. The keyboard does not open by itself.
  */
 @Composable
-private fun CategoryPickerDialog(
+internal fun CategoryPickerDialog(
     categories: List<CategoryEntity>,
     selectedId: Long?,
     onPick: (Long) -> Unit,
     onDismiss: () -> Unit,
+    // Set by the Activity search only: a first "All" line while the query is blank; the forms pass none.
+    onAll: (() -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    // A new query starts at the top, so the "All" line is seen (Activity search only; the forms keep their list).
+    LaunchedEffect(query) { if (onAll != null) listState.requestScrollToItem(0) }
     AlertDialog(
         modifier = Modifier.tapHaptics(),
         onDismissRequest = onDismiss,
@@ -601,7 +607,12 @@ private fun CategoryPickerDialog(
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
                 }
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                LazyColumn(Modifier.heightIn(max = 360.dp), state = listState) {
+                    if (onAll != null && query.isBlank()) {
+                        item {
+                            CategoryOption(label = stringResource(R.string.activity_filter_all), selected = selectedId == null, onClick = onAll)
+                        }
+                    }
                     items(shown, key = { it.id }) { c ->
                         CategoryOption(label = categoryLabel(c), selected = c.id == selectedId, onClick = { onPick(c.id) })
                     }

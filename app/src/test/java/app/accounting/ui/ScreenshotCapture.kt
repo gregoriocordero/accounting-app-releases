@@ -826,13 +826,14 @@ class ScreenshotCapture {
             tab(R.string.activity_title)
             awaitText("Bakery bread")
             // A bakery in the previous year (10 June), so the search total spans two years: its year rows are opened for the shot.
+            // It is filed under Groceries, not Other like the other bakeries, so the search shows the Category row with two categories.
             runBlocking {
                 repo.addExpense(
                     ExpenseEntity(
                         date = LocalDate.of(LocalDate.now().year - 1, 6, 10),
                         amountCents = 1_000,
                         description = "Bakery",
-                        categoryId = db.categoryDao().findByKey(OTHER_CATEGORY_KEY)!!.id,
+                        categoryId = db.categoryDao().findByKey("GROCERIES")!!.id,
                         store = Store.BANK,
                         method = PaymentMethod.DIRECT,
                         source = Source.MANUAL,

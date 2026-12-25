@@ -18,7 +18,7 @@
   #v(2.5cm)
   #text(size: 24pt, weight: "bold")[Accounting App: User manual]
   #v(0.4cm)
-  #text(size: 12pt)[Version 3.2.3 for Android]
+  #text(size: 12pt)[Version 3.2.4 for Android]
   #v(1.2cm)
 ]
 
@@ -150,7 +150,7 @@ Move to the next or previous tab, or to another month or year, with a swipe inst
 
 *Later* (*Più tardi*) in that dialog skips this version, and the app offers a newer one later.
 
-After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.2.3* (*Novità della versione 3.2.3*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
+After an update, the app shows once what is new in the version you installed: the dialog *What's new in version 3.2.4* (*Novità della versione 3.2.4*) with the notes, in your language, without an internet connection. Tap *OK* to close it.#idx("Update the app", "what's new")
 
 The switch *Check for updates automatically* (*Controlla gli aggiornamenti automaticamente*), in *About* (*Informazioni*) in *Settings*, is off by default, also after an update. Turn it on to check once a day, when the app opens. While it is off, the app contacts GitHub only when you tap *Check for updates*. It also reminds you once a week: a dialog *Check for updates?* (*Controllare gli aggiornamenti?*) offers *Check now* (*Controlla ora*), which runs the check, or *Later* (*Più tardi*), which waits another week. The reminder does not show at the first start or while the tour runs.
 
@@ -647,10 +647,11 @@ Find an entry by its words or its amount, whatever its month.
 + In the field *Search entries* (*Cerca movimenti*), type what you remember. Every word must match, in any order. A word can be a piece of a word: `cof` finds `Coffee`. Capitals and accents do not matter. A word can also be an amount, such as `12.50`. A star (`*`) stands for any text, and a question mark (`?`) for one character: `sup*ket` finds `Supermarket`. The results come from all months, newest first.
 + Read the total, above the results: "Total · 2 entries" (*Totale · 2 movimenti*)#idx("Activity", "search total") is the sum of every listed row, in the main currency. Money in and refunds are plus; money out and spending are minus. Rows found by category, account or amount count too. For example, a coffee of 12.50 and a refund of 2.00 found by `cof` give a total of −10.50. The two rows of a transfer between two of your accounts, when both are listed, cancel out; between two foreign currencies a small difference can remain. An amount in another currency counts at its value in the main currency. The filters in the next step change the total. Tap the total to see one line per year, with its number of entries and its sum, such as "2026 · 6 entries" (*2026 · 6 movimenti*).#idx("Activity", "search total by year") The years follow the chips and add up to the total. Tap the total again to close them. When all the results are of one year, the total has no arrow.
 + Optional: tap *All* (*Tutti*), *Spent* (*Spese*), *Earned* (*Entrate*) or *Transfers* (*Trasferimenti*). The filter still applies to the results.#idx("Activity", "filters")
++ Optional: to see one category only, tap the row *Category* (*Categoria*) above the total. Choose a category, or *All* (*Tutti*) to see all again. The row shows only when the results hold two or more categories. The list holds only the categories found in the results. Transfers and opening balances have no category, so they show only under *All*.#idx("Activity", "category filter")
 + Tap a result to open its form (see *Edit or delete an entry*).
-+ To leave the search, tap the X, named *Close search* (*Chiudi ricerca*). The X empties the total and closes the years, and the total is not saved.
++ To leave the search, tap the X, named *Close search* (*Chiudi ricerca*). The X empties the total, closes the years and clears the category choice. The total is not saved.
 
-#shot("activity_search.png", [The *Activity* tab with a search open. Its results come from all months, and the total is above them, with its years open.])
+#shot("activity_search.png", [The *Activity* tab with a search open: the results of all months, the *Category* row, and the total above them, with its years open.])
 
 *Result:* the list shows the matching entries, from any month. When nothing matches, "No results" (*Nessun risultato*) appears.
 
