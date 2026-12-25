@@ -6,6 +6,7 @@ import app.accounting.data.AccountingRepository
 import app.accounting.data.AppDatabase
 import app.accounting.data.ExpenseEntity
 import app.accounting.model.PaymentMethod
+import app.accounting.model.RateState
 import app.accounting.model.Source
 import app.accounting.model.Store
 import app.accounting.model.TxKind
@@ -90,5 +91,24 @@ class ActivityRowsTest {
         assertEquals("+" + formatCents(120000), signedAmountText(spent.copy(amountCents = 120000, kind = TxKind.INCOME)))
         assertEquals("−" + formatCents(5000), signedAmountText(spent.copy(amountCents = -5000, kind = TxKind.TRANSFER)))
         assertEquals("+" + formatCents(5000), signedAmountText(spent.copy(amountCents = 5000, kind = TxKind.OPENING)))
+    }
+
+    @Test
+    fun signedTotalOfTheListedRows() {
+        val date = LocalDate.of(2030, 1, 1)
+        // Spending 120.00 and a refund of 20.00: the total is spending minus refunds.
+        val spending = row(date, 12000, TxKind.EXPENSE, null)
+        val refund = row(date, -2000, TxKind.EXPENSE, null)
+        assertEquals("−" + formatCents(10000), signedTotalText(movementsTotal(listOf(spending, refund), expensesOnly = false)))
+        // An earning of 150.00 makes the total positive: plus sign.
+        val earning = row(date, 15000, TxKind.INCOME, null)
+        assertEquals("+" + formatCents(5000), signedTotalText(movementsTotal(listOf(spending, refund, earning), expensesOnly = false)))
+        // The two rows of a transfer between accounts cancel: zero, no sign.
+        val out = row(date, -5000, TxKind.TRANSFER, null)
+        val into = row(date, 5000, TxKind.TRANSFER, null)
+        assertEquals(formatCents(0), signedTotalText(movementsTotal(listOf(out, into), expensesOnly = false)))
+        // A row in another currency counts with its main-currency amount (amountCents), not nativeCents.
+        val foreign = spending.copy(amountCents = 2000, currency = "USD", nativeCents = 2500, rateState = RateState.FINAL)
+        assertEquals("−" + formatCents(2000), signedTotalText(movementsTotal(listOf(foreign), expensesOnly = false)))
     }
 }

@@ -5,4 +5,8 @@
     <string name="search_hint">Cerca movimenti</string>
     <string name="search_no_results">Nessun risultato</string>
     <string name="search_close">Chiudi ricerca</string>
+    <plurals name="search_total">
+        <item quantity="one">Totale · %1$d movimento</item>
+        <item quantity="other">Totale · %1$d movimenti</item>
+    </plurals>
 </resources>

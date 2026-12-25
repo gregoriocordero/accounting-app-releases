@@ -7,7 +7,7 @@ Accounting keeps track of your personal money: the balance of each account, spen
 * Summary and trends: a donut chart of spending or earnings per category, and bar or line charts of the balance, earned and spent, and saved, per month or per year.
 * Several currencies: a main currency for the totals, and accounts or entries in other currencies, converted with the exchange rate of the day before the entry.
 * Stocks, ETFs and crypto: holdings with average cost, realized and unrealized gains, and a Crypto sub-tab for the deposits and withdrawals on the exchange.
-* Search: find entries in every month by description, category, account, payment method or amount. Several words in any order, pieces of words and wildcards (* and ?) work. Choose a category by typing part of its name.
+* Search: find entries in every month by description, category, account, payment method or amount. Several words in any order, pieces of words and wildcards (* and ?) work. Choose a category by typing part of its name. While a search is open, its total is shown.
 * Import from an Excel workbook or from a Cashew CSV export, with a preview before anything is saved.
 * Export and restore: one zip file with all your data. Automatic backup every day, every week or every month, to a file you choose.
 * App lock: asks for your fingerprint, face or screen lock.

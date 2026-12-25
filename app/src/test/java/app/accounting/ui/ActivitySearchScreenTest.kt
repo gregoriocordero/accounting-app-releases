@@ -99,6 +99,15 @@ class ActivitySearchScreenTest {
         composeRule.waitForIdle()
     }
 
+    /** The total label for [n] listed rows, e.g. "Total · 2 entries". */
+    private fun totalLabel(n: Int): String = composeRule.activity.resources.getQuantityString(R.plurals.search_total, n, n)
+
+    /** The total's value node: the amount text also occurs in a result row, which is clickable, so the total is the one that is not. */
+    private fun totalValue(cents: Long) = hasText(signedTotalText(cents)) and !hasClickAction()
+
+    /** Any node whose text holds the localized total word and separator ("Total ·" / "Totale ·"), so no other text matches. */
+    private fun totalWord() = hasText(totalLabel(1).substringBefore(" · ") + " ·", substring = true)
+
     @Test
     fun searchFindsOtherMonthsFiltersAndKeepsTheQueryAfterAnEntry() {
         seedRows()
@@ -109,6 +118,11 @@ class ActivitySearchScreenTest {
         composeRule.onNodeWithContentDescription(str(R.string.search_open)).performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("bakery")
         composeRule.waitUntilAtLeastOneExists(hasText("Bakery") and hasClickAction(), timeoutMillis = 10_000)
+
+        // Both rows match: the total is +10.00 (-10.00 spent, +20.00 earned), the label says 2 entries.
+        composeRule.waitUntilAtLeastOneExists(hasText(totalLabel(2)), timeoutMillis = 10_000)
+        composeRule.onAllNodes(hasText(totalLabel(2))).assertCountEquals(1)
+        composeRule.onAllNodes(totalValue(1_000)).assertCountEquals(1)
 
         // Last month's row is found; the month selector is gone; the day header names the year.
         composeRule.onNode(hasText("Bakery") and hasClickAction()).assertIsDisplayed()
@@ -123,25 +137,37 @@ class ActivitySearchScreenTest {
         composeRule.onNode(hasText(str(R.string.activity_filter_spent)) and hasClickAction()).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText("Bakery") and hasClickAction(), timeoutMillis = 10_000)
         composeRule.onAllNodes(hasText("Bakery sale")).assertCountEquals(0)
+        // Spent: only the Bakery expense, the total is -10.00 and the label says 1 entry.
+        composeRule.waitUntilAtLeastOneExists(hasText(totalLabel(1)), timeoutMillis = 10_000)
+        composeRule.onAllNodes(hasText(totalLabel(1))).assertCountEquals(1)
+        composeRule.onAllNodes(totalValue(-1_000)).assertCountEquals(1)
         composeRule.onNode(hasText(str(R.string.activity_filter_all)) and hasClickAction()).performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText(totalLabel(2)), timeoutMillis = 10_000)
 
-        // A miss shows "No results".
+        // A miss shows "No results" and no total at all.
         composeRule.onNode(hasSetTextAction()).performTextReplacement("zzz")
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.search_no_results)), timeoutMillis = 10_000)
+        composeRule.onAllNodes(totalWord()).assertCountEquals(0)
 
-        // Open the row, come back: the query and the results are still there.
+        // Open the row, come back: the query, the results and the total are still there.
         composeRule.onNode(hasSetTextAction()).performTextReplacement("bakery")
         composeRule.waitUntilAtLeastOneExists(hasText("Bakery") and hasClickAction(), timeoutMillis = 10_000)
+        composeRule.waitUntilAtLeastOneExists(hasText(totalLabel(2)), timeoutMillis = 10_000)
         composeRule.onNode(hasText("Bakery") and hasClickAction()).performClick()
         composeRule.waitUntilAtLeastOneExists(hasText(str(R.string.edit_save)), timeoutMillis = 10_000)
         back()
         composeRule.waitUntilAtLeastOneExists(hasSetTextAction(), timeoutMillis = 10_000)
         composeRule.onNode(hasSetTextAction()).assert(hasText("bakery"))
         composeRule.onNode(hasText("Bakery") and hasClickAction()).assertIsDisplayed()
+        composeRule.waitUntilAtLeastOneExists(hasText(totalLabel(2)), timeoutMillis = 10_000)
+        composeRule.onAllNodes(hasText(totalLabel(2))).assertCountEquals(1)
+        composeRule.onAllNodes(totalValue(1_000)).assertCountEquals(1)
 
-        // Close clears the query and brings back the month view.
+        // Close clears the query and brings back the month view; the total goes with the search.
         composeRule.onNodeWithContentDescription(str(R.string.search_close)).performClick()
         composeRule.onNodeWithContentDescription(str(R.string.month_previous)).assertIsDisplayed()
         composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        composeRule.onAllNodes(hasText(totalLabel(2))).assertCountEquals(0)
+        composeRule.onAllNodes(totalWord()).assertCountEquals(0)
     }
 }

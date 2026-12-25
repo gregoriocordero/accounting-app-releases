@@ -1,0 +1,1 @@
+La ricerca in Movimenti mostra il totale dei movimenti trovati: le entrate si sommano, le spese si sottraggono. Il totale non viene salvato e si cancella chiudendo la ricerca. I tuoi dati restano.

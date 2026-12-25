@@ -7,7 +7,7 @@ Contabilità tiene traccia del tuo denaro personale: il saldo di ogni conto, le 
 * Riepilogo e Andamento: un grafico ad anello delle spese o delle entrate per categoria, e grafici a barre o a linee di saldo, entrate e spese, risparmiato, per mese o per anno.
 * Più valute: una valuta principale per i totali, e conti o voci in altre valute, convertiti con il tasso di cambio del giorno precedente alla voce.
 * Azioni, ETF e cripto: posizioni con costo medio, guadagni e perdite realizzati e non realizzati, e la scheda Cripto per i depositi e i prelievi dalla piattaforma di scambio.
-* Cerca movimenti: trova le voci di tutti i mesi per descrizione, categoria, conto, metodo di pagamento o importo. Parole in qualsiasi ordine, pezzi di parole e jolly (* e ?) funzionano. Scegli una categoria scrivendo una parte del nome.
+* Cerca movimenti: trova le voci di tutti i mesi per descrizione, categoria, conto, metodo di pagamento o importo. Parole in qualsiasi ordine, pezzi di parole e jolly (* e ?) funzionano. Scegli una categoria scrivendo una parte del nome. Mentre la ricerca è aperta, ne vedi il totale.
 * Importa da Excel o da Cashew: un file Excel o un CSV esportato da Cashew, con un'anteprima prima di salvare.
 * Esporta e ripristina: un unico file zip con tutti i tuoi dati. Backup automatico ogni giorno, ogni settimana o ogni mese, in un file che scegli.
 * Blocco dell'app: chiede l'impronta, il volto o il blocco schermo del telefono.

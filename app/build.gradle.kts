@@ -22,8 +22,8 @@ android {
         targetSdk = 36
         // Plain literals: F-Droid reads them with a regular expression and never runs this file.
         // The code is major*10000 + minor*100 + patch. It must only grow, or Android refuses the update.
-        versionCode = 30200
-        versionName = "3.2.0"
+        versionCode = 30201
+        versionName = "3.2.1"
     }
 
     // This block is encrypted with a Google key, F-Droid's scanner reports it.

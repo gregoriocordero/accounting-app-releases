@@ -1,0 +1,1 @@
+Activity search shows the total of the entries it lists: earnings add up, spending takes away. The total is not saved and clears when you close the search. Your data is kept.

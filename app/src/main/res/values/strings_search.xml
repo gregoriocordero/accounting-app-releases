@@ -5,4 +5,8 @@
     <string name="search_hint">Search entries</string>
     <string name="search_no_results">No results</string>
     <string name="search_close">Close search</string>
+    <plurals name="search_total">
+        <item quantity="one">Total · %1$d entry</item>
+        <item quantity="other">Total · %1$d entries</item>
+    </plurals>
 </resources>

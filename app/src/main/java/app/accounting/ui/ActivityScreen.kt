@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -87,6 +88,9 @@ internal fun signedAmountText(e: ExpenseEntity): String {
     }
     return (if (out) "−" else "+") + formatCents(abs(amount), currency = e.currency ?: mainCurrencyCode)
 }
+
+/** Signed total of the listed rows in the main currency: "+" for a positive total, else [formatCents] (its own "−"). */
+internal fun signedTotalText(cents: Long): String = (if (cents > 0) "+" else "") + formatCents(cents)
 
 /** Money coming in ("+" amounts) is the accent colour; every other amount is ink. */
 @Composable
@@ -330,6 +334,14 @@ fun ActivityScreen(
         )
 
         if (searching) {
+            if (hits.isNotEmpty()) {
+                val total = signedTotalText(movementsTotal(hits, expensesOnly = false))
+                ValueRow(
+                    label = pluralStringResource(R.plurals.search_total, hits.size, hits.size),
+                    value = total,
+                    valueColor = amountColor(total),
+                )
+            }
             LazyColumn(Modifier.weight(1f)) {
                 if (searchLoaded && hits.isEmpty()) {
                     item { EmptyState(stringResource(R.string.search_no_results)) }
