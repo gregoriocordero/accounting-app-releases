@@ -825,11 +825,30 @@ class ScreenshotCapture {
             // Activity search: a query finds the bakery of last month and the one of this month.
             tab(R.string.activity_title)
             awaitText("Bakery bread")
+            // A bakery in the previous year (10 June), so the search total spans two years: its year rows are opened for the shot.
+            runBlocking {
+                repo.addExpense(
+                    ExpenseEntity(
+                        date = LocalDate.of(LocalDate.now().year - 1, 6, 10),
+                        amountCents = 1_000,
+                        description = "Bakery",
+                        categoryId = db.categoryDao().findByKey(OTHER_CATEGORY_KEY)!!.id,
+                        store = Store.BANK,
+                        method = PaymentMethod.DIRECT,
+                        source = Source.MANUAL,
+                        sourceRef = null,
+                        kind = TxKind.EXPENSE,
+                    ),
+                )
+            }
             composeRule.onNodeWithContentDescription(str(R.string.search_open)).performClick()
             composeRule.waitForIdle()
             composeRule.onNode(hasSetTextAction()).performTextReplacement("bakery")
             awaitText("Bakery bread")
             awaitText("Bakery")
+            val searchTotal = composeRule.activity.resources.getQuantityString(R.plurals.search_total, 3, 3)
+            composeRule.onNode(hasText(searchTotal) and hasClickAction()).performClick()
+            composeRule.waitForIdle()
             capture(outDir, "activity_search.png")
             composeRule.onNodeWithContentDescription(str(R.string.search_close)).performClick()
             composeRule.waitForIdle()

@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -182,6 +183,8 @@ fun ValueRow(
     valueColor: Color = Color.Unspecified,
     supportingMaxLines: Int = Int.MAX_VALUE,
     chevron: Boolean = false,
+    // Degrees the chevron turns (90 points down, 270 up); 0 is the plain right-pointing chevron.
+    chevronRotation: Float = 0f,
 ) {
     val t = appColors()
     val typography = MaterialTheme.typography
@@ -234,7 +237,7 @@ fun ValueRow(
                 ChevronRightIcon,
                 contentDescription = null,
                 tint = t.textSecondary,
-                modifier = Modifier.padding(start = 4.dp).size(20.dp),
+                modifier = Modifier.padding(start = 4.dp).size(20.dp).rotate(chevronRotation),
             )
         }
     }

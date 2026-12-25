@@ -1,0 +1,1 @@
+Tap the total of an Activity search to see it year by year: one line for each year, with its number of entries and its sum. Tap it again to close. Your data is kept.

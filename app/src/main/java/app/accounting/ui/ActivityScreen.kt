@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +35,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -102,11 +106,14 @@ class ActivityState(
     filterIndex: Int = ActivityFilter.ALL.ordinal,
     query: String = "",
     searchOpen: Boolean = false,
+    yearsOpen: Boolean = false,
 ) {
     var month by mutableStateOf(month)
     var filterIndex by mutableStateOf(filterIndex)
     var query by mutableStateOf(query)
     var searchOpen by mutableStateOf(searchOpen)
+    // The search total's year rows are shown (the Total row opens them).
+    var yearsOpen by mutableStateOf(yearsOpen)
 
     /** Back to the values of a new state: this month, all entries, no search. */
     fun reset() {
@@ -115,13 +122,18 @@ class ActivityState(
         filterIndex = fresh.filterIndex
         query = fresh.query
         searchOpen = fresh.searchOpen
+        yearsOpen = fresh.yearsOpen
     }
 
     companion object {
         val Saver = listSaver<ActivityState, Any>(
-            save = { listOf(it.month.toString(), it.filterIndex, it.query, it.searchOpen) },
+            save = { listOf(it.month.toString(), it.filterIndex, it.query, it.searchOpen, it.yearsOpen) },
             restore = {
-                ActivityState(YearMonth.parse(it[0] as String), it[1] as Int, it[2] as String, it[3] as Boolean)
+                // Four values come from the version before yearsOpen: they restore with the years closed.
+                ActivityState(
+                    YearMonth.parse(it[0] as String), it[1] as Int, it[2] as String, it[3] as Boolean,
+                    it.getOrNull(4) as? Boolean ?: false,
+                )
             },
         )
     }
@@ -318,6 +330,7 @@ fun ActivityScreen(
                         onClick = {
                             state.query = ""
                             state.searchOpen = false
+                            state.yearsOpen = false
                         },
                         modifier = Modifier.size(48.dp),
                     ) {
@@ -334,17 +347,52 @@ fun ActivityScreen(
         )
 
         if (searching) {
+            // The rows by calendar year, newest first (hits are newest first too). Two or more years make the total open.
+            val years = hits.groupBy { it.date.year }
+            val byYear = years.size > 1
+            val searchListState = rememberLazyListState()
+            // Opening moves the list to its top, so the year rows are not hidden above a scrolled list.
+            val toggleYears = {
+                state.yearsOpen = !state.yearsOpen
+                if (state.yearsOpen) searchListState.requestScrollToItem(0)
+            }
             if (hits.isNotEmpty()) {
                 val total = signedTotalText(movementsTotal(hits, expensesOnly = false))
                 ValueRow(
                     label = pluralStringResource(R.plurals.search_total, hits.size, hits.size),
                     value = total,
                     valueColor = amountColor(total),
+                    onClick = if (byYear) toggleYears else null,
+                    chevron = byYear,
+                    chevronRotation = if (state.yearsOpen) 270f else 90f,
+                    // TalkBack says expanded or collapsed, with no new string.
+                    modifier = if (byYear) {
+                        Modifier.semantics {
+                            if (state.yearsOpen) collapse { toggleYears(); true } else expand { toggleYears(); true }
+                        }
+                    } else {
+                        Modifier
+                    },
                 )
             }
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.weight(1f), state = searchListState) {
                 if (searchLoaded && hits.isEmpty()) {
                     item { EmptyState(stringResource(R.string.search_no_results)) }
+                }
+                if (byYear && state.yearsOpen) {
+                    item(key = "hit-years") {
+                        Column {
+                            years.entries.sortedByDescending { it.key }.forEach { (year, yearRows) ->
+                                val yearTotal = signedTotalText(movementsTotal(yearRows, expensesOnly = false))
+                                ValueRow(
+                                    label = pluralStringResource(R.plurals.search_year_total, yearRows.size, year, yearRows.size),
+                                    value = yearTotal,
+                                    valueColor = amountColor(yearTotal),
+                                    modifier = Modifier.padding(start = 16.dp),
+                                )
+                            }
+                        }
+                    }
                 }
                 hits.groupBy { it.date }.forEach { (day, dayRows) ->
                     item(key = "hit-day-$day") {
